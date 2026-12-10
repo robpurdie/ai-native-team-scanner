@@ -297,8 +297,8 @@ not that it can't happen. Closing the gap fully would need agents to work under 
 more limited GitHub identity.
 
 **Claude Code settings:** `.claude/settings.json` makes Claude Code ask before editing `tests/`,
-the CI workflow, `scripts/` or `pyproject.toml`, and keeps it from reading `.env`. This holds in
-default and Auto modes, and `tests/test_agent_settings.py` fails if the rules are removed. It
+the CI workflow, `scripts/` or `pyproject.toml`, and keeps it from reading `.env`. The ask rule is
+tested and holds in default and Auto modes, and `tests/test_agent_settings.py` fails if the rules are removed. It
 doesn't bind other agents, and it covers Claude Code's file tools, not shell commands it runs.
 Personal overrides go in `.claude/settings.local.json`, which isn't committed.
 
