@@ -1,99 +1,149 @@
-# Vision: Why Detect AI-Native Teams?
+# Vision: Where Should a Coach Start?
 
-## The Problem
+## Purpose
 
-Organizations investing heavily in AI tooling often see uneven adoption and value realization. Some teams transform their work; others apply new tools to old methods. The difference isn't tool access—it's whether teams have developed the **adaptive mindset, collaborative behaviors, and engineering discipline that AI demands**.
+Aints is a coaching tool. It helps a coach in a large organization read the system through the work of its teams, and decide where to focus their coaching.
 
-Without a way to identify which teams are genuinely AI-native, organizations struggle to:
+We believe engineers have a responsibility to share better ways of working with each other. People commit to greatness once they've seen it, so Aints is designed to shine a spotlight on the teams that are already showing what good looks like. Those teams can be helped to become great, and then help others do the same. As Jonathan Smart puts it, "Nail it before you scale it."
 
-- **Find exemplars** for peer learning and knowledge sharing
-- **Understand adoption patterns** across hundreds of teams
-- **Allocate support resources** effectively
-- **Measure capability development** over time
-- **Avoid cargo cult transformation** (superficial adoption without underlying capability)
+## What we mean by AI-native
 
-## The Insight
+**AI-native means speed with control and comprehension.**
 
-AI-native teams aren't just using AI tools—they're being **pulled toward better engineering practices** by those tools. The connection runs both ways:
+- **Speed** comes from delegating work to agents.
+- **Control** comes from engineering discipline built into the tooling.
+- **Comprehension** means the team still understands and owns everything it ships, with its intent (goals, constraints, rationale) written down where both people and agents can read it.
 
-- AI coding assistants work better with clean, well-tested code
-- Teams with strong test coverage can safely iterate faster with AI
-- Good documentation makes AI suggestions more accurate
-- Clear commit practices make AI-generated code easier to review
+In our view, most teams today are *AI-assisted*: the same way of working, with AI tools added. *AI-native* is a way of working designed around agents.
 
-**AI adoption and engineering discipline are inseparable.** Teams getting the most value from AI are simultaneously improving both.
+AI-native is a direction, not a status. It is an adaptive capability, of teams and of the organizations around them, and it is never finished, because the tools keep changing every few months. Every level in Aints is moving in this direction; none of them has arrived.
 
-## The Opportunity
+## The problem
 
-GitHub repositories contain **observable signals** of team-level AI-native working:
+AI tool adoption among software engineers is now close to universal: 90% in [DORA's 2025 research](https://research.google/pubs/dora-2025-state-of-ai-assisted-software-development-report/), and above 95% across the 500+ organizations [DX](https://www.atlassian.com/blog/ai-at-work/measuring-and-orchestrating-ai-across-the-full-engineering-lifecycle) studies. Using AI no longer tells one team from another. What does is *how* teams use it:
 
-- Tool configuration files (`.cursorrules`, Copilot instructions)
-- AI-generated content markers in commits and documentation
-- Test file presence and growth patterns
-- Conventional commit adoption
-- Code review patterns
-- Documentation quality
+- whether engineering discipline is **built into the tooling**, or left to instruction files and good intentions
+- whether the team still **understands and owns** what it ships
 
-These signals can be detected **programmatically** across hundreds of teams, enabling organizations to:
+A coach trying to help a whole organization improve has to start somewhere. Sometimes the greatest return comes from strengthening a team whose practices can spread to others. Often, we assume, it comes from changing something in the system that holds every team back. But one coach, or a small coaching team, can't observe hundreds of teams directly to tell which is which.
 
-1. **Baseline current state** - Understand AI adoption landscape
-2. **Identify exemplars** - Find teams worth learning from
-3. **Target support** - Focus coaching where it will have most impact
-4. **Track progress** - Measure capability development over time
-5. **Share patterns** - Extract learnings from high-performing teams
+## Reading the system through the work of its teams
 
-## The Approach
+Whatever Aints finds is shaped by the system people work in: tools, admin settings, policies, how work is organized. Following Deming, we assume most of what we see is the system.
 
-A **maturity model** that assesses teams on two inseparable dimensions:
+But not all of it. Within the same system, under the same constraints, some teams still work differently, and that difference is practice that can be learned and shared. So Aints reports two kinds of findings:
 
-1. **AI Adoption** - How teams are integrating AI into workflows
-2. **Engineering Practices** - Foundation that makes AI effective
+- **System findings:** patterns common across teams, for whoever can change the system. Where decisions sit is among the most important: who must approve a merge, whether teams can change their own CI and agent configuration, and whether agent capabilities are controlled by teams or switched on and off centrally. Another is whether repositories are visible across the organization by default, or private by default. Some code has good reason to be restricted: sensitive data, security, regulation. But when everything is private whether it needs to be or not, the sensitive cases become a blanket reason, and sharing better ways of working gets harder for everyone.
+- **Team findings:** differences between teams under the same constraints, for the coach
 
-Teams are scored on both dimensions, with the **lower score** determining overall maturity level. This encoding principle reflects that both dimensions must develop together.
+This gives leaders something useful that isn't a ranking: what the system enables and what it blocks.
 
-Three levels:
-- **Level 0: Not Yet** - Below threshold on one or both dimensions
-- **Level 1: Integrating** - Meeting thresholds, building capability
-- **Level 2: AI-Native** - Sustained excellence across both dimensions
+### When exceptions become defaults
 
-## The Context
+One system pattern deserves special attention: a constraint that is genuine for some teams becomes the default for everyone. For example:
 
-This methodology addresses a common challenge in large organizations: how do small coaching or enablement teams help hundreds of development teams develop AI-native capability when direct observation doesn't scale?
+- **Private by default.** Some repositories hold sensitive data and must be restricted. Over time, every repository becomes private, whether it needs to be or not.
+- **Change freezes.** Teams working on financial systems stop changes at quarter-end, for good reason. Teams with no financial systems adopt the same freeze.
+- **Release windows.** Teams whose changes touch large systems without automated end-to-end testing can only deploy in scheduled monthly windows. Teams with no such dependencies deploy on the same monthly schedule.
 
-The answer: **programmatic detection** that surfaces teams worth deeper engagement, combined with scalable approaches to capability development.
+The last of these matters most for AI. If agents help a team produce changes several times faster, but the team still deploys once a month, the extra speed just waits in a queue. AI speeds up the part of the system that wasn't the constraint. And for the teams that really do have the dependency, the fix isn't a team behavior; it's investment in automated testing, which only the system can make.
 
-## Success Looks Like
+Patterns like these are visible in repositories: repository visibility, deployment cadence, and quiet periods that line up with someone else's calendar. Aints reports them as system findings. Why a team follows a constraint that doesn't apply to it is a question for the conversation, not an assumption: start with the observation ("you deploy monthly, but nothing you own depends on the shared release; what's the thinking there?") and listen.
 
-**Short term:**
-- Baseline understanding of AI adoption across the organization
-- 5-10 exemplar teams identified for peer learning
-- Resources focused on highest-leverage opportunities
+A repository is not a team. In large organizations one repo can hold dozens of teams, and one team can own many repos. Aints groups work by declared ownership (CODEOWNERS files and GitHub team membership). Where ownership is stale or missing, that's a finding too.
 
-**Medium term:**
-- Quarterly tracking of capability development
-- Patterns and practices extracted from high-performing teams
-- Leadership conversations grounded in data, not anecdotes
+## What we believe
 
-**Long term:**
-- Measurable increase in AI-native teams (Level 2)
-- Sustained engineering practice improvements
-- Culture shift toward adaptive, continuous learning
+### AI amplifies whatever it lands on
 
-## What This Is NOT
+AI adoption and engineering discipline are inseparable. AI makes strong practices stronger and weak practices more dangerous. [DORA's 2025 research](https://research.google/pubs/dora-2025-state-of-ai-assisted-software-development-report/) reached the same conclusion: AI's primary role in software development is that of an amplifier.
 
-This is not:
-- Individual developer tracking or surveillance
-- A performance management tool
-- A comprehensive measure of all AI usage (many teams work outside GitHub)
-- A substitute for outcome measurement (velocity, quality, satisfaction)
-- A one-time audit (requires ongoing measurement and calibration)
+This is why a team's level is the **lower** of its two dimensions. Strong delegation on a weak foundation is a red flag, not a strength.
 
-## The Bigger Picture
+### Good discipline includes comprehension
 
-AI-native working isn't about tools—it's about **adaptive capability**. Teams that can integrate new capabilities quickly, learn collectively, and improve their practices continuously will thrive regardless of which specific AI tools emerge.
+Good engineering discipline has always assumed the team understands what it is building. AI makes that assumption worth stating. Agents produce code faster than people can understand it, and the code looks clean while understanding quietly drains away. This is *comprehension debt*: the gap between the code that exists and the code any human understands ([Osmani](https://addyosmani.com/blog/comprehension-debt/), drawing on an Anthropic study in which developers using AI scored 17% lower on comprehension).
 
-This methodology helps organizations **recognize and develop** that capability at scale.
+Tests and CI make AI-generated code safer to ship. They don't make anyone understand it. So comprehension is a **gate** inside engineering practice, not one more weighted score: no team reaches Sharing without it, however green its builds.
+
+A repository can't show understanding; that lives in people. It can show the conditions that make understanding likely, and the warning signs that it's missing:
+
+- **Ownership:** how many people have changed or reviewed each area of the code, and whether agent-written code has since been reworked by a person
+- **Review:** review depth relative to the size of a change, and whether changes are small enough to understand
+- **Aftermath:** agent changes reverted or substantially rewritten soon after merging
+
+All of these are proxies, and all can mislead. So the gate is passed in conversation, not by the scanner. The repo signals raise the question; the answer comes from the team. The simplest test: pick a recent agent-written change and ask the team to explain why it works the way it does.
+
+### Discipline is becoming infrastructure
+
+An instruction file is a soft constraint: it expresses intent, and agents can drift from it. Hooks, required checks, branch protection and CI that runs on every agent PR are hard constraints. A configuration file without enforcement behind it is a good intention, and even teams with the best intentions drift from their own working agreements, especially when agents are doing much of the work. Enforcement isn't a sign of distrust; it's how a team keeps its promises to itself.
+
+We believe teams are moving their discipline out of documents and into tooling. Aints looks for that.
+
+### Context is part of the discipline
+
+Agents work from the context they're given: documentation, agent configuration, skills, and the written rationale for how the system is the way it is. An agent starts most sessions cold, carrying none of the knowledge a team built up over years ([Osmani](https://addyosmani.com/blog/intent-debt/)). So maintaining that context, sometimes called *context engineering*, is now part of engineering practice, not an afterthought. What matters isn't whether a team has documentation or an agent configuration file, but whether the team keeps it current, together, as the system changes.
+
+### Building isn't owning
+
+One person directing many agents can build a great deal. Owning it is different. However many agents a team runs, every part of the system needs more than one human who understands it. A bus factor of one is fragile, however impressive the output.
+
+### Review is where the work is now
+
+Code has become cheap; knowing whether it is right has not. Review is becoming the bottleneck, and many teams are trying to automate their way past it. In one 2026 survey, 45% named review capacity as their biggest bottleneck, and 47% said their organizations rely on agents to review the code agents wrote ([LeadDev, via VentureBeat](https://venturebeat.com/technology/nearly-half-of-surveyed-engineers-and-leaders-say-the-ai-agents-that-write-their-code-also-review-it); sponsored by an AI code review vendor). Automated review catches defects, but it can't do review's other job: spreading understanding across the team. Emerging practice includes reviewing plans before code is written, routing changes by risk, and keeping humans on the changes that matter ([IEEE Spectrum](https://spectrum.ieee.org/ai-code-review-software-engineers)).
+
+## The approach
+
+Aints reads the evidence teams leave in their GitHub repositories and assesses each team on two dimensions:
+
+1. **AI Delegation & Governance:** how the team governs the work it delegates to agents: review, verification, maintained configuration
+2. **Engineering Practices:** the discipline that makes delegation safe, including comprehension and ownership
+
+### Observe, interpret, discuss
+
+We have to make sense of what we find, and we have to discuss it, and what we think might be going on, with the people involved. Aints works in three steps, each with its own rule:
+
+1. **Observe:** only what teams and their tools declare, such as agent-authored PRs, issues assigned to agents, co-author trailers and committed configuration. Aints never guesses at AI use from writing style. It will miss some teams; it won't invent any. And when it sees no declared AI involvement, it reports delegation as unknown, not low: teams working with agents in their editors leave few traces, and which agents a team can use is often decided for it. Aints shouldn't score a team on which tool it uses.
+2. **Interpret:** every interpretation is labeled as a hypothesis, with the evidence for it and what would prove it wrong. A maturity model can't avoid interpretation; it can avoid hiding it. (v3 treated well-formed conventional commits as evidence of human review. The observation was accurate; the interpretation stopped being true once agents wrote the commits. Unlabeled, nobody questioned it.)
+3. **Discuss:** test the hypotheses with the people involved. Share the observation first and ask what they make of it ("most of your PRs merge within minutes of opening; what's going on there?") before offering a hypothesis. Often they explain it better than the hypothesis did. When they show a hypothesis is wrong, the model changes.
+
+This is inspect and adapt, applied to Aints itself.
+
+Its three levels, Exploring, Practicing and Sharing, are named for what teams are doing, not for rank. Every team is learning; the levels describe where a coach's help fits, not a team's worth.
+
+A 90-day window, recomputed monthly, shows which way each team is heading.
+
+## What a repository can and can't tell you
+
+A repository shows what a team's way of working leaves behind. It doesn't show everything: much agentic work happens in agent sessions, chat threads and tickets, and comprehension lives in people's heads, not in code.
+
+So **Aints informs the coach's decision; it doesn't make it. It suggests where to look, and talking with the teams settles where to start.** The conversation is part of the method, not a footnote to it.
+
+## Transparent both ways
+
+Transparency lets teams inspect and adapt their own work. When it is used mainly for outside judgment, teams learn to manage what is visible, and the data stops meaning anything. That's also why Aints's results should never drive performance reviews, budgets or headcount: the more they do, the less they'll mean.
+
+So Aints holds itself to the same standard it asks of teams:
+
+- **Every team is assessed.** Teams can't opt out: system findings depend on broad coverage. Assessment follows local law and any works-council or union agreements.
+- **The method is open.** Every signal, threshold and rule is published.
+- **Teams see their results first.** Each team sees what Aints found about it before anyone else does, and can challenge it.
+- **Showcasing is by agreement.** No team is held up as an example to others without saying yes first.
+- **Leaders see what they can act on.** Leaders see system findings and an aggregate picture of where teams are. Named team results are shared with leaders only after the team has seen them, and always with the system context that shapes them.
+- **Access comes with the engagement.** The sponsor grants read access to every repository in scope before assessment begins. Otherwise teams can opt out simply by never granting it.
+- **Terms come first.** Aints's results are never used for performance reviews, budgets or headcount, and we agree on that with leaders before any assessment begins.
+
+## What success looks like
+
+- A coach knows where to start, with the evidence for each suggestion
+- Conversations that confirm (or overturn) what the scanner found
+- Teams with strong practices connected with teams that want to build them
+- Over time, more teams sharing, and practices spreading from team to team rather than from slide decks
+
+## The bigger picture
+
+The tools will keep changing every few months. What lasts is a team's ability to adopt new capabilities together, hold itself to a standard its tooling enforces, and keep understanding what it builds. We believe those teams will do well whatever comes next, and by sharing what works, they help everyone else get there too.
 
 ---
 
-**Next:** See [Maturity Model](MATURITY_MODEL.md) for the framework definition.
+**Next:** See the [Maturity Model](MATURITY_MODEL.md) *(being revised for v4)*.
