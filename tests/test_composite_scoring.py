@@ -1,6 +1,6 @@
 """Tests for composite scoring system (0-100 scores for ranking within levels).
 
-Acceptance criteria from BACKLOG.md:
+Acceptance criteria from the v3 backlog:
 - DimensionScore includes composite_score: float (0-100)
 - AI Adoption formula:
     (ai_commit_rate * 60) + (contributor_coverage * 30) + (config_file * 10)
