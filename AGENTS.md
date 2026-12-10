@@ -48,6 +48,11 @@ A proposal that reopens a rejected option in DECISIONS.md must bring new evidenc
 - TDD always: write tests before implementation, no exceptions
 - Done means working software, not design artifacts or documentation
 - Never lower coverage thresholds to make tests pass; write proper tests
+- **Never weaken tests, and never apply the `approved: test changes` label.** CI blocks PRs
+  that delete or skip tests, remove assertions, lower coverage thresholds or reduce coverage.
+  If a test genuinely needs to change, say so in the PR and let a human decide. Agents act
+  under the owner's GitHub identity, so this rule can't yet be enforced technically: that's
+  a known gap, recorded in DEVELOPMENT.md
 - Never commit without local pre-commit checks passing first; if you can't run them,
   say so in the PR
 - Trunk-based: work on a short-lived branch off `main` and open a PR into `main`. Keep
