@@ -15,7 +15,6 @@ mypy>=1.5.0
 # Security
 bandit>=1.7.5
 pip-audit>=2.6.0
-safety>=2.3.0
 detect-secrets>=1.4.0
 
 # Tools
