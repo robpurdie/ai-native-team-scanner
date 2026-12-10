@@ -76,7 +76,7 @@ Every team is learning; the levels describe where a coach's help fits, not a tea
 | AI commit rate as the main AI signal | Governance of agent work (review, verification, maintained configuration) as the main signal; declared AI involvement (agent-authored PRs, issues assigned to agents, co-author trailers) shows where to look | Designed |
 | *(new)* | Missing AI signals reported as unknown, not low | Designed |
 | Conventional commits as evidence of human review | Dropped as evidence of review; replaced by review depth relative to PR size | Designed |
-| Test file ratio | Tests changed alongside code in each PR, and CI test gates | Designed |
+| Test file ratio | New or changed behavior arrives with tests that cover it, and CI test gates; weakened tests are warning signs | Designed |
 | Config file presence | Whether agent configuration is maintained, and whether discipline is enforced by tooling | Designed |
 | Documentation presence | Context engineering: whether the context agents work from is kept current by the team | Designed |
 | Commits as the unit of analysis | Pull requests as the unit of analysis | Designed |
@@ -86,6 +86,7 @@ Every team is learning; the levels describe where a coach's help fits, not a tea
 | *(new)* | Bot accounts separated from human contributors | Designed |
 | One repository = one team | Work grouped by owning team, from CODEOWNERS and GitHub team membership | Designed |
 | *(new)* | System findings reported separately from team findings | Designed |
+| *(new)* | Findings reported as labeled hypotheses; levels provisional until the conversation, recorded as confirmed, revised or disproved | Designed |
 
 *Designed* means decided and documented, not yet in the scanner. Items move to *Built* as they're implemented; until then, the scanner runs the v3 signals.
 
@@ -95,7 +96,7 @@ The full reasoning is in [VISION.md](VISION.md).
 
 - **[Vision](VISION.md):** why this matters and what Aints believes
 - **[Decisions](DECISIONS.md):** what was decided for v4, why, and what was rejected
-- **[Maturity Model](MATURITY_MODEL.md):** the levels *(v3; being revised)*
+- **[Maturity Model](MATURITY_MODEL.md):** the dimensions, levels and how a level is determined
 - **[Signals](SIGNALS.md):** what is measured and why *(v3; being revised)*
 - **[Methodology](METHODOLOGY.md):** scoring and detection *(v3; being revised)*
 

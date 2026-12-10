@@ -215,7 +215,7 @@ pytest -vv
 
 Now that the scanner is working:
 
-1. **Read the methodology**: See [MATURITY_MODEL.md](MATURITY_MODEL.md) for scoring details
+1. **Read the methodology**: See [MATURITY_MODEL.md](MATURITY_MODEL.md) for how levels are determined
 2. **Understand the vision**: See [VISION.md](VISION.md) for the bigger picture
 3. **Scan your repos**: Start with your own repositories
 4. **Calibrate thresholds**: Adjust thresholds in `ScoringThresholds` for your organization
