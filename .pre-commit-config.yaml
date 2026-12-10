@@ -1,3 +1,5 @@
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.4.0
@@ -57,3 +59,13 @@ repos:
           - ci
           - build
           - revert
+
+  - repo: local
+    hooks:
+      - id: full-check
+        name: Full CI checks (scripts/check.sh)
+        entry: ./scripts/check.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

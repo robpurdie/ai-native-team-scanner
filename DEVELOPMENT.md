@@ -41,7 +41,12 @@ pip install -e .
 pre-commit install
 ```
 
-This enables automatic code quality checks on every commit. **You literally cannot commit code that would fail CI.**
+This installs three hooks:
+- **On commit:** fast checks on the files you changed (formatting, linting, secrets)
+- **On commit message:** the conventional commit format
+- **On push:** the full CI checks, by running `scripts/check.sh`. If anything fails, the push stops and nothing reaches GitHub.
+
+CI runs the same `scripts/check.sh`, so a push that passes locally should pass on GitHub. Run the checks in a Python 3.11 environment, the version CI uses.
 
 ### 5. Set Up Environment Variables
 ```bash
@@ -52,8 +57,7 @@ cp .env.example .env
 ### 6. Verify Setup
 ```bash
 # Run the same checks CI runs
-pre-commit run --all-files
-pytest
+./scripts/check.sh
 ```
 
 ---
@@ -284,13 +288,12 @@ Runs on every push to `main` and `dev`, and on pull requests into either:
 
 ### Local Verification
 
-Before pushing, verify everything passes:
+The pre-push hook runs this automatically. To run it yourself:
 ```bash
-pre-commit run --all-files
-pytest
+./scripts/check.sh
 ```
 
-Together these run the same checks as CI, except the dependency audit (`pip-audit`).
+This is the same script CI runs.
 
 ---
 
@@ -395,8 +398,7 @@ pytest --cov=src --cov-report=term-missing
 ```bash
 # 1. Ensure dev is clean and tested
 git checkout dev
-pre-commit run --all-files
-pytest
+./scripts/check.sh
 
 # 2. Update CHANGELOG.md
 # Add new version section at top
