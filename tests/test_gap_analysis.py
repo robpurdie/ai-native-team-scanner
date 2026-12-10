@@ -1,6 +1,6 @@
 """Tests for Gap Analysis Engine.
 
-Acceptance criteria from BACKLOG.md:
+Acceptance criteria from the v3 backlog:
 - Function calculates distance to next level for each dimension
 - Output includes concrete metrics: "Need 14 more AI-assisted commits" or "Add 23 test files"
 - Works for both L0->L1 and L1->L2 transitions
