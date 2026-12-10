@@ -80,12 +80,12 @@ Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice 
 | Small, reviewable changes | Met | Trunk-based development with short-lived branches. |
 | Context kept current | Met | [AGENTS.md](AGENTS.md) is the working agreement for every agent; [DECISIONS.md](DECISIONS.md) records what was decided and why. |
 | Declared AI involvement | Met | Commits carry co-author trailers naming the agent. |
-| Agent configuration enforced, not just written | Not yet | AGENTS.md is a written agreement; agent permissions and hooks aren't committed to the repo yet. |
+| Agent configuration enforced, not just written | Partly met | For Claude Code only: [`.claude/settings.json`](.claude/settings.json) makes it ask before editing tests, CI, scripts or `pyproject.toml`, keeps it from reading `.env`, and keeps links to AI tools out of its commits and PRs. Tested in default and Auto modes. A test fails CI if the rules are removed. Other agents still follow AGENTS.md as written rules only, and the rules cover Claude Code's file tools, not shell commands it runs. |
 | Every interpretation labeled as a hypothesis | Not yet | [SIGNALS.md](SIGNALS.md) and [METHODOLOGY.md](METHODOLOGY.md) are still v3. |
 | More than one human owns each area | Not met | This is a solo project, so the bus factor is one. That can't be fixed alone, and it's the clearest example of "building isn't owning." |
 | Adapting as tools change | Not yet | A regular review of these docs against new developments is planned. |
 
-**By its own model, this repo is Practicing.** Its discipline is largely built into tooling, but agent configuration isn't enforced yet, and ownership rests with one person. Comprehension can't be confirmed by a conversation with itself, so it's self-reported: the owner reviews every change.
+**By its own model, this repo is Practicing.** Its discipline is largely built into tooling, agent configuration is enforced only for Claude Code, and ownership rests with one person. Comprehension can't be confirmed by a conversation with itself, so it's self-reported: the owner reviews every change.
 
 ## What's changing in v4
 
