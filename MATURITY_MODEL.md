@@ -1,148 +1,182 @@
-# Maturity Model: Three Levels of AI-Native Working
+# Maturity Model
 
-## Framework Overview
+> **Status:** This is the v4 model. It's designed, not yet built: the scanner still implements
+> the v3 levels and signals. The reasoning behind each choice is in [DECISIONS.md](DECISIONS.md).
 
-Teams are assessed on **two inseparable dimensions**:
+## Overview
 
-1. **AI Adoption** - Integration of AI tools into team workflows
-2. **Engineering Practices** - Foundation that makes AI effective
+Aints describes where each team is on the way to AI-native working: **speed with control and
+comprehension**. It looks at two dimensions:
 
-The team's overall maturity level is determined by the **lower of the two dimension scores**. This encodes the principle that both must develop together.
+1. **AI Delegation & Governance:** how a team governs the work it delegates to agents
+2. **Engineering Practices:** the discipline that makes delegation safe, including whether the
+   team still understands and owns what it ships
+
+Four rules decide a team's level:
+
+- **The lower dimension sets the level.** AI amplifies whatever it lands on, so strong
+  delegation on weak engineering is a red flag, not a strength.
+- **Comprehension is a gate.** No team reaches Sharing without it, and it's confirmed in
+  conversation, not by the scanner.
+- **Missing AI signals mean unknown, not low.** Aints doesn't score a team on which tool it uses.
+- **Levels describe a direction, not a status.** Every team is learning. A level says where a
+  coach's help fits, never what a team is worth.
+
+## The Two Dimensions
+
+### AI Delegation & Governance
+
+How a team hands work to agents, and how it governs what comes back. Whether agents run in a
+developer's editor or on their own, the questions are the same:
+
+- Is agent output reviewed, and by whom?
+- Is it verified, with tests and checks that run on agent changes?
+- **Can an agent weaken the checks on its own work?** It shouldn't be able to. Deleting or
+  skipping tests, loosening assertions or lowering coverage thresholds should need explicit
+  human approval, enforced by tooling: code owners on tests and CI configuration, a coverage
+  ratchet, CI checks for removed or skipped tests, and agent permissions that stop edits to
+  tests without asking. Tests sometimes need to change; agents never get to decide that alone.
+- Is the agent configuration the team works from maintained, and by more than one person?
+
+Declared AI involvement (agent-authored PRs, issues assigned to agents, co-author trailers)
+shows Aints where to look. It doesn't score the dimension by itself: how visible delegation is
+depends partly on tooling the team may not control.
+
+### Engineering Practices
+
+The discipline that makes delegation safe:
+
+- **Built into the tooling:** hooks, required checks, branch protection, and CI that runs on
+  every agent PR, rather than rules that live only in documents
+- **Verification:** new or changed behavior arrives with tests that cover it. Tests aren't
+  weakened to make a change pass: deleted or skipped tests, loosened assertions and lowered
+  coverage thresholds in the same PR as a code change are warning signs
+- **Context:** the documentation, agent configuration and written intent that agents work from,
+  kept current by the team
+- **Reviewable change:** changes small enough to understand
+- **Ownership:** more than one person who has changed or reviewed each area of the code
+- **Comprehension:** the team still understands what it ships (see the gate below)
+
+## The Comprehension Gate
+
+A repository can't show understanding; that lives in people. It can show the conditions for
+it, and the warning signs that it's missing: review depth relative to the size of a change,
+how ownership is spread, and agent changes reverted or rewritten soon after merging.
+
+So the gate works in two steps. Repo signals raise the question. The conversation answers it:
+pick a recent agent-written change and ask the team to explain why it works the way it does.
+A team that can, passes, whatever the proxies say. A team that can't doesn't reach Sharing,
+however green its builds.
 
 ## The Three Levels
 
-### Level 0: Not Yet
+The levels are named for what teams are doing. They're listed in order, but they aren't
+numbered: numbers turn roles into a ladder and invite averaging.
 
-**Definition:** Team has not yet met the threshold criteria for AI-native working on one or both dimensions.
+### Exploring
 
-**AI Adoption Characteristics:**
-- Little to no evidence of AI tool configuration at team level
-- Individual experimentation may be happening, but not team-wide patterns
-- Minimal AI-generated content markers in commits or documentation
-- No clear team standards for AI usage
+**The team is laying its foundations.**
 
-**Engineering Practice Characteristics:**
-- Minimal or inconsistent test coverage
-- Ad-hoc commit practices
-- Limited or no automation
-- Documentation sparse or absent
+- **Delegation:** little evidence of how agent work is governed, or none visible at all
+  (reported as unknown, not low)
+- **Engineering:** discipline lives mostly in intentions and documents rather than tooling;
+  tests and checks are partial or optional
+- **Where a coach's help fits:** support. Check the system first: teams often explore because
+  something around them, such as tooling access, admin settings or release rules, holds
+  them back.
 
-**What this means:**
-This isn't a judgment—it's a baseline. Teams here may be highly effective in other ways. They're simply not yet showing the GitHub-visible patterns of AI-native working.
+### Practicing
 
----
+**The team is putting delegation and discipline into practice on both dimensions.**
 
-### Level 1: Integrating
+- **Delegation:** agent output is reviewed and verified, but not consistently across the team,
+  over time, or across areas of the code
+- **Engineering:** some discipline is enforced by tooling; tests usually accompany changes;
+  context exists but isn't always kept current; ownership may sit with a few people
+- **Where a coach's help fits:** making good practice consistent, and spreading ownership and
+  understanding across the team
 
-**Definition:** Team is actively integrating AI tools and has established foundational engineering practices. Meeting threshold criteria on both dimensions but not yet showing sustained, team-wide excellence.
+### Sharing
 
-**AI Adoption Characteristics:**
-- Team-level AI tool configuration present (`.cursorrules`, Copilot settings, etc.)
-- Clear patterns of AI-assisted commits (recognizable in commit messages or code style)
-- AI-generated content markers visible in documentation or code comments
-- Evidence of experimentation with AI capabilities
+**The team delegates to agents with strong verification, and still understands and owns what
+it ships.**
 
-**Engineering Practice Characteristics:**
-- Test files present and growing (meeting threshold %)
-- Conventional commits adopted (meeting threshold %)
-- Some automation visible in CI/CD configuration
-- Documentation present for key components
-- Code review patterns established
+- **Delegation:** agent output is consistently reviewed and verified; tooling stops agents
+  weakening tests or checks without human approval; agent configuration is maintained by the
+  team
+- **Engineering:** discipline is enforced by tooling; context is kept current; ownership is
+  spread; changes are small enough to understand
+- **Comprehension:** confirmed in conversation
+- **Where a coach's help fits:** helping the team share its practices with others, if it wants
+  to. No team is showcased without its agreement.
 
-**What this means:**
-The team is building capability. Both AI adoption and engineering practices are developing. They're past the "individual dabbling" stage and showing team-level patterns.
+## How a Level Is Determined
 
-**Typical patterns at this level:**
-- Configuration files show team has made deliberate AI tool choices
-- Commit messages reflect AI-assisted work but still vary in quality
-- Tests exist but may not be comprehensive
-- Documentation improving but not yet consistent
-- Some team members ahead of others (variation in contributor patterns)
+1. Each dimension is assessed separately against the descriptions above.
+2. The team's level is the **lower** of the two.
+3. A team can't reach **Sharing** until the comprehension gate is passed in conversation.
+4. If Aints sees **no declared AI involvement**, delegation is reported as unknown. The level then
+   rests on engineering practices alone, and the gap is raised in conversation.
+5. Every level the scanner reports is **provisional**. It becomes **confirmed**, or changes, only
+   after the conversation with the team (see Closing the Loop).
 
----
+The thresholds behind each description aren't set yet. They'll be documented in
+[METHODOLOGY.md](METHODOLOGY.md) as part of the v4 revision, calibrated for each organization,
+and every one will be labeled as a hypothesis, with what would prove it wrong.
 
-### Level 2: AI-Native
+## Closing the Loop
 
-**Definition:** Team demonstrates sustained excellence across both dimensions over multiple observation windows. AI and strong engineering practices are integrated into team identity.
+The scanner produces hypotheses; the conversation tests them. What's learned is recorded, so it
+isn't lost and the model can improve.
 
-**AI Adoption Characteristics:**
-- Sophisticated AI tool configuration tailored to team needs
-- Consistent AI-assisted patterns across all active contributors
-- AI used across full development lifecycle (not just coding)
-- Team shares learnings about AI practices (visible in docs or discussions)
-- Evidence of deliberate experimentation and adaptation
+**The report.** Every finding is shown as:
+- **Observation:** what the repository shows
+- **Interpretation:** what it might mean, labeled as a hypothesis
+- **What would prove it wrong**
+- **A question for the conversation,** starting from the observation
 
-**Engineering Practice Characteristics:**
-- Strong, sustained test coverage (well above threshold)
-- Conventional commits are the norm, not the exception
-- Comprehensive automation (CI/CD, testing, deployment)
-- High-quality documentation maintained over time
-- Clean code patterns visible (low complexity, good structure)
-- Fast code review turnaround
+**The record.** After the conversation, the coach records each hypothesis as **confirmed**,
+**revised** (with the team's explanation) or **disproved**, and the level as confirmed or
+changed. The team sees the record and can correct it, under the same rules as the results.
 
-**What this means:**
-This is team-level capability, not just individual skill. The patterns are consistent across contributors and sustained over time. The team has internalized both AI usage and engineering discipline.
+**The next scan** reads the record. Findings the team has already explained are shown as
+explained rather than flagged again, unless something has changed.
 
-**Distinguishing characteristics:**
-- **Consistency** - Patterns hold across all active contributors
-- **Sustainability** - Excellence maintained over consecutive observation windows
-- **Integration** - AI and engineering practices reinforce each other
-- **Collective ownership** - Team standards visible in shared configs and documentation
+**Across teams,** the records calibrate Aints itself. When a signal's hypothesis is disproved
+again and again, the signal is wrong, not the teams, and the model changes.
 
-**The higher bar:**
-Level 2 requires sustained patterns across **two consecutive 90-day windows**. One good quarter isn't enough—the team must show this is their new steady state.
+Records are about real teams, so they stay with the organization that made them, never in
+this repository. They capture what the team explained, never who said it, and they should take
+minutes, not hours, to write.
 
----
+## Time and Trend
 
-## Dimension Interdependence
+- **Window:** 90 days, recomputed monthly
+- **Trend:** each team's direction over recent windows (rising, steady or falling) is shown
+  alongside its level
 
-The "lower of two scores" rule reflects reality:
+Trajectory often says more than a snapshot, and it's one input into where a coach starts.
+The rule for starting is the greatest value for the least effort, whichever team or system
+change that turns out to be.
 
-- **Strong AI adoption + weak engineering** → Fragile, likely to create technical debt
-- **Strong engineering + weak AI adoption** → Missing opportunities for acceleration
-- **Both strong** → Genuine AI-native capability
+## Levels and the System
 
-Teams can't skip the engineering foundation. AI makes weak practices more dangerous, not less.
+Most of what a level reflects is the system teams work in. When many teams share a level for
+the same reason, such as no access to an agent capability, or a release window that doesn't
+apply to them, that's a **system finding** first, reported to whoever can change the system.
+Differences between teams working under the same constraints are **team findings**, for the
+coach.
 
-## Observation Windows
+## What a Level Means
 
-- **Window duration:** 90 days
-- **Active contributor definition:** Distinct commit authors in the observation window
-- **Level 2 requirement:** Meeting thresholds across two consecutive windows
-- **Minimum contributors:** Repos with <2 active contributors flagged for manual review
+**A level is not a performance rating.** It's a starting point for a conversation.
 
-## Progression Path
-
-Teams typically progress:
-
-**0 → 1: Early adoption**
-- Team sets up AI tool configuration
-- Begins adopting conventional commits or testing practices
-- Shows initial team-level patterns
-
-**1 → 2: Maturation**
-- Patterns become consistent across all contributors
-- Practices sustained over multiple quarters
-- Team begins sharing learnings with others
-- Engineering practices and AI usage reinforce each other
-
-**Regression is possible:**
-- Team members turn over
-- Tool configuration abandoned
-- Engineering practices decay
-
-That's why sustained patterns matter.
-
-## What Level Means
-
-**This is not a performance rating.** It's a capability signal.
-
-- Level 0 teams may be highly effective in domains outside software development
-- Level 1 teams are building valuable capability
-- Level 2 teams are candidates for peer learning and knowledge sharing
-
-The framework helps organizations **recognize and develop** capability, not rank or judge teams.
+- It describes where a coach's help fits, not a team's worth.
+- It's never used for performance reviews, budgets or headcount.
+- It's never turned into a ranking, a league table or a percentile.
+- It's provisional until the people involved have discussed it, and the record shows what they
+  confirmed, revised or disproved.
 
 ---
 
-**Next:** See [Methodology](METHODOLOGY.md) for how teams are scored.
+**Next:** See [Signals](SIGNALS.md) for what is observed *(v3; being revised)*.
