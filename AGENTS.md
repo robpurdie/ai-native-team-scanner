@@ -47,7 +47,9 @@ A proposal that reopens a rejected option in DECISIONS.md must bring new evidenc
 - Never lower coverage thresholds to make tests pass; write proper tests
 - Never commit without local pre-commit checks passing first; if you can't run them,
   say so in the PR
-- Work on `dev` or a branch off `dev`; `main` is stable and protected
+- Trunk-based: work on a short-lived branch off `main` and open a PR into `main`. Keep
+  each PR small, and aim to merge within a day or two. `main` is protected: it requires a
+  PR and passing CI, and it must always be releasable
 
 ## GitHub Hygiene
 

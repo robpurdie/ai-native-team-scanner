@@ -6,7 +6,7 @@
 1. **Done means working software** - Not design artifacts or documentation
 2. **Never lower coverage thresholds** - Write proper tests instead
 3. **Never commit without local tests passing** - Pre-commit hooks enforce this
-4. **Main stays stable; dev branch for new work** - Especially while external testers have access
+4. **Trunk-based development** - Short-lived branches off `main`, merged through PRs; `main` is always releasable
 
 ### Quality Standards
 - **Code coverage:** Minimum 80%, target >85%
@@ -67,18 +67,21 @@ cp .env.example .env
 ### The Simple Workflow (Recommended)
 
 ```bash
-# 1. Make your changes
-vim src/scanner/detectors.py
+# 1. Start a short-lived branch from main
+git checkout main && git pull
+git checkout -b feat/short-description
 
-# 2. Stage changes
+# 2. Make your changes, then stage them
 git add .
 
 # 3. Commit (pre-commit hooks run automatically!)
 git commit -m "feat: add new feature"
 # ← Pre-commit auto-fixes formatting or blocks if issues found
 
-# 4. Push (CI runs on GitHub)
-git push origin dev
+# 4. Push (the pre-push hook runs the full checks first)
+git push -u origin feat/short-description
+
+# 5. Open a PR into main; CI runs, review, merge
 ```
 
 **That's it!** Pre-commit handles all quality checks automatically.
@@ -145,32 +148,17 @@ git commit -m "feat: add something"
 
 ## Branch Strategy
 
-### Main Branch
-- **Purpose:** Stable releases only
-- **Protection:** CI must pass
-- **Tagging:** Semantic versioning (v2.0.1)
-- **CI:** Runs on every push
+This project uses **trunk-based development**: `main` is the trunk, and there are no
+long-lived branches.
 
-### Dev Branch
-- **Purpose:** Active development
-- **Protection:** CI must pass
-- **CI:** Runs on every push
-- **Merging:** Merge to main for releases only
-
-### Workflow
-```bash
-# Normal development on dev
-git checkout dev
-# ... make changes ...
-git commit -m "feat: new feature"
-git push origin dev
-
-# Release process
-git checkout main
-git merge dev
-git tag -a v2.0.1 -m "Release notes"
-git push origin main --tags
-```
+- **`main`:** always releasable. Protected by a ruleset: changes need a PR, and CI
+  (`test (3.11)`) must pass. No force pushes or deletion.
+- **Work branches:** short-lived, branched from `main`, merged back through a PR. Keep each PR
+  small and aim to merge within a day or two. A branch that lives for a week is a sign the
+  work should be split.
+- **Unfinished work** stays on its branch, or in a draft PR, until it's ready.
+- **Agents** follow the same flow: a branch per change, a PR into `main`, and human review
+  before merge.
 
 ---
 
@@ -271,7 +259,7 @@ bandit -r src -ll
 
 ### GitHub Actions Pipeline
 
-Runs on every push to `main` and `dev`, and on pull requests into either:
+Runs on every push to `main` and on every pull request into `main`:
 
 **Checks (in order):**
 1. Set up Python (3.11)
@@ -395,38 +383,25 @@ pytest --cov=src --cov-report=term-missing
 
 ### Creating a Release
 
+Releases are tags on `main`; there's no separate release branch.
+
 ```bash
-# 1. Ensure dev is clean and tested
-git checkout dev
-./scripts/check.sh
+# 1. Update CHANGELOG.md on a branch, and merge it through a PR
+git checkout main && git pull
+git checkout -b docs/changelog-vX.Y.Z
+# ... add the new version section at the top of CHANGELOG.md ...
+git commit -am "docs: update CHANGELOG for vX.Y.Z"
+git push -u origin docs/changelog-vX.Y.Z
+# Open a PR into main and merge it once CI passes
 
-# 2. Update CHANGELOG.md
-# Add new version section at top
-
-# 3. Commit changelog
-git add CHANGELOG.md
-git commit -m "docs: update CHANGELOG for vX.Y.Z"
-git push origin dev
-
-# 4. Merge to main
-git checkout main
-git merge dev
-
-# 5. Tag the release
+# 2. Tag the release on main
+git checkout main && git pull
 git tag -a vX.Y.Z -m "Release vX.Y.Z - Summary"
+git push origin vX.Y.Z
 
-# 6. Push everything
-git push origin main
-git push origin main --tags
-
-# 7. Create GitHub Release
+# 3. Create a GitHub Release from the tag
 # Go to: https://github.com/robpurdie/ai-native-team-scanner/releases/new?tag=vX.Y.Z
 # Add release notes from CHANGELOG
-
-# 8. Back to dev
-git checkout dev
-git merge main  # Sync CHANGELOG
-git push origin dev
 ```
 
 ---
