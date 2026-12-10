@@ -5,6 +5,8 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+    # Re-run when the 'approved: test changes' label is added or removed
+    types: [ opened, synchronize, reopened, labeled, unlabeled ]
 
 jobs:
   test:
@@ -15,6 +17,8 @@ jobs:
 
     steps:
     - uses: actions/checkout@v5
+      with:
+        fetch-depth: 0
 
     - name: Set up Python ${{ matrix.python-version }}
       uses: actions/setup-python@v6
@@ -28,4 +32,21 @@ jobs:
         pip install -e .
 
     - name: Run checks (same script as local pre-push)
+      env:
+        BASE_REF: ${{ github.event.pull_request.base.sha || 'HEAD' }}
+        TEST_CHANGES_APPROVED: "${{ contains(github.event.pull_request.labels.*.name, 'approved: test changes') }}"
       run: ./scripts/check.sh
+
+    - name: Coverage ratchet (pull requests only)
+      if: github.event_name == 'pull_request'
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        TEST_CHANGES_APPROVED: "${{ contains(github.event.pull_request.labels.*.name, 'approved: test changes') }}"
+      run: |
+        git worktree add ../base "$BASE_SHA"
+        # PYTHONPATH makes the base branch's tests import the base branch's code
+        (cd ../base && PYTHONPATH=src pytest -q -o addopts="" \
+          --cov=src --cov-report=json:"$GITHUB_WORKSPACE/base-coverage.json")
+        APPROVED=""
+        if [ "$TEST_CHANGES_APPROVED" = "true" ]; then APPROVED="--approved"; fi
+        python scripts/coverage_ratchet.py base-coverage.json coverage.json $APPROVED
