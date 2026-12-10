@@ -4,7 +4,7 @@ Get the AI-Native Team Scanner running in 5 minutes.
 
 ## Prerequisites
 
-- Python 3.9 or higher
+- Python 3.11 or higher
 - Git
 - A GitHub account
 
