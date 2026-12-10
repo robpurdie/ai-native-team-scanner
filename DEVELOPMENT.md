@@ -51,9 +51,9 @@ cp .env.example .env
 
 ### 6. Verify Setup
 ```bash
-# Run the verification script
-chmod +x verify-fixes.sh
-./verify-fixes.sh
+# Run the same checks CI runs
+pre-commit run --all-files
+pytest
 ```
 
 ---
@@ -109,9 +109,6 @@ mypy src
 
 # Full test suite
 pytest
-
-# Or use the verification script
-./verify-fixes.sh
 ```
 
 ### TDD Cycle (Red-Green-Refactor)
@@ -270,10 +267,10 @@ bandit -r src -ll
 
 ### GitHub Actions Pipeline
 
-Runs on every push to `main` and `dev`:
+Runs on every push to `main` and `dev`, and on pull requests into either:
 
 **Checks (in order):**
-1. Set up Python (3.10, 3.11)
+1. Set up Python (3.11)
 2. Install dependencies
 3. Check formatting (black)
 4. Check imports (isort)
@@ -281,8 +278,7 @@ Runs on every push to `main` and `dev`:
 6. Type check (mypy)
 7. Security scan (bandit)
 8. Dependency audit (pip-audit)
-9. Run tests with coverage
-10. Upload coverage to Codecov
+9. Run tests with coverage (minimum 80%)
 
 **All checks must pass** before merging to `main`.
 
@@ -290,10 +286,11 @@ Runs on every push to `main` and `dev`:
 
 Before pushing, verify everything passes:
 ```bash
-./verify-fixes.sh
+pre-commit run --all-files
+pytest
 ```
 
-This runs the same checks as CI locally.
+Together these run the same checks as CI, except the dependency audit (`pip-audit`).
 
 ---
 
@@ -301,42 +298,34 @@ This runs the same checks as CI locally.
 
 ```
 ai-native-team-scanner/
-├── .github/
-│   └── workflows/
-│       └── ci.yml              # CI/CD pipeline
-├── config/
-│   └── thresholds.json         # Scoring thresholds
+├── .github/workflows/ci.yml    # CI pipeline
+├── config/thresholds.json      # Scoring thresholds
 ├── src/scanner/
-│   ├── __init__.py
 │   ├── analyzer.py             # Commit analysis
+│   ├── batch.py                # Batch scanning
 │   ├── cli.py                  # Command-line interface
 │   ├── detectors.py            # Signal detection
+│   ├── gap_analysis.py         # Gap calculations
 │   ├── github_client.py        # GitHub API client
 │   ├── models.py               # Data models
+│   ├── reporter.py             # Markdown reports
 │   └── scoring.py              # Maturity scoring
-├── tests/
-│   ├── test_analyzer.py        # 8 tests
-│   ├── test_cli.py            # 7 tests
-│   ├── test_detectors.py      # 24 tests
-│   ├── test_detectors_new.py  # 31 tests
-│   ├── test_github_client.py  # 5 tests
-│   ├── test_scanner.py        # 4 tests
-│   └── test_scoring.py        # 11 tests
-├── .env.example                # Environment template
-├── .flake8                     # Flake8 config
-├── .gitignore
-├── .pre-commit-config.yaml     # Pre-commit hooks
-├── .secrets.baseline           # Detect-secrets baseline
-├── CHANGELOG.md                # Version history
+├── tests/                      # pytest suite and fixtures
+├── AGENTS.md                   # Working agreement for AI agents
+├── CLAUDE.md                   # Points Claude Code to AGENTS.md
+├── README.md                   # Overview
+├── VISION.md                   # Why, and what Aints believes
+├── DECISIONS.md                # v4 decisions, reasons and rejected options
+├── MATURITY_MODEL.md           # Levels (v3; being revised)
+├── SIGNALS.md                  # Signals (v3; being revised)
+├── METHODOLOGY.md              # Scoring and detection (v3; being revised)
+├── ARCHITECTURE.md             # Code architecture (v3)
+├── QUICKSTART.md               # Getting started
 ├── DEVELOPMENT.md              # This file
-├── LICENSE
-├── METHODOLOGY.md              # Maturity model
-├── PROJECT_CONTEXT.md          # Session continuity
-├── README.md                   # Main documentation
+├── CHANGELOG.md                # Version history
 ├── pyproject.toml              # Project config
-├── requirements-dev.txt        # Dev dependencies
 ├── requirements.txt            # Runtime dependencies
-└── verify-fixes.sh             # Local verification script
+└── requirements-dev.txt        # Dev dependencies
 ```
 
 ---
@@ -406,7 +395,8 @@ pytest --cov=src --cov-report=term-missing
 ```bash
 # 1. Ensure dev is clean and tested
 git checkout dev
-./verify-fixes.sh
+pre-commit run --all-files
+pytest
 
 # 2. Update CHANGELOG.md
 # Add new version section at top

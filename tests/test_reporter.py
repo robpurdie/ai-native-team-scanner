@@ -1,6 +1,6 @@
 """Tests for Automated Report Generator.
 
-Acceptance criteria from BACKLOG.md:
+Acceptance criteria from the v3 backlog:
 - ReportGenerator class takes TeamMaturityScore and produces markdown
 - Report includes: executive summary, dimension analysis, gap analysis,
   recommendations, comparative context
