@@ -36,9 +36,10 @@ developer's editor or on their own, the questions are the same:
   human approval, enforced by tooling: code owners on tests and CI configuration, a coverage
   ratchet, CI checks for removed or skipped tests, and agent permissions that stop edits to
   tests without asking. Tests sometimes need to change; agents never get to decide that alone.
-- Is the agent configuration the team works from maintained, and by more than one person?
+- Is the agent configuration the team works from maintained, and by more than one human?
 
-Declared AI involvement (agent-authored PRs, issues assigned to agents, co-author trailers)
+Declared AI involvement (agent-authored PRs, issues assigned to agents, co-author trailers,
+AI tool names in commit subjects)
 shows Aints where to look. It doesn't score the dimension by itself: how visible delegation is
 depends partly on tooling the team may not control.
 
@@ -54,14 +55,17 @@ The discipline that makes delegation safe:
 - **Context:** the documentation, agent configuration and written intent that agents work from,
   kept current by the team
 - **Reviewable change:** changes small enough to understand
-- **Ownership:** more than one person who has changed or reviewed each area of the code
+- **Ownership:** more than one human who has changed or reviewed each area of the code
 - **Comprehension:** the team still understands what it ships (see the gate below)
 
 ## The Comprehension Gate
 
 A repository can't show understanding; that lives in people. It can show the conditions for
 it, and the warning signs that it's missing: review depth relative to the size of a change,
-how ownership is spread, and agent changes reverted or rewritten soon after merging.
+how ownership is spread among humans, agent changes reverted or rewritten soon after merging,
+and intent artifacts (specs, plans, decision records, PRs linked to an issue). An agent can
+write a spec as easily as code, so a spec shows that intent was written down, not that the
+team understands it.
 
 So the gate works in two steps. Repo signals raise the question. The conversation answers it:
 pick a recent agent-written change and ask the team to explain why it works the way it does.
@@ -112,17 +116,22 @@ it ships.**
 
 ## How a Level Is Determined
 
-1. Each dimension is assessed separately against the descriptions above.
+1. Each dimension is assessed separately against the descriptions above. A level is a set of
+   conditions a team meets, not a score: there is no weighted or composite score.
 2. The team's level is the **lower** of the two.
 3. A team can't reach **Sharing** until the comprehension gate is passed in conversation.
 4. If Aints sees **no declared AI involvement**, delegation is reported as unknown. The level then
    rests on engineering practices alone, and the gap is raised in conversation.
-5. Every level the scanner reports is **provisional**. It becomes **confirmed**, or changes, only
+5. Any signal Aints **can't see with its read access**, such as branch protection the token can't
+   read or hooks that run only on developers' machines, is reported as unknown, not absent.
+6. A team needs a minimum number of PRs in the window to be assessed. Contributor count isn't
+   used.
+7. Every level the scanner reports is **provisional**. It becomes **confirmed**, or changes, only
    after the conversation with the team (see Closing the Loop).
 
 The thresholds behind each description aren't set yet. They'll be documented in
-[METHODOLOGY.md](METHODOLOGY.md) as part of the v4 revision, calibrated for each organization,
-and every one will be labeled as a hypothesis, with what would prove it wrong.
+[METHODOLOGY.md](METHODOLOGY.md) as part of the v4 revision. Every one starts as a labeled
+hypothesis, with what would prove it wrong, and is calibrated for each organization.
 
 ## Closing the Loop
 
