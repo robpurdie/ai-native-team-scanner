@@ -98,10 +98,15 @@ Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice 
 | Test file ratio | New or changed behavior arrives with tests that cover it, and CI test gates; weakened tests are warning signs | Designed |
 | Config file presence | Whether agent configuration is maintained, and whether discipline is enforced by tooling | Designed |
 | Documentation presence | Context engineering: whether the context agents work from is kept current by the team | Designed |
+| *(new)* | Controls that stop agents weakening tests or checks without human approval, looked for as part of governance | Designed |
 | Commits as the unit of analysis | Pull requests as the unit of analysis | Designed |
+| A minimum number of commits per repository | A minimum number of PRs per team; contributor count still isn't used | Designed |
+| Weighted composite scores | A level is a set of conditions a team meets, with no score | Designed |
+| Fixed thresholds | Thresholds start as labeled hypotheses, calibrated for each organization | Designed |
+| *(new)* | Signals that read access can't see reported as unknown, not absent | Designed |
 | Two consecutive 90-day windows to reach the highest level | A 90-day window recomputed monthly, showing the trend | Designed |
 | Not Yet / Integrating / AI-Native | Exploring / Practicing / Sharing | Designed |
-| *(new)* | Comprehension gate: repo signals (review depth, intent artifacts, human ownership of each area of the code) raise the question; the conversation answers it | Designed |
+| *(new)* | Comprehension gate: repo signals (human ownership of each area of the code, review depth relative to change size, rework of agent changes, intent artifacts) raise the question; the conversation answers it | Designed |
 | *(new)* | Bot accounts separated from human contributors | Designed |
 | One repository = one team | Work grouped by owning team, from CODEOWNERS and GitHub team membership | Designed |
 | *(new)* | System findings reported separately from team findings | Designed |
