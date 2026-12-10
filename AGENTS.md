@@ -61,8 +61,9 @@ A proposal that reopens a rejected option in DECISIONS.md must bring new evidenc
 
 ## Python Conventions
 
-- Code must run on Python 3.9 (`requires-python = ">=3.9"`): use `Optional[X]` and
-  `Union[X, Y]` from `typing`, never `X | Y` syntax. CI currently tests on 3.11 only.
+- Python 3.11+ (`requires-python = ">=3.11"`), the version CI and local development use.
+  Modern syntax such as `X | None` is fine in new code; don't rewrite existing code just
+  to change it.
 - Line length 100 (not 88), configured in `.flake8`
 
 ## Architecture (keep these single-responsibility)
