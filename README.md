@@ -1,136 +1,129 @@
-# AI-Native Team Detection
+# Aints: an AI-Native Team Scanner
 
-A methodology for identifying teams that have integrated AI tools into their development practices at a team level, using GitHub repository analysis.
+**Aints is a coaching tool that scans GitHub repos for signals of AI-native team behavior by assessing team-level delegation patterns and engineering discipline.**
 
-## Overview
+Aints helps a coach in a large organization read the system through the work of its teams, and decide where to focus their coaching. People commit to greatness once they've seen it. Aints is designed to shine a spotlight on the teams that are already showing what good looks like with AI: delegating work to agents, building their engineering discipline into their tooling, and still understanding and owning what they ship. Those teams can be helped to become great, and then help others do the same.
 
-This project provides a framework and methodology for detecting "AI-native" teams through programmatic analysis of GitHub repositories. Rather than measuring individual AI tool usage, it assesses team-level adoption patterns and engineering discipline.
+> **Status:** v4 is in progress. The thinking in these docs has been revised for how teams work with AI agents in late 2026. The scanner code still implements the v3 signals; see [What's changing in v4](#whats-changing-in-v4).
 
-## What This Is
+## What we mean by AI-native
 
-- A **maturity model** that treats AI adoption and engineering practices as inseparable
-- A **scoring methodology** that normalizes metrics by active contributors
-- A **detection approach** designed for large organizations with hundreds of teams
-- A **starting point** for conversations about team capability, not a performance rating system
+**AI-native means speed with control and comprehension.** Speed comes from delegating work to agents; control from engineering discipline built into the tooling; comprehension from a team that still understands and owns what it ships, with its intent written down where people and agents can read it. AI-native is a direction, not a status. See [VISION.md](VISION.md#what-we-mean-by-ai-native) for more.
 
-## What This Isn't
+## Why this exists
 
-- Not individual developer tracking or surveillance
-- Not a comprehensive measure of all AI usage (focuses on application development teams)
-- Not a substitute for outcome measurement (velocity, quality, satisfaction)
-- Not a one-size-fits-all solution (requires organizational calibration)
+Nearly every software team now uses AI ([DORA 2025](https://research.google/pubs/dora-2025-state-of-ai-assisted-software-development-report/); [DX](https://www.atlassian.com/blog/ai-at-work/measuring-and-orchestrating-ai-across-the-full-engineering-lifecycle)). Using it no longer tells teams apart. *How* they use it does: how work is delegated to agents, whether discipline is enforced by tooling or left to good intentions, and whether the team still understands the system it is shipping.
+
+We believe engineers have a responsibility to share better ways of working with each other. But one coach can't work with hundreds of teams at once, and can't observe them all to decide where to start. Aints reads the evidence teams leave in their GitHub repositories and suggests where a coach's time will do the most good for the whole organization: sometimes with a team whose practices, once strengthened, can spread to others; often, we assume, with something in the system that holds every team back.
+
+The conversation is the point. **Aints informs the coach's decision; it doesn't make it. It suggests where to look, and talking with the teams settles where to start.**
+
+## What it looks at
+
+Aints assesses each team on two dimensions:
+
+1. **AI Delegation & Governance:** how a team governs the work it delegates to agents. Is agent output reviewed, and by whom? Is it verified? Is agent configuration maintained? These look the same however a team works with agents, in an editor or on their own.
+2. **Engineering Practices:** the discipline that makes delegation safe. Is it built into the tooling (hooks, required checks, CI on every agent PR)? Does the team maintain the context agents work from? And does the team still **comprehend** what it ships?
+
+A team's overall level is the **lower** of the two. AI amplifies whatever it lands on: strong delegation on weak engineering is a red flag, not a strength.
+
+Where Aints sees no declared AI involvement, it reports delegation as **unknown**, not low. A team working with agents in their editors may leave few traces, and which agents a team can use is often not its choice. The level then rests on engineering practices alone, is marked provisional, and the gap is raised in the conversation.
+
+Comprehension is a **gate**, not a weighted score. Green tests and CI can't make up for a team that no longer understands its own code. No team reaches Sharing without it. A repository can't show understanding, only the conditions for it and the warning signs that it's missing, so the gate is passed in conversation: the repo signals raise the question, and the team's ability to explain its own recent changes answers it.
+
+## Two kinds of findings
+
+Whatever Aints finds is shaped by the system people work in: tools, admin settings, policies, how work is organized. So it reports two kinds of findings:
+
+- **System findings:** patterns common across teams. If no team can use an agent capability because an admin setting is off, every merge needs a central group's approval, repositories are private by default whether they need to be or not, or teams with no dependencies follow another team's monthly release window, that's the system, not the teams. Where decisions sit is one of the most important things Aints can show. These go to whoever can change the system.
+- **Team findings:** differences between teams working under the same constraints. Those differences are practice that can be learned and shared. These go to the coach.
+
+Aints groups work by owning team, using declared ownership (CODEOWNERS files and GitHub team membership), not by repository. In large organizations one repo rarely equals one team.
+
+## Three levels, named for what teams are doing
+
+| Level | What it means |
+|-------|---------------|
+| **Exploring** | The team is laying its foundations. Coaching here is about support. |
+| **Practicing** | The team is putting delegation and discipline into practice on both dimensions. |
+| **Sharing** | The team delegates to agents with strong verification, and still understands and owns what it ships. A candidate to share its practices with others. |
+
+Every team is learning; the levels describe where a coach's help fits, not a team's worth. Aints doesn't rank teams against each other. Its reports suggest where to start and which teams could share practices with which, with the evidence for each.
+
+## Principles
+
+- **Teams, not individuals.** No per-developer tracking, no telemetry on laptops. Aints reads repositories only.
+- **Observe, interpret, discuss.** Observe only what teams and their tools declare; Aints never guesses at AI use from writing style. Label every interpretation as a hypothesis. Test hypotheses with the people involved, and change the model when they're wrong. ([More](VISION.md#observe-interpret-discuss))
+- **Building isn't owning.** However many agents a team runs, every part of the system needs more than one human who understands it.
+- **Transparent both ways.** Every team is assessed, and the method is open. Each team sees its own results first and can challenge them. No team is showcased to others without its agreement.
+- **Leaders see what they can act on.** System findings in full, and an aggregate picture of teams. Named team results reach leaders only after the team has seen them, always with the system context that shapes them.
+- **Access comes with the engagement.** The sponsor grants read access to every repository in scope before assessment begins.
+- **Scores start conversations.** They are never used for performance reviews, budgets or headcount, and that is agreed with leaders before any assessment begins.
+- **Nail it before you scale it.** Validate against a handful of teams you can talk to before running it across an organization.
+
+## What Aints is not
+
+- Not surveillance or performance management
+- Not a dashboard for stack-ranking teams
+- Not a complete picture: much agentic work happens outside the repo
+- Not a substitute for outcome measures such as delivery performance, quality and satisfaction
+
+## What's changing in v4
+
+| From (v3) | To (v4) | Status |
+|-----------|---------|--------|
+| "AI Adoption": how much a team uses AI | "AI Delegation & Governance": how a team delegates to agents and governs their output | Designed |
+| AI commit rate as the main AI signal | Governance of agent work (review, verification, maintained configuration) as the main signal; declared AI involvement (agent-authored PRs, issues assigned to agents, co-author trailers) shows where to look | Designed |
+| *(new)* | Missing AI signals reported as unknown, not low | Designed |
+| Conventional commits as evidence of human review | Dropped as evidence of review; replaced by review depth relative to PR size | Designed |
+| Test file ratio | Tests changed alongside code in each PR, and CI test gates | Designed |
+| Config file presence | Whether agent configuration is maintained, and whether discipline is enforced by tooling | Designed |
+| Documentation presence | Context engineering: whether the context agents work from is kept current by the team | Designed |
+| Commits as the unit of analysis | Pull requests as the unit of analysis | Designed |
+| Two consecutive 90-day windows to reach the highest level | A 90-day window recomputed monthly, showing the trend | Designed |
+| Not Yet / Integrating / AI-Native | Exploring / Practicing / Sharing | Designed |
+| *(new)* | Comprehension gate: repo signals (review depth, intent artifacts, human ownership of each area of the code) raise the question; the conversation answers it | Designed |
+| *(new)* | Bot accounts separated from human contributors | Designed |
+| One repository = one team | Work grouped by owning team, from CODEOWNERS and GitHub team membership | Designed |
+| *(new)* | System findings reported separately from team findings | Designed |
+
+*Designed* means decided and documented, not yet in the scanner. Items move to *Built* as they're implemented; until then, the scanner runs the v3 signals.
+
+The full reasoning is in [VISION.md](VISION.md).
 
 ## Documentation
 
-- **[Vision](VISION.md)** - Why this matters and what problem we're solving
-- **[Maturity Model](MATURITY_MODEL.md)** - The three-level framework (Not Yet, Integrating, AI-Native)
-- **[Methodology](METHODOLOGY.md)** - Technical approach, signals, and scoring logic
+- **[Vision](VISION.md):** why this matters and what Aints believes
+- **[Decisions](DECISIONS.md):** what was decided for v4, why, and what was rejected
+- **[Maturity Model](MATURITY_MODEL.md):** the levels *(v3; being revised)*
+- **[Signals](SIGNALS.md):** what is measured and why *(v3; being revised)*
+- **[Methodology](METHODOLOGY.md):** scoring and detection *(v3; being revised)*
 
-## Quick Start
-
-The methodology detects AI-native teams by scanning for:
-
-1. **AI Adoption signals** - Tool configuration, commit patterns, AI-generated content markers
-2. **Engineering Practice signals** - Testing, automation, conventional commits, clean code patterns
-
-Teams are scored on both dimensions, with the **lower score** determining their overall level. This encodes the principle that AI effectiveness requires strong engineering foundation.
-
-## Key Principles
-
-- **Team-level measurement** - Focuses on collaborative patterns, not individuals
-- **Sustained patterns** - Requires consistency across multiple observation windows
-- **Normalized by contributors** - Metrics account for team size variation
-- **Threshold-based** - Clear criteria for each maturity level
-- **Calibratable** - Organizations set thresholds based on their context
-
-## Use Cases
-
-This methodology is designed for:
-
-- **Coaching teams** identifying exemplar teams for peer learning
-- **Engineering leaders** understanding AI adoption across their organization
-- **Platform teams** prioritizing tooling and support investments
-- **Transformation offices** measuring capability development over time
-
-## Installation & Usage
-
-### Quick Start (5 minutes)
+## Running the scanner (v3)
 
 ```bash
-# Clone the repository
 git clone https://github.com/robpurdie/ai-native-team-scanner.git
 cd ai-native-team-scanner
-
-# Set up Python environment
-python3 -m venv venv
-source venv/bin/activate  # On macOS/Linux
+python3 -m venv venv && source venv/bin/activate
 pip install -e .
-
-# Configure GitHub token
 echo "GITHUB_TOKEN=your_token_here" > .env
 
-# Run tests to verify installation
-pytest
+# Scan one repository, with a markdown report
+python3 -m scanner.cli owner/repo --output results/scan.json --report results/report.md
 
-# Scan your first repository
-python3 -m scanner.cli facebook/react --verbose
+# Scan a list of repositories
+python3 -m scanner.cli --batch repos.txt --output results/batch.json --report results/batch_report.md
 ```
 
-**📖 For detailed setup instructions, see [QUICKSTART.md](QUICKSTART.md)**
-
-### Example Usage
-
-```bash
-# Scan a repository with detailed output
-python3 -m scanner.cli owner/repo --verbose
-
-# Save results to JSON
-python3 -m scanner.cli owner/repo --output results/scan.json
-
-# Both console output and file
-python3 -m scanner.cli owner/repo -v -o scan.json
-```
-
-### Sample Output
-
-```
-============================================================
-AI-NATIVE TEAM ASSESSMENT: facebook/react
-============================================================
-
-Observation Window: 2025-12-06 to 2026-03-06
-Active Contributors: 30
-
-────────────────────────────────────────────────────────────
-OVERALL MATURITY LEVEL: 0 (Not Yet)
-────────────────────────────────────────────────────────────
-
-📊 AI ADOPTION: Level 0
-   ✗ AI Config File
-   ✓ AI Commit Rate (5.2%)
-   ✓ Contributor AI Rate (20.0%)
-
-🔧 ENGINEERING PRACTICES: Level 0
-   ✓ Test File Ratio (35.9%)
-   ✗ Conventional Commit Rate (0.5%)
-   ✓ CI/CD Configuration
-   ✓ Documentation
-```
-
-## Getting Started with the Methodology
-
-1. Read the [Vision](VISION.md) to understand the strategic context
-2. Review the [Maturity Model](MATURITY_MODEL.md) to understand the framework
-3. Study the [Methodology](METHODOLOGY.md) to see how detection works
-4. Follow the [Quick Start Guide](QUICKSTART.md) to run your first scan
+See [QUICKSTART.md](QUICKSTART.md) for details.
 
 ## Contributing
 
-This is an evolving methodology. Contributions, calibrations, and adaptations for different organizational contexts are welcome.
+Calibrations, counter-examples and teams that prove the model wrong are all welcome.
 
 ## License
 
-MIT License
+MIT
 
 ## Author
 

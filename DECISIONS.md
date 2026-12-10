@@ -1,0 +1,144 @@
+# Decisions
+
+This log records the decisions behind Aints v4: what was decided, why, and what was considered and rejected. It exists so that people and agents reviewing Aints later can understand the reasoning, not just the result.
+
+**For anyone proposing changes:** a proposal that reopens a rejected option should bring new evidence, not just restate the option. "Nothing here changes a decision" is a valid outcome of any review.
+
+Decisions were made in December 2026 unless noted.
+
+---
+
+## Purpose and scope
+
+### 1. Aints is a coaching tool
+**Decision:** Aints helps a coach in a large organization read the system through the work of its teams, and decide where to focus their coaching.
+**Why:** One coach can't observe hundreds of teams. The tool's job is to inform the coach's decision, not make it.
+**Rejected:** A dashboard for leaders to compare teams. Framing Aints as finding "teams worth learning from," which implies other teams are less than.
+
+### 2. Spotlighting greatness
+**Decision:** Aints is designed to shine a spotlight on teams already showing what good looks like, because people commit to greatness once they've seen it.
+**Why:** In practice, people ask for examples as proof that greatness is achievable before they commit.
+**Rejected:** "To get great, we need examples of greatness," which read as a point about learning rather than commitment.
+
+### 3. What stays out of Aints
+**Decision:** Claims Aints can't detect in a repository stay out of the Aints docs.
+**Why:** The docs should only promise what the method can observe or test.
+**Rejected:** Including "different work" (people taking on different, higher-level decisions) and decision rights in the AI-native definition. These belong to a broader thesis about organizations and AI, not to Aints. Where decisions sit (merge approvals, control of CI and agent configuration) remains a system finding, because it is partly visible in repositories.
+
+---
+
+## Definition
+
+### 4. AI-native means speed with control and comprehension
+**Decision:** Speed comes from delegating work to agents; control from engineering discipline built into the tooling; comprehension from a team that still understands and owns what it ships, with its intent written down where people and agents can read it. AI-native is a direction, not a status.
+**Why:** The original v3 definition was adoption plus strong engineering discipline ("speed with control"). Adoption no longer distinguishes teams, and comprehension debt is the risk that grows when speed outruns understanding.
+**Rejected:** Adoption as part of the definition (near-universal; see DORA 2025 and DX). "Speed comes from delegating in the open" (openness doesn't produce speed).
+
+---
+
+## Assessment model
+
+### 5. Two dimensions, and the lower one sets the level
+**Decision:** Teams are assessed on AI Delegation & Governance and on Engineering Practices. The overall level is the lower of the two.
+**Why:** AI amplifies whatever it lands on (DORA 2025). Strong delegation on weak engineering is a red flag. The lower-of-two rule is a design choice, not an empirical finding.
+**Rejected:** "AI Adoption" as a dimension (v3).
+
+### 6. Delegation is assessed through governance
+**Decision:** The delegation dimension weights how agent work is governed (review, verification, maintained configuration) over how visible the delegation is.
+**Why:** Teams working with agents in their editors leave few declared traces. Scoring visibility would measure tool choice, often an admin decision, rather than practice.
+**Rejected:** Agent-authored PRs and issues assigned to agents as the main signal. AI commit rate as the main signal (v3; saturates as adoption rises).
+
+### 7. Missing AI signals mean unknown, not low
+**Decision:** Where Aints sees no declared AI involvement, delegation is reported as unknown. The level then rests on engineering practices, is marked provisional, and the gap is raised in conversation.
+**Why:** Absence of evidence isn't evidence of absence, and Aints shouldn't penalize a team for which tool it uses.
+
+### 8. Comprehension is a gate, passed in conversation
+**Decision:** No team reaches Sharing without comprehension. Repo signals (ownership, review depth relative to change size, rework of agent changes) raise the question; the team's ability to explain its own recent changes answers it.
+**Why:** A repository can't show understanding, only the conditions for it and the warning signs that it's missing. As a weighted score, high test and CI scores could offset low comprehension.
+**Rejected:** Comprehension as a weighted signal. Treating repo proxies as proof of understanding.
+
+### 9. Building isn't owning
+**Decision:** Every part of the system needs more than one human who understands it, however many agents a team runs.
+**Why:** Directing many agents can build a great deal; ownership with a bus factor of one is fragile. Measured through the number of distinct humans who have changed or reviewed each area of the code.
+
+### 10. Discipline is becoming infrastructure
+**Decision:** Aints looks for discipline enforced by tooling (hooks, required checks, branch protection, CI on agent PRs), not just written in instruction files.
+**Why:** Instruction files are soft constraints. Even well-intentioned teams drift from their own working agreements; enforcement is how a team keeps its promises to itself.
+**Rejected:** Config file presence as a signal (v3; files are now generated in one command). Calling unenforced config "theater" (it describes drift, not pretense).
+
+### 11. Context is part of the discipline
+**Decision:** Aints looks at whether a team maintains the context agents work from (documentation, agent configuration, skills, written rationale), not whether that context exists.
+**Why:** Agents start most sessions cold and work only from what they're given. Keeping that context current, together, is now part of engineering practice (context engineering).
+**Rejected:** Documentation presence as a signal (v3).
+
+### 12. Signals replaced
+**Decision:**
+- Conventional commits are dropped as evidence of human review; replaced by review depth relative to PR size.
+- Test file ratio is replaced by tests changed alongside code in each PR, and CI test gates.
+- Pull requests, not commits, are the unit of analysis.
+- Bot accounts are separated from human contributors.
+**Why:** Agents now write well-formed conventional commits and generate test files freely, so both measures stopped meaning what v3 assumed. Agentic work flows through PRs and squash merges. v3 counted bot accounts as human contributors with no AI use.
+
+### 13. Teams, not repositories
+**Decision:** Work is grouped by declared ownership (CODEOWNERS files, GitHub team membership), not by repository.
+**Why:** In large organizations one repo can hold dozens of teams, and one team can own many repos. Stale or missing ownership is itself a finding.
+**Rejected:** One repo equals one team (v3).
+
+### 14. Levels: Exploring, Practicing, Sharing
+**Decision:** Three levels, named for what teams are doing, with no numbers.
+**Why:** Every team is learning; levels describe where a coach's help fits, not a team's worth. Numbers turn roles into a ladder and invite averaging ("our org is at 1.7").
+**Rejected:** Not Yet / Integrating / AI-Native (v3). Numbering 0–2 or 1–3. Learning / Practicing / Teaching (implies some teams teach and others are taught). Building / Practicing / Sharing (collides with "Building isn't owning").
+
+### 15. Time window
+**Decision:** A 90-day window, recomputed monthly, showing each team's trend.
+**Why:** Tools change in months; trajectory says more than a pass/fail gate.
+**Rejected:** Two consecutive 90-day windows to reach the highest level (v3; lags reality). Shorter 30–45 day windows (too noisy for small teams).
+
+---
+
+## Method
+
+### 16. Observe, interpret, discuss
+**Decision:** Observe only what teams and their tools declare. Label every interpretation as a hypothesis, with its evidence and what would prove it wrong. Test hypotheses with the people involved, sharing observations before hypotheses, and change the model when it's wrong.
+**Why:** A maturity model can't avoid interpretation; it can avoid hiding it. v3 treated conventional commits as evidence of human review; the interpretation stopped being true and nobody questioned it because it wasn't labeled.
+**Rejected:** "Aints avoids inference by design" (it never avoided inference, only guessing at AI use from style).
+
+### 17. System findings and team findings
+**Decision:** Patterns common across teams are system findings, for whoever can change the system. Differences between teams under the same constraints are team findings, for the coach.
+**Why:** Following Deming, we assume most of what we see is the system. Differences under the same constraints are learnable practice. This also gives leaders something useful that isn't a ranking.
+
+### 18. When exceptions become defaults
+**Decision:** Aints reports, as system findings, constraints that are genuine for some teams but adopted by all: private-by-default repositories, change freezes and release windows followed by teams they don't apply to.
+**Why:** These are detectable (repo visibility, deployment cadence) and costly. A monthly release window caps whatever speed AI adds. Why a team follows such a constraint is a question for conversation, not an assumption about motive.
+
+---
+
+## Transparency and use
+
+### 19. Transparent both ways
+**Decision:**
+- Every team is assessed; teams can't opt out. Assessment follows local law and any works-council or union agreements.
+- The sponsor grants read access to every repository in scope before assessment begins.
+- The method is open.
+- Teams see their results first and can challenge them.
+- No team is showcased without its agreement.
+- Leaders see system findings in full and an aggregate picture of teams. Named team results reach leaders only after the team has seen them, always with system context.
+- Results are never used for performance reviews, budgets or headcount, and this is agreed with leaders before assessment begins.
+**Why:** Transparency exists so teams can inspect and adapt; used mainly for outside judgment, it makes the data meaningless. A coach hired by an organization will be expected to present findings; the protection lies in the form of the output and the terms of the engagement, not in withholding data.
+**Rejected:** Opt-in assessment (lets teams opt out by default, and private repos make this easy). Percentile rankings and league tables.
+
+### 20. Working with teams that need support
+**Decision:** A sponsor may ask the coach to work with a particular team. That work is framed as support, not repair; the system is checked first; and terms are agreed with both sponsor and team.
+**Why:** Attributing a problem to a team before ruling out the system contradicts the method, and coaching an assigned team only works if the team takes it on.
+
+---
+
+## Writing
+
+### 21. How the docs make claims
+**Decision:** Sourced claims are cited; vendor and sponsored sources are labeled. Beliefs and assumptions are marked as such ("we believe," "we assume"). The docs use US spelling and name no specific employer.
+**Why:** Stated uncertainty is more credible than unstated certainty, and the docs should model the method they describe.
+
+### 22. Delegation framing that was dropped
+**Decision:** No "agents as teammates," no "private versus open" delegation, and no separate belief that agent work should belong to the team.
+**Why:** Agents can't be accountable, so "teammates" misleads. Private versus open didn't hold up: shared configuration and team-reviewed PRs happen either way; making agent conversations visible leans toward surveilling individuals; and it would have biased scores toward autonomous agents. Evidence for it was one observation. The useful parts survive elsewhere: shared context as context engineering, and recorded rationale as written intent.
