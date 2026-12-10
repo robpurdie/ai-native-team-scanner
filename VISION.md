@@ -71,6 +71,7 @@ A repository can't show understanding; that lives in people. It can show the con
 - **Ownership:** how many people have changed or reviewed each area of the code, and whether agent-written code has since been reworked by a person
 - **Review:** review depth relative to the size of a change, and whether changes are small enough to understand
 - **Aftermath:** agent changes reverted or substantially rewritten soon after merging
+- **Intent:** specs, plans, decision records and PRs linked to an issue. An agent can write a spec as easily as code, so a spec shows that intent was written down, not that the team understands it
 
 All of these are proxies, and all can mislead. So the gate is passed in conversation, not by the scanner. The repo signals raise the question; the answer comes from the team. The simplest test: pick a recent agent-written change and ask the team to explain why it works the way it does.
 
@@ -103,7 +104,7 @@ Aints reads the evidence teams leave in their GitHub repositories and assesses e
 
 We have to make sense of what we find, and we have to discuss it, and what we think might be going on, with the people involved. Aints works in three steps, each with its own rule:
 
-1. **Observe:** only what teams and their tools declare, such as agent-authored PRs, issues assigned to agents, co-author trailers and committed configuration. Aints never guesses at AI use from writing style. It will miss some teams; it won't invent any. And when it sees no declared AI involvement, it reports delegation as unknown, not low: teams working with agents in their editors leave few traces, and which agents a team can use is often decided for it. Aints shouldn't score a team on which tool it uses.
+1. **Observe:** only what teams and their tools declare, such as agent-authored PRs, issues assigned to agents, co-author trailers, AI tool names in commit subjects and committed configuration. Aints never guesses at AI use from writing style. It will miss some teams; it won't invent any. And when it sees no declared AI involvement, it reports delegation as unknown, not low: teams working with agents in their editors leave few traces, and which agents a team can use is often decided for it. Aints shouldn't score a team on which tool it uses.
 2. **Interpret:** every interpretation is labeled as a hypothesis, with the evidence for it and what would prove it wrong. A maturity model can't avoid interpretation; it can avoid hiding it. (v3 treated well-formed conventional commits as evidence of human review. The observation was accurate; the interpretation stopped being true once agents wrote the commits. Unlabeled, nobody questioned it.)
 3. **Discuss:** test the hypotheses with the people involved. Share the observation first and ask what they make of it ("most of your PRs merge within minutes of opening; what's going on there?") before offering a hypothesis. Often they explain it better than the hypothesis did. When they show a hypothesis is wrong, the model changes.
 

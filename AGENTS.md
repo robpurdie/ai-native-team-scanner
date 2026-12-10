@@ -14,7 +14,8 @@ teams, and decide where to focus their coaching. See README.md and VISION.md.
 ## Where Things Stand
 
 - **The docs describe v4; the code implements v3.** README.md, VISION.md, DECISIONS.md
-  and MATURITY_MODEL.md are v4. The scanner, SIGNALS.md and METHODOLOGY.md still reflect v3.
+  and MATURITY_MODEL.md are v4. The scanner, SIGNALS.md, METHODOLOGY.md, QUICKSTART.md and
+  ARCHITECTURE.md still reflect v3.
 - When changing code, implement the **v4 design in DECISIONS.md**, not the v3 behavior
   you find in the code or the older docs. If the two conflict, DECISIONS.md wins.
 - Mark v4 items as *Built* in the README's "What's changing in v4" table only once they
@@ -32,8 +33,9 @@ DECISIONS.md is the source of truth. The ones most often relevant when writing c
   they don't answer it.
 - **Teams, not repositories:** group work by CODEOWNERS and GitHub team membership.
 - **Bot accounts are not human contributors.**
-- **min_commits, not min_contributors:** a human working with agents is a legitimate team;
-  commit volume signals enough data to score, contributor count does not.
+- **A minimum number of PRs per team, not contributors:** a human working with agents is a
+  legitimate team; PR volume signals enough data to assess, contributor count does not. (The
+  v3 code still uses `min_commits`.)
 - **Levels are Exploring, Practicing, Sharing**, with no numbers. Never output percentile
   rankings or league tables.
 - **Every interpretation is a labeled hypothesis**, with evidence and what would prove it wrong.
