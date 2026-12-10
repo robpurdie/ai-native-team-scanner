@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [ main, dev ]
+    branches: [ main ]
   pull_request:
-    branches: [ main, dev ]
+    branches: [ main ]
 
 jobs:
   test:
@@ -27,23 +27,5 @@ jobs:
         pip install -r requirements-dev.txt
         pip install -e .
 
-    - name: Check formatting with black
-      run: black --check src tests
-
-    - name: Check imports with isort
-      run: isort --check-only src tests
-
-    - name: Lint with flake8
-      run: flake8 src tests --max-line-length=100
-
-    - name: Type check with mypy
-      run: mypy src
-
-    - name: Security check with bandit
-      run: bandit -r src -ll
-
-    - name: Check dependencies with pip-audit
-      run: pip-audit --ignore-vuln CVE-2026-4539
-
-    - name: Run tests with pytest
-      run: pytest --cov=src --cov-report=term-missing --cov-fail-under=80
+    - name: Run checks (same script as local pre-push)
+      run: ./scripts/check.sh

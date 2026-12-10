@@ -1,0 +1,82 @@
+# AGENTS.md — Working Agreement for AI Agents
+
+This file defines how AI agents collaborate on this project, whatever tool they run in.
+It's the team's shared agent configuration, committed so that every contributor, human or
+agent, works from the same agreement.
+Read DECISIONS.md for what was decided for v4 and why, and DEVELOPMENT.md for workflow details.
+
+## What We're Building
+
+Aints is a coaching tool that scans GitHub repositories for signals of AI-native team
+behavior. It helps a coach in a large organization read the system through the work of its
+teams, and decide where to focus their coaching. See README.md and VISION.md.
+
+## Where Things Stand
+
+- **The docs describe v4; the code implements v3.** README.md, VISION.md and DECISIONS.md
+  are v4. The scanner, MATURITY_MODEL.md, SIGNALS.md and METHODOLOGY.md still reflect v3.
+- When changing code, implement the **v4 design in DECISIONS.md**, not the v3 behavior
+  you find in the code or the older docs. If the two conflict, DECISIONS.md wins.
+- Mark v4 items as *Built* in the README's "What's changing in v4" table only once they
+  are implemented and tested.
+
+## Decisions to Preserve
+
+DECISIONS.md is the source of truth. The ones most often relevant when writing code:
+
+- **Lower-of-two rule:** overall level = the lower of AI Delegation & Governance and
+  Engineering Practices.
+- **Declared signals only:** never infer AI use from writing style.
+- **Missing AI signals mean unknown, not low.** Don't penalize a team for which tool it uses.
+- **Comprehension is a gate, confirmed in conversation:** repo signals raise the question;
+  they don't answer it.
+- **Teams, not repositories:** group work by CODEOWNERS and GitHub team membership.
+- **Bot accounts are not human contributors.**
+- **min_commits, not min_contributors:** a human working with agents is a legitimate team;
+  commit volume signals enough data to score, contributor count does not.
+- **Levels are Exploring, Practicing, Sharing**, with no numbers. Never output percentile
+  rankings or league tables.
+- **Every interpretation is a labeled hypothesis**, with evidence and what would prove it wrong.
+
+A proposal that reopens a rejected option in DECISIONS.md must bring new evidence.
+
+## Working Style
+
+- TDD always: write tests before implementation, no exceptions
+- Done means working software, not design artifacts or documentation
+- Never lower coverage thresholds to make tests pass; write proper tests
+- Never commit without local pre-commit checks passing first; if you can't run them,
+  say so in the PR
+- Trunk-based: work on a short-lived branch off `main` and open a PR into `main`. Keep
+  each PR small, and aim to merge within a day or two. `main` is protected: it requires a
+  PR and passing CI, and it must always be releasable
+
+## GitHub Hygiene
+
+- **Never put agent session links, or similar links to AI tools, anywhere in GitHub:**
+  commits, PR descriptions, comments or docs. A `Co-Authored-By` trailer naming the agent
+  is fine.
+- Never name a specific employer or client in the repo.
+- Use US spelling.
+
+## Python Conventions
+
+- Code must run on Python 3.9 (`requires-python = ">=3.9"`): use `Optional[X]` and
+  `Union[X, Y]` from `typing`, never `X | Y` syntax. CI currently tests on 3.11 only.
+- Line length 100 (not 88), configured in `.flake8`
+
+## Architecture (keep these single-responsibility)
+
+- `models.py`: data models only, no logic
+- `detectors.py`: signal detection only, no scoring
+- `scoring.py`: threshold-based maturity scoring only
+- `gap_analysis.py`: gap calculations only, no reporting
+- `reporter.py`: markdown generation only, no scoring logic
+- `cli.py`: thin orchestration, no business logic
+
+## Report Quality Standards
+
+- Language must be meaningful to non-technical readers
+- Reports separate system findings from team findings
+- Gap analysis gives concrete counts, not just percentages
+- Reports describe where a coach's help fits, never a team's worth
