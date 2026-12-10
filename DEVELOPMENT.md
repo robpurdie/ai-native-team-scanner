@@ -296,6 +296,12 @@ could technically apply the label. The checks guarantee that weakening can't hap
 not that it can't happen. Closing the gap fully would need agents to work under a separate,
 more limited GitHub identity.
 
+**Claude Code settings:** `.claude/settings.json` makes Claude Code ask before editing `tests/`,
+the CI workflow, `scripts/` or `pyproject.toml`, and keeps it from reading `.env`. This holds in
+default and Auto modes, and `tests/test_agent_settings.py` fails if the rules are removed. It
+doesn't bind other agents, and it covers Claude Code's file tools, not shell commands it runs.
+Personal overrides go in `.claude/settings.local.json`, which isn't committed.
+
 ### Local Verification
 
 The pre-push hook runs this automatically. To run it yourself:
@@ -324,6 +330,7 @@ ai-native-team-scanner/
 │   ├── reporter.py             # Markdown reports
 │   └── scoring.py              # Maturity scoring
 ├── tests/                      # pytest suite and fixtures
+├── .claude/settings.json       # Claude Code permissions enforcing parts of AGENTS.md
 ├── AGENTS.md                   # Working agreement for AI agents
 ├── CLAUDE.md                   # Points Claude Code to AGENTS.md
 ├── README.md                   # Overview
