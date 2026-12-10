@@ -13,8 +13,8 @@ teams, and decide where to focus their coaching. See README.md and VISION.md.
 
 ## Where Things Stand
 
-- **The docs describe v4; the code implements v3.** README.md, VISION.md and DECISIONS.md
-  are v4. The scanner, MATURITY_MODEL.md, SIGNALS.md and METHODOLOGY.md still reflect v3.
+- **The docs describe v4; the code implements v3.** README.md, VISION.md, DECISIONS.md
+  and MATURITY_MODEL.md are v4. The scanner, SIGNALS.md and METHODOLOGY.md still reflect v3.
 - When changing code, implement the **v4 design in DECISIONS.md**, not the v3 behavior
   you find in the code or the older docs. If the two conflict, DECISIONS.md wins.
 - Mark v4 items as *Built* in the README's "What's changing in v4" table only once they
@@ -42,6 +42,9 @@ A proposal that reopens a rejected option in DECISIONS.md must bring new evidenc
 
 ## Working Style
 
+- **Practice what Aints assesses.** This repo should meet the standard its own docs describe
+  for Sharing. When a change to the docs names a good practice, either the repo adopts it in
+  the same piece of work, or the gap is recorded openly. No "do as I say, not as I do."
 - TDD always: write tests before implementation, no exceptions
 - Done means working software, not design artifacts or documentation
 - Never lower coverage thresholds to make tests pass; write proper tests

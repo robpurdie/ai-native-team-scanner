@@ -146,4 +146,4 @@ The tools will keep changing every few months. What lasts is a team's ability to
 
 ---
 
-**Next:** See the [Maturity Model](MATURITY_MODEL.md) *(being revised for v4)*.
+**Next:** See the [Maturity Model](MATURITY_MODEL.md).

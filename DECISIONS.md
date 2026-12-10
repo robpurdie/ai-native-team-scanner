@@ -74,7 +74,7 @@ Decisions were made in December 2026 unless noted.
 ### 12. Signals replaced
 **Decision:**
 - Conventional commits are dropped as evidence of human review; replaced by review depth relative to PR size.
-- Test file ratio is replaced by tests changed alongside code in each PR, and CI test gates.
+- Test file ratio is replaced by new or changed behavior arriving with tests that cover it, and CI test gates. Tests deleted, skipped or loosened, or coverage thresholds lowered, in the same PR as a code change are warning signs.
 - Pull requests, not commits, are the unit of analysis.
 - Bot accounts are separated from human contributors.
 **Why:** Agents now write well-formed conventional commits and generate test files freely, so both measures stopped meaning what v3 assumed. Agentic work flows through PRs and squash merges. v3 counted bot accounts as human contributors with no AI use.
@@ -103,11 +103,17 @@ Decisions were made in December 2026 unless noted.
 **Why:** A maturity model can't avoid interpretation; it can avoid hiding it. v3 treated conventional commits as evidence of human review; the interpretation stopped being true and nobody questioned it because it wasn't labeled.
 **Rejected:** "Aints avoids inference by design" (it never avoided inference, only guessing at AI use from style).
 
-### 17. System findings and team findings
+### 17. Closing the loop
+**Decision:** Scanner output is a set of labeled hypotheses, and every level it reports is provisional. After the conversation, the coach records each hypothesis as confirmed, revised or disproved, and the level as confirmed or changed. The next scan reads the record, and records across teams are used to calibrate the signals.
+**Why:** Without a record, the conversation's learning is lost: the next scan re-flags what the team already explained, and nobody can tell whether a signal works. This is where "change the model when it's wrong" actually happens.
+**Constraints:** Records stay with the organization that made them, never in this repository. They record what the team explained, never who said it. The team sees and can correct the record. Recording should take minutes.
+**Rejected:** A separate "Sharing candidate" state. Every level is provisional until the conversation; Sharing can't be confirmed without the comprehension gate.
+
+### 18. System findings and team findings
 **Decision:** Patterns common across teams are system findings, for whoever can change the system. Differences between teams under the same constraints are team findings, for the coach.
 **Why:** Following Deming, we assume most of what we see is the system. Differences under the same constraints are learnable practice. This also gives leaders something useful that isn't a ranking.
 
-### 18. When exceptions become defaults
+### 19. When exceptions become defaults
 **Decision:** Aints reports, as system findings, constraints that are genuine for some teams but adopted by all: private-by-default repositories, change freezes and release windows followed by teams they don't apply to.
 **Why:** These are detectable (repo visibility, deployment cadence) and costly. A monthly release window caps whatever speed AI adds. Why a team follows such a constraint is a question for conversation, not an assumption about motive.
 
@@ -115,7 +121,7 @@ Decisions were made in December 2026 unless noted.
 
 ## Transparency and use
 
-### 19. Transparent both ways
+### 20. Transparent both ways
 **Decision:**
 - Every team is assessed; teams can't opt out. Assessment follows local law and any works-council or union agreements.
 - The sponsor grants read access to every repository in scope before assessment begins.
@@ -127,7 +133,7 @@ Decisions were made in December 2026 unless noted.
 **Why:** Transparency exists so teams can inspect and adapt; used mainly for outside judgment, it makes the data meaningless. A coach hired by an organization will be expected to present findings; the protection lies in the form of the output and the terms of the engagement, not in withholding data.
 **Rejected:** Opt-in assessment (lets teams opt out by default, and private repos make this easy). Percentile rankings and league tables.
 
-### 20. Working with teams that need support
+### 21. Working with teams that need support
 **Decision:** A sponsor may ask the coach to work with a particular team. That work is framed as support, not repair; the system is checked first; and terms are agreed with both sponsor and team.
 **Why:** Attributing a problem to a team before ruling out the system contradicts the method, and coaching an assigned team only works if the team takes it on.
 
@@ -135,10 +141,18 @@ Decisions were made in December 2026 unless noted.
 
 ## Writing
 
-### 21. How the docs make claims
+### 22. How the docs make claims
 **Decision:** Sourced claims are cited; vendor and sponsored sources are labeled. Beliefs and assumptions are marked as such ("we believe," "we assume"). The docs use US spelling and name no specific employer.
 **Why:** Stated uncertainty is more credible than unstated certainty, and the docs should model the method they describe.
 
-### 22. Delegation framing that was dropped
+### 23. Delegation framing that was dropped
 **Decision:** No "agents as teammates," no "private versus open" delegation, and no separate belief that agent work should belong to the team.
 **Why:** Agents can't be accountable, so "teammates" misleads. Private versus open didn't hold up: shared configuration and team-reviewed PRs happen either way; making agent conversations visible leans toward surveilling individuals; and it would have biased scores toward autonomous agents. Evidence for it was one observation. The useful parts survive elsewhere: shared context as context engineering, and recorded rationale as written intent.
+
+---
+
+## This repository
+
+### 24. Practice what Aints assesses
+**Decision:** This repository should meet the standard its own docs describe for Sharing. When the docs name a good practice, the repo adopts it, or the gap is recorded openly.
+**Why:** A tool that assesses engineering discipline loses credibility if its own repository doesn't show that discipline. It's also the most direct way to test whether the practices are workable.
