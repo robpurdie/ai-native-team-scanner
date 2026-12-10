@@ -270,9 +270,31 @@ Runs on every push to `main` and on every pull request into `main`:
 6. Type check (mypy)
 7. Security scan (bandit)
 8. Dependency audit (pip-audit)
-9. Run tests with coverage (minimum 80%)
+9. Test integrity check (see below)
+10. Run tests with coverage (minimum 80%)
+11. Coverage ratchet, on pull requests (see below)
 
 **All checks must pass** before merging to `main`.
+
+### Protecting Tests
+
+Agents sometimes get a change to pass by weakening the tests that check it. Two checks stop
+that from happening silently:
+
+- **Test integrity** (`scripts/check_test_integrity.py`) compares the branch with `main` and
+  fails if it deletes a test file or test function, adds a skip or xfail marker, removes more
+  assertions than it adds, or lowers a coverage threshold. It runs in CI and before every push.
+- **Coverage ratchet** (`scripts/coverage_ratchet.py`) runs on pull requests. It measures
+  coverage on `main` and on the PR, and fails if the PR's coverage is lower.
+
+Tests sometimes legitimately need to change. When they do, a human adds the
+**`approved: test changes`** label to the PR, and both checks pass while still listing what
+changed. Agents must never apply this label.
+
+**Known gap:** agents working on this repo act under the owner's GitHub identity, so they
+could technically apply the label. The checks guarantee that weakening can't happen silently,
+not that it can't happen. Closing the gap fully would need agents to work under a separate,
+more limited GitHub identity.
 
 ### Local Verification
 
