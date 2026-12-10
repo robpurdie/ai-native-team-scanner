@@ -29,7 +29,7 @@ A team's overall level is the **lower** of the two. AI amplifies whatever it lan
 
 Where Aints sees no declared AI involvement, it reports delegation as **unknown**, not low. A team working with agents in their editors may leave few traces, and which agents a team can use is often not its choice. The level then rests on engineering practices alone, is marked provisional, and the gap is raised in the conversation.
 
-Comprehension is a **gate**, not a weighted score. Green tests and CI can't make up for a team that no longer understands its own code. No team reaches Sharing without it. A repository can't show understanding, only the conditions for it and the warning signs that it's missing, so the gate is passed in conversation: the repo signals raise the question, and the team's ability to explain its own recent changes answers it.
+Comprehension is a **gate**, not a weighted score. Green tests and CI can't make up for a team that no longer understands its own code. No team reaches Sharing without it (see Three levels, below). A repository can't show understanding, only the conditions for it and the warning signs that it's missing, so the gate is passed in conversation: the repo signals raise the question, and the team's ability to explain its own recent changes answers it.
 
 ## Two kinds of findings
 
@@ -67,6 +67,25 @@ Every team is learning; the levels describe where a coach's help fits, not a tea
 - Not a dashboard for stack-ranking teams
 - Not a complete picture: much agentic work happens outside the repo
 - Not a substitute for outcome measures such as delivery performance, quality and satisfaction
+
+## How this repo measures up
+
+Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice what Aints assesses"). So here is this repository, assessed honestly against its own [Maturity Model](MATURITY_MODEL.md). This is a self-assessment as of December 2026, not scanner output: the scanner still implements v3.
+
+| Practice | Status | Notes |
+|----------|--------|-------|
+| Discipline built into tooling | Met | `main` is protected: changes need a PR and passing CI. Pre-commit and pre-push hooks run the same checks as CI (`scripts/check.sh`). |
+| Agents can't silently weaken tests | Met, with a known gap | CI blocks deleted or skipped tests, removed assertions, lowered thresholds and coverage drops. A human must approve exceptions with a PR label. Agents act under the owner's GitHub identity, so they could technically apply that label. |
+| Agent output reviewed | Met | All changes are agent work, merged through PRs the owner reviews. |
+| Small, reviewable changes | Met | Trunk-based development with short-lived branches. |
+| Context kept current | Met | [AGENTS.md](AGENTS.md) is the working agreement for every agent; [DECISIONS.md](DECISIONS.md) records what was decided and why. |
+| Declared AI involvement | Met | Commits carry co-author trailers naming the agent. |
+| Agent configuration enforced, not just written | Not yet | AGENTS.md is a written agreement; agent permissions and hooks aren't committed to the repo yet. |
+| Every interpretation labeled as a hypothesis | Not yet | [SIGNALS.md](SIGNALS.md) and [METHODOLOGY.md](METHODOLOGY.md) are still v3. |
+| More than one human owns each area | Not met | This is a solo project, so the bus factor is one. That can't be fixed alone, and it's the clearest example of "building isn't owning." |
+| Adapting as tools change | Not yet | A regular review of these docs against new developments is planned. |
+
+**By its own model, this repo is Practicing.** Its discipline is largely built into tooling, but agent configuration isn't enforced yet, and ownership rests with one person. Comprehension can't be confirmed by a conversation with itself, so it's self-reported: the owner reviews every change.
 
 ## What's changing in v4
 
