@@ -76,13 +76,14 @@ Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice 
 |----------|--------|-------|
 | Discipline built into tooling | Met | `main` is protected: changes need a PR and passing CI. Pre-commit and pre-push hooks run the same checks as CI (`scripts/check.sh`). |
 | Agents can't silently weaken tests | Met, with a known gap | CI blocks deleted or skipped tests, removed assertions, lowered thresholds and coverage drops. A human must approve exceptions with a PR label. Agents act under the owner's GitHub identity, so they could technically apply that label. |
-| Agent output reviewed | Met | All changes are agent work, merged through PRs the owner reviews. |
+| Agent output reviewed | Unknown to Aints | All changes are agent work, merged through PRs the owner reads before merging. But agents act under the owner's GitHub identity, so those reviews aren't recorded as reviews, and Aints can't tell agent work from human approval. By its own [signals](SIGNALS.md#1-human-review-of-agent-work), this is unknown. |
 | Small, reviewable changes | Met | Trunk-based development with short-lived branches. |
 | Context kept current | Met | [AGENTS.md](AGENTS.md) is the working agreement for every agent; [DECISIONS.md](DECISIONS.md) records what was decided and why. |
 | Declared AI involvement | Met | Commits carry co-author trailers naming the agent. |
 | Agent configuration enforced, not just written | Partly met | For Claude Code only: [`.claude/settings.json`](.claude/settings.json) makes it ask before editing tests, CI, scripts or `pyproject.toml`, keeps it from reading `.env`, and keeps links to AI tools out of its commits and PRs. The ask rule is tested and holds in default and Auto modes. A test fails CI if the rules are removed. Other agents still follow AGENTS.md as written rules only, and the rules cover Claude Code's file tools, not shell commands it runs. |
-| Every interpretation labeled as a hypothesis | Not yet | [SIGNALS.md](SIGNALS.md) and [METHODOLOGY.md](METHODOLOGY.md) are still v3. |
-| More than one human owns each area | Not met | This is a solo project, so the bus factor is one. That can't be fixed alone, and it's the clearest example of "one builder is fine; one owner isn't." |
+| Every interpretation labeled as a hypothesis | Partly met | Every signal in [SIGNALS.md](SIGNALS.md) is labeled as a hypothesis, with what would prove it wrong. [METHODOLOGY.md](METHODOLOGY.md) is still v3. |
+| More than one human owns each area | Not met | This is a solo project, so the bus factor is one. That can't be fixed alone, and it's the clearest example of "one builder is fine; one owner isn't." For the same reason there's no CODEOWNERS file: naming one owner for tests and CI adds no second approval. |
+| Intent written down | Partly met | [DECISIONS.md](DECISIONS.md) records the reasoning behind v4, but most PRs so far haven't been linked to an issue. |
 | Adapting as tools change | Not yet | A regular review of these docs against new developments is planned. |
 
 **By its own model, this repo is Practicing.** Its discipline is largely built into tooling, agent configuration is enforced only for Claude Code, and ownership rests with one person. Comprehension can't be confirmed by a conversation with itself, so it's self-reported: the owner reviews every change.
@@ -121,7 +122,7 @@ The full reasoning is in [VISION.md](VISION.md).
 - **[Vision](VISION.md):** why this matters and what Aints believes
 - **[Decisions](DECISIONS.md):** what was decided for v4, why, and what was rejected
 - **[Maturity Model](MATURITY_MODEL.md):** the dimensions, levels and how a level is determined
-- **[Signals](SIGNALS.md):** what is measured and why *(v3; being revised)*
+- **[Signals](SIGNALS.md):** what Aints looks for, what it might mean, and what would prove it wrong
 - **[Methodology](METHODOLOGY.md):** scoring and detection *(v3; being revised)*
 
 ## Running the scanner (v3)

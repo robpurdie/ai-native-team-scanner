@@ -1,85 +1,554 @@
-# What We Measure and Why
+# Signals: What Aints Looks For, and Why
 
-The scanner assesses teams on two dimensions: **AI Adoption** and **Engineering Practices**. Each dimension is made up of a set of signals — specific, observable things we look for in a GitHub repository. This document defines each signal and explains why it matters.
+> **Status:** This is the v4 design. It's documented, not yet built: the scanner still runs the
+> v3 signals. The reasoning behind each choice is in [DECISIONS.md](DECISIONS.md), cited below
+> by number (for example, "decision 9").
 
-A team's overall maturity level is determined by the **lower** of the two dimension scores. This is intentional: strong AI adoption without engineering discipline is fragile, and strong engineering without AI adoption is leaving capability on the table. Both are required to reach AI-Native status.
+Aints reads the evidence teams leave in their GitHub repositories. This document lists every
+signal it looks for, what each one might mean, and how that reading could be wrong.
 
----
+A signal never settles anything on its own. Each one is an **observation** plus a **hypothesis**
+about what it might mean. The hypothesis is tested in conversation with the team, and the model
+changes when it's wrong (decision 22). How signals combine into a level, and how conversations
+are recorded, will be in [METHODOLOGY.md](METHODOLOGY.md) (still v3; being revised). The levels themselves are described in the
+[Maturity Model](MATURITY_MODEL.md).
 
-## Dimension 1: AI Adoption
+## How to read a signal
 
-These signals measure whether a team is using AI tools as a genuine, shared practice — not just individually or occasionally.
+Every signal below has the same seven parts:
 
-| Signal | What We Look For | Why It Matters |
-|--------|-----------------|----------------|
-| **AI Tool Configuration File** | A committed file that configures or scopes AI tooling for the team — e.g. `CLAUDE.md`, `.cursorrules`, `AGENTS.md`, `.github/copilot-instructions.md`, `.claudeignore`, `.aiderignore`, `.copilotignore` | A config file is a team-level declaration. It means someone made a deliberate decision to formalise how the team works with AI — defining standards, context, or boundaries that every contributor's AI assistant will follow. Individual AI use stays invisible; committing a config file makes the practice shared and intentional. Without it, AI adoption is a collection of individual habits rather than a team capability. |
-| **AI Co-Author Trailers** | Git commit trailers attributing authorship to a known AI agent: `Co-Authored-By: GitHub Copilot`, `Co-Authored-By: aider`, `Co-Authored-By: Claude`, `Co-Authored-By: Cursor` | Co-author trailers are machine-written declarations — the AI tool itself records its involvement in the commit. This is the strongest and most reliable signal we have, because it requires no deliberate action from the developer beyond using the tool as intended. A commit with a co-author trailer is unambiguously AI-assisted. |
-| **AI Tool Name in Commit Subject** | Explicit mention of a known AI tool name in the commit subject line — e.g. "Generated with Claude", "Copilot suggestion" | When a developer explicitly names an AI tool in a commit message, they are consciously attributing the work. This is a weaker signal than a co-author trailer (it requires intentional human choice rather than automatic tool behaviour) but still constitutes a genuine declaration of AI involvement. |
-| **AI-Assisted Commit Rate** | Percentage of commits in the 90-day window that carry one or more of the above declared signals | Frequency matters. A team that uses AI on 5% of commits is experimenting. A team at 60%+ has made AI assistance a normal part of how it works. The rate distinguishes explorers from adopters. |
-| **Contributor AI Coverage** | Percentage of active contributors who have at least one AI-attributed commit in the window | AI adoption that is concentrated in one or two individuals is fragile and does not represent a team capability. Coverage measures whether AI use has spread across the team — whether it is a shared practice or an individual one. |
+- **What Aints observes:** the fact it reads from the repository
+- **Hypothesis:** what that fact might mean. It's a guess to be tested, not a conclusion
+- **Evidence:** why we think the hypothesis is worth testing
+- **What would prove it wrong:** what a team could show that would disprove it
+- **Question for the conversation:** where the conversation starts, with the observation, not the
+  hypothesis
+- **Starting threshold:** the value at which the signal counts toward a level, or raises a
+  question. Every threshold is a starting hypothesis, untested against real teams, and calibrated
+  for each organization (decision 21)
+- **Can read access see it?** *Yes*, *Partly* or *No*. Anything Aints can't see with the access
+  it has is reported as **unknown**, never as absent (decision 10)
 
-### A note on declared signals only
+Some signals count toward a level. Others only **raise a question**: they put something into the
+conversation and never count for or against a team.
 
-The scanner detects AI adoption exclusively through *declared* signals — things teams have explicitly committed or that AI tools write automatically. It does not infer AI involvement from behavioural patterns such as verbose commit messages, bullet-pointed text, or large diffs.
+Levels are **Exploring**, **Practicing** and **Sharing**. A threshold written "Practicing / Sharing"
+gives the starting value for each. A team that doesn't meet the Practicing value on a signal is
+Exploring on it.
 
-This is an intentional design choice. Inferring AI use from circumstantial signals risks silently miscounting teams — a terse, professional developer who never attributes AI use would be mis-scored. Undercounting is a known, documentable limitation. Overcounting based on inference erodes trust in scores.
+### Terms used here
 
-**The practical implication:** teams using AI heavily but writing clean, professional commits without co-author trailers will score lower than their actual adoption warrants. The fix is simple: configure your tooling to add co-author trailers, or adopt the practice of declaring AI involvement explicitly.
-
----
-
-## Dimension 2: Engineering Practices
-
-These signals measure whether a team has the engineering discipline to sustain and amplify AI-assisted development. Speed without discipline generates technical debt. Engineering practices are what make AI adoption durable.
-
-| Signal | What We Look For | Why It Matters |
-|--------|-----------------|----------------|
-| **Test File Ratio** | Percentage of code files in the repository that are test files — measured by file naming patterns (`*test*.py`, `*.spec.js`, `*_spec.rb`, etc.) | A team that writes tests alongside code has made a structural commitment to quality. The test file ratio is a measure of testing *culture* — whether testing is a disciplined habit or an afterthought. This matters especially for AI-assisted development: AI generates code quickly, but without tests it is difficult to verify that the generated code is correct or that it hasn't broken something else. Tests are the mechanism that makes AI-generated code trustworthy. |
-| **Conventional Commits** | Percentage of commits whose messages follow the conventional commit format: `type(scope): description` — e.g. `feat(auth): add OAuth2 support`, `fix(api): handle null response` | Conventional commits are a structured communication protocol. They make the purpose of every change explicit and machine-readable — enabling automated changelogs, semantic versioning, and cleaner code review. For AI-native teams specifically, structured commit messages are evidence that humans are reviewing and intentionally describing AI-generated changes, rather than accepting them wholesale. A team that writes good commit messages is a team that is thinking about what it is committing. |
-| **CI/CD Configuration** | Presence of automated pipeline configuration — `.github/workflows/`, `.gitlab-ci.yml`, `Jenkinsfile`, CircleCI, and equivalent platforms | A CI/CD pipeline is the enforcement layer that makes other engineering practices real. It is the difference between a working agreement (soft constraint) and an actual gate (hard constraint). Without CI, test failures go unnoticed, coverage drops silently, and standards drift. For AI-native teams, CI is especially important because AI generates code faster than humans can manually review every line — automated checks are the safety net that catches problems the review process might miss. |
-| **Documentation** | Presence of a README and supplementary documentation files | Documentation signals that a team is thinking about their work from the perspective of others — future teammates, reviewers, or their future selves. For AI-native teams, documentation also shapes AI assistant behaviour: a well-documented repository gives AI tools the context they need to generate more relevant, accurate suggestions. A `CLAUDE.md` or equivalent working agreement is itself a form of documentation. |
-
-### Test file ratio vs. code coverage
-
-The scanner measures **test file ratio** — what percentage of files are test files. This is different from **code coverage** (the percentage of code lines executed by tests), which requires running the test suite and cannot be observed from the GitHub API alone.
-
-A team could have many test files but shallow tests, or thorough tests concentrated in few files. Both metrics are useful — they measure different things. Test file ratio is a leading indicator of testing *culture*; code coverage measures testing *thoroughness*. We measure what we can observe; coverage requires instrumentation the scanner does not have access to.
-
-### Why engineering practices determine whether AI adoption is durable
-
-The combination of both dimensions is the point. A team with strong AI adoption and weak engineering practices is moving fast on a poor foundation — AI-generated code accumulates without verification, conventional discipline erodes, and the codebase becomes harder to maintain over time. The speed gains from AI adoption eventually become liabilities.
-
-A team with strong engineering practices and low AI adoption is well-positioned but leaving capability on the table. The discipline is there; the amplifier is not.
-
-The teams that reach AI-Native status are those that have figured out how to do both simultaneously: using AI to move faster, while using engineering discipline to ensure that speed is sustainable.
-
----
-
-## How Signals Combine Into Scores
-
-Each signal contributes to a composite score (0–100) for its dimension. The composite score measures how far along a team is, independent of whether they have cleared a level threshold.
-
-**AI Adoption composite:** `(AI commit rate × 60) + (contributor coverage × 30) + (config file × 10)`
-
-**Engineering composite:** `(test file ratio × 30) + (conventional commit rate × 40) + (CI/CD × 20) + (documentation × 10)`
-
-The weightings reflect relative importance: for AI adoption, commit rate is the primary signal of actual practice; for engineering, conventional commits carry the most weight because they are the most direct evidence of intentional, structured development discipline.
-
-The composite score determines ranking within a level. Two teams both at L1 can have very different composite scores — one at 35, one at 72 — reflecting how far each has progressed toward L2.
+- **Pull request (PR):** a proposed change, opened for others to see and review before it joins
+  the main line of code. Aints looks at PRs, not individual commits (decision 16).
+- **Merged:** a PR whose change has been accepted into the main line of code.
+- **Default branch:** that main line of code.
+- **Review / approval:** a person reading a PR and recording on GitHub that they've reviewed or
+  approved it.
+- **CI (continuous integration) and checks:** automated jobs, such as running the tests, that run
+  on every change and report pass or fail.
+- **Required checks, branch protection and rulesets:** GitHub settings that stop a change from
+  being merged until checks pass or someone approves it.
+- **CODEOWNERS:** a file in the repository that names which people or teams own which parts of
+  the code.
+- **Bot:** an automated account, such as a dependency updater or an agent with its own account.
+  Bots are never counted as people (decision 16).
+- **Agent account:** an account that an AI agent works under, separate from any person's account.
+- **Co-author trailer:** a line at the end of a commit message, often written by the AI tool
+  itself, naming it as a co-author.
+- **Agent-involved PR:** a merged PR with declared AI involvement: authored by an agent account,
+  linked to an issue assigned to an agent, or containing a commit with an AI co-author trailer or
+  an AI tool name in its subject (decision 8).
+- **Window:** the 90 days Aints looks at, recomputed monthly (decision 20). Rates are over the
+  team's merged PRs in the window.
 
 ---
 
-## Maturity Level Thresholds
+## Before any signal: who and what is assessed
 
-| Threshold | L1 (Integrating) | L2 (AI-Native) |
-|-----------|-----------------|----------------|
-| AI commit rate | ≥ 20% | ≥ 60% |
-| Contributor AI coverage | — | ≥ 80% |
-| Test file ratio | ≥ 15% | ≥ 25% |
-| Conventional commit rate | ≥ 30% | ≥ 70% |
-| CI/CD present | Required | Required |
-| Documentation present | Required | Required |
-| AI tool config file | Required for L1 (or 20%+ commit rate) | — |
-| Sustained over 2 windows | — | Required |
+### Team grouping
 
-**Overall level = the lower of the two dimension levels.** A team at AI L2 and Engineering L0 is an L0 team overall. The weaker dimension always determines the ceiling.
+- **What Aints observes:** which team owns the code each PR changes, from CODEOWNERS files and
+  GitHub team membership. One repository can hold many teams, and one team can own many
+  repositories (decision 17).
+- **Hypothesis:** where ownership isn't declared, or names a team that no longer works on that
+  code, nobody is clearly responsible for it.
+- **Evidence:** in large organizations, ownership records drift as teams reorganize.
+- **What would prove it wrong:** ownership is clear and agreed, and recorded somewhere other than
+  GitHub.
+- **Question for the conversation:** "Some of the code changed this quarter has no named owner.
+  Who looks after it?"
+- **Starting threshold:** raises a question (a finding about ownership) when more than 20% of the
+  files changed in the window match no CODEOWNERS rule, or when no member of a named owning team
+  wrote or reviewed a PR touching its code in the window.
+- **Can read access see it?** *Partly.* CODEOWNERS files: yes. GitHub team membership needs
+  permission to read the organization's members; without it, Aints groups work by CODEOWNERS
+  alone.
+
+### People and bots
+
+- **What Aints observes:** whether each account is a person or a bot. A bot is an account GitHub
+  marks as a bot, or whose name ends in `[bot]`, plus any machine accounts the organization lists.
+- **Hypothesis:** counting bots as people distorts every measure of who reviews and owns the work.
+- **Evidence:** v3 counted bot accounts as people with no AI use (decision 16).
+- **What would prove it wrong:** nothing here is a judgment about a team; this is a definition.
+  It's wrong if it misclassifies an account, which the team can correct.
+- **Question for the conversation:** "Are there accounts here that are really automation?"
+- **Starting threshold:** none; this is a definition.
+- **Can read access see it?** *Yes* for accounts GitHub marks as bots. Machine accounts that look
+  like people need the organization's list.
+
+### Enough data
+
+- **What Aints observes:** the number of merged PRs owned by the team in the window.
+- **Hypothesis:** below a minimum, there's too little work to read any pattern from.
+- **Evidence:** PRs are the unit of analysis, so PR volume says whether there's enough to look
+  at. The number of people doesn't: one person working with agents is a legitimate team
+  (decision 18).
+- **What would prove it wrong:** teams below the threshold whose patterns turn out to be clear
+  and stable, or teams above it whose readings keep being disproved in conversation.
+- **Question for the conversation:** "Not much of your work shows up here. Where does it happen?"
+- **Starting threshold:** at least **10 merged PRs** in the window. Fewer, and the team is
+  reported as "not enough data", with no level.
+- **Can read access see it?** *Yes.*
+
+### Declared AI involvement
+
+- **What Aints observes:** PRs authored by agent accounts, issues assigned to agents, AI co-author
+  trailers, and AI tool names in commit subjects (decision 8). Nothing else counts: Aints never
+  guesses at AI use from writing style, such as long commit messages, bullet points or large
+  changes.
+- **Hypothesis:** where a team declares AI involvement, Aints knows which work to look at when
+  asking how agent work is governed.
+- **Evidence:** each of these is a declaration by the team or its tools, not a guess.
+- **What would prove it wrong:** declared involvement that doesn't match how the team actually
+  works (for example, a trailer added to every commit by default).
+- **Question for the conversation:** "How does your team work with agents day to day, and how
+  much of that shows up in the repository?"
+- **Starting threshold:** at least **5 agent-involved PRs** in the window, and Aints assesses the
+  AI Delegation & Governance dimension. Fewer, and that dimension is reported as **unknown, not
+  low**. The level then rests on Engineering Practices, is marked provisional, and the gap is
+  raised in conversation (decision 9). Aints doesn't mark a team down for which tool it uses:
+  agents used in an editor, under a person's own account, often leave no trace at all.
+- **Can read access see it?** *Yes*, for what is declared. Agent work done under a person's
+  account with no trailer can't be seen, which is why the fallback is unknown.
+
+---
+
+## AI Delegation & Governance
+
+How a team governs the work it hands to agents: whether agent output is reviewed, verified and
+protected from weakening its own checks, and whether the agent configuration is maintained
+(decision 7). Declared AI involvement shows where to look; it doesn't count toward the level by
+itself.
+
+When this dimension is unknown, Aints still reports the controls and configuration it can see
+(signals 3 and 4). The dimension's level stays unknown.
+
+### 1. Human review of agent work
+
+- **What Aints observes:** for PRs authored by an agent account, whether a person approved the
+  PR before it was merged.
+- **Hypothesis:** agent output that a person approves before it's merged is being governed;
+  agent output merged without a person's approval is not.
+- **Evidence:** agents can't be accountable for what they ship; people can (decision 30). Review
+  is also how understanding spreads across a team.
+- **What would prove it wrong:** review happening in a way GitHub doesn't record, such as pairing
+  on the change, or reviewing the agent's plan before it wrote any code.
+- **Question for the conversation:** "Here are agent PRs that merged without a recorded approval.
+  How did someone check them?"
+- **Starting threshold:** Practicing **50%** / Sharing **90%** of agent-account PRs approved by a
+  person.
+  - When agents work under a person's account (their involvement declared only by trailers or
+    tool names), GitHub can't tell the agent's work from the person's approval. Those PRs are
+    reported as **unknown, not low**. A person working with agents is a legitimate team
+    (decision 18), and isn't marked down for it.
+  - With fewer than 5 agent-account PRs in the window, this signal is unknown. The dimension
+    rests on its other signals, is marked provisional, and the gap is raised in conversation.
+  - Approvals by a second person on PRs opened under a person's account are reported as an
+    observation, but don't count toward the threshold.
+- **Can read access see it?** *Yes* for PRs from agent accounts. *No* for agent work under a
+  person's account: reported as unknown.
+
+### 2. Verification of agent work
+
+- **What Aints observes:** for agent-involved PRs, whether automated checks ran on the final
+  version of the change and passed before it was merged.
+- **Hypothesis:** agent output that passes automated checks before merging is being verified;
+  output merged with checks failing or not run is not.
+- **Evidence:** agents produce changes faster than people can check every line by hand. Automated
+  checks are how a team keeps up (decision 13).
+- **What would prove it wrong:** verification that happens outside GitHub, such as a separate
+  test system that doesn't report back to the PR.
+- **Question for the conversation:** "These agent PRs merged without checks passing. What
+  happened there?"
+- **Starting threshold:** Practicing **70%** / Sharing **95%** of agent-involved PRs.
+- **Can read access see it?** *Yes*, with permission to read checks and commit statuses.
+  Without it, unknown.
+
+### 3. Controls that stop agents weakening checks
+
+- **What Aints observes:** whether any of these controls are in place:
+  - code owners named for the tests and the CI configuration, so changing them needs that owner's
+    approval
+  - a coverage threshold (the share of code the tests must exercise) in committed configuration,
+    that wasn't lowered in the window
+  - an automated check that fails when tests are removed or skipped
+  - committed agent settings that make an agent ask before editing tests or CI configuration
+
+  It also looks at what happened: PRs in the window that weakened tests (see signal 7), and
+  whether a person approved each one.
+- **Hypothesis:** where tooling stops agents from weakening tests without a person's approval,
+  passing tests mean something. Where it doesn't, an agent asked to make a change pass can make
+  the tests pass instead.
+- **Evidence:** verification only means something if the work being checked can't change the
+  check (decision 14). Tests sometimes need to change; agents never get to decide that alone.
+- **What would prove it wrong:** tests weakened only with a person's explicit agreement, by a
+  route Aints can't see, such as an agreement recorded outside GitHub.
+- **Question for the conversation:** "If an agent deleted a failing test to get a change through,
+  what would stop it?"
+- **Starting threshold:**
+  - Practicing: **at least one** of the controls above is in place.
+  - Sharing: changing tests or CI configuration **needs a person's explicit approval, enforced by
+    tooling**, and **no PR in the window weakened tests without a person approving it**.
+- **Can read access see it?** *Partly.* CODEOWNERS, coverage configuration and its history, CI
+  configuration and committed agent settings: yes. Whether code-owner approval is *required*:
+  yes if set by rulesets; branch protection settings need admin access, so otherwise unknown.
+  Agent settings that aren't committed: unknown.
+
+### 4. Agent configuration maintained
+
+- **What Aints observes:** changes in the window to the configuration agents work from: instruction
+  files (such as `AGENTS.md` or `CLAUDE.md`), agent settings and skills, and how many people wrote
+  or approved those changes.
+- **Hypothesis:** configuration the team keeps changing, together, is part of how it works.
+  Configuration nobody has touched is likely drifting from how the team works now.
+- **Evidence:** having a configuration file says little: tools now generate one with a single
+  command (decision 13). Keeping it current is the practice (decision 15).
+- **What would prove it wrong:** configuration that is stable because it's still right, confirmed
+  by the team.
+- **Question for the conversation:** "When did your agent instructions last change, and who
+  decides what goes in them?"
+- **Starting threshold:** Practicing: changed **at least once** in the window. Sharing: changed in
+  the window, with **at least two people** writing or approving those changes.
+- **Can read access see it?** *Partly.* Committed configuration: yes. Configuration kept outside
+  the repository: unknown.
+
+---
+
+## Engineering Practices
+
+The discipline that makes delegation safe, including whether the team still understands and owns
+what it ships. Signals 5 to 8 count toward a level. Signals 9 to 11 raise questions only.
+
+### 5. Discipline built into tooling
+
+- **What Aints observes:** three things:
+  - **a.** whether CI ran on each merged PR
+  - **b.** whether the default branch requires checks to pass before merging
+  - **c.** whether changes reach the default branch through PRs, rather than being pushed
+    directly
+- **Hypothesis:** a team whose rules are enforced by tooling keeps them; a team whose rules live
+  only in documents drifts from them, however good its intentions.
+- **Evidence:** instruction files are requests, not rules. Even well-intentioned teams drift from
+  their own working agreements; enforcement is how a team keeps its promises to itself
+  (decision 13).
+- **What would prove it wrong:** a team that holds to its practices consistently with no enforcement
+  in place.
+- **Question for the conversation:** "Which of your team's rules would stop a change, and which
+  rely on people remembering?"
+- **Starting threshold:**
+  - a: Practicing **80%** / Sharing **95%** of merged PRs had CI run.
+  - b: required for Sharing.
+  - c: for Sharing, at least **95%** of changes on the default branch arrived through a merged PR.
+- **Can read access see it?** a: *Yes*, with permission to read checks. b: *Partly*: whether
+  the branch is protected, and any rulesets, are visible; branch protection details need admin
+  access, so otherwise unknown. c: *Yes*. Committed hook configuration (checks that run on a
+  developer's machine before a change is saved or shared) is visible; whether those hooks are
+  installed on people's machines is unknown.
+
+### 6. Changes arrive with tests
+
+- **What Aints observes:** the share of merged PRs that change code and also add or change tests.
+  PRs that change only documentation or configuration aren't counted.
+- **Hypothesis:** a team whose changes arrive with tests is checking that new or changed behavior
+  works.
+- **Evidence:** v3 counted how many files were test files. Agents now generate test files freely,
+  so that count stopped meaning much. Whether each change arrives with tests is closer to the
+  practice (decision 16).
+- **What would prove it wrong:** changes that legitimately need no new tests, such as restructuring
+  code without changing what it does, while existing tests already cover it. Or test changes that
+  don't actually test the change.
+- **Question for the conversation:** "Here are changes that arrived without tests. How did you
+  know they worked?"
+- **Starting threshold:** Practicing **50%** / Sharing **75%** of code-changing PRs.
+- **Can read access see it?** *Yes*, that tests changed alongside code. Whether the tests
+  actually *cover* the change isn't visible, unless a coverage report is posted to the PR as a
+  check.
+
+### 7. Tests weakened alongside code
+
+- **What Aints observes:** PRs that change code and, in the same PR, delete tests, mark tests to be
+  skipped, remove assertions (the lines in a test that check a result), or lower a coverage
+  threshold.
+- **Hypothesis:** a change that weakens tests while changing code may have made the tests pass
+  instead of making the code work. This is a warning sign, not a verdict.
+- **Evidence:** an agent asked to make a change pass can make the tests pass instead, by weakening
+  them (decision 14).
+- **What would prove it wrong:** a person decided the tests should change, and can say why, for
+  example because the behavior they tested was intentionally removed.
+- **Question for the conversation:** "This PR removed tests while changing the code they tested.
+  Who decided that, and why?"
+- **Starting threshold:** each occurrence raises a question. For Sharing, **none** in the window
+  merged without a person approving it (shared with signal 3).
+- **Can read access see it?** *Yes* for deleted and skipped tests, removed assertions and lowered
+  thresholds. *Loosened* assertions, such as a check made less strict, mostly can't be detected,
+  and Aints doesn't claim to.
+
+### 8. Ownership spread
+
+- **What Aints observes:** for each area of code changed in the window, how many different people
+  wrote or reviewed changes there. An area is a path named in CODEOWNERS, or a top-level folder
+  where there's no CODEOWNERS file. Agents and bots don't count.
+- **Hypothesis:** an area that only one person has worked on depends on that person; if they
+  leave, nobody understands it.
+- **Evidence:** one person directing many agents can build a great deal; ownership with a single
+  person is fragile (decision 12: "one builder is fine; one owner isn't").
+- **What would prove it wrong:** others understand the area through work GitHub doesn't record,
+  such as pairing, walkthroughs or shared design sessions.
+- **Question for the conversation:** "If the one person who's worked on this area this quarter
+  were away, who would pick it up?"
+- **Starting threshold:** Practicing: no condition; reported only. Sharing: at least **80%** of
+  areas have **two or more people**.
+- **Can read access see it?** *Yes.*
+
+### Signals that raise questions only
+
+These three never count toward a level. They put a question into the conversation. The Sharing
+level describes changes small enough to understand and context kept current; whether a team does
+both is confirmed in conversation, not by these thresholds.
+
+### 9. Changes small enough to understand
+
+- **What Aints observes:** how many lines each merged PR changes, leaving out generated files,
+  dependency lock files and copied third-party code.
+- **Hypothesis:** large changes are hard to review well, so problems and misunderstandings get
+  through.
+- **Evidence:** a code review study by SmartBear, a vendor of code review tools, recommends
+  reviewing no more than 200 to 400 lines at a time, finding that the ability to spot defects
+  falls beyond 400 ([SmartBear](https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/)).
+- **What would prove it wrong:** large changes that are mechanical (a rename across many files),
+  or that were reviewed in smaller pieces before being combined.
+- **Question for the conversation:** "Your typical change is large. How do reviewers get through
+  them?"
+- **Starting threshold:** raises a question when the median PR changes more than **400 lines**,
+  or more than **20%** of PRs change more than 400 lines.
+- **Can read access see it?** *Yes.*
+
+### 10. Review depth relative to size
+
+- **What Aints observes:** "quick approvals": PRs of 200 lines or more, approved within 10 minutes
+  of their last change, with no review comments.
+- **Hypothesis:** a large change approved within minutes, without comment, may not have been
+  read closely.
+- **Evidence:** v3 took well-formed commit messages as a sign that people were reviewing the work.
+  Once agents wrote the commit messages, that stopped being true (decision 16). How long review
+  takes, relative to the size of a change, is closer to the practice.
+- **What would prove it wrong:** the change was reviewed another way. **Teams that pair or mob
+  (work on a change together, live) often leave no review comments at all**, because the review
+  happened while the code was written. That's why this signal is a question, never a condition.
+- **Question for the conversation:** "Most of your large PRs merge within minutes of the last
+  change. What's going on there?"
+- **Starting threshold:** raises a question when more than **30%** of reviewed PRs are quick
+  approvals.
+- **Can read access see it?** *Yes.*
+
+### 11. Context kept current
+
+- **What Aints observes:** changes in the window to the documentation people and agents work from:
+  README files, other docs, architecture notes and decision records.
+- **Hypothesis:** documentation nobody has updated while the code kept changing is likely out of
+  date, and agents working from it will be misled.
+- **Evidence:** agents start most sessions with no memory and work only from what they're given.
+  Whether the team keeps that context current matters more than whether it exists (decision 15).
+- **What would prove it wrong:** documentation that's still accurate, or context kept outside the
+  repository, such as in a wiki.
+- **Question for the conversation:** "Your code changed a lot this quarter and your docs didn't.
+  Where does the team keep what it knows?"
+- **Starting threshold:** raises a question when **no** documentation changed in the window while
+  code did.
+- **Can read access see it?** *Yes* for documentation in the repository. Wikis and documents
+  kept elsewhere: unknown.
+
+---
+
+## Comprehension: signals that raise the question
+
+No team reaches Sharing without **comprehension**: the team still understands what it ships. A
+repository can't show understanding; that lives in people. It can show the conditions for it, and
+warning signs that it's missing. So these signals only raise the question. The conversation
+answers it: pick a recent agent-written change and ask the team to explain why it works the way it
+does. A team that can, passes, whatever the signals say (decision 11).
+
+Two signals described above also raise this question: **review depth relative to size**
+(signal 10) and **ownership spread** (signal 8).
+
+### 12. Rework of agent changes
+
+- **What Aints observes:** agent-involved PRs that were reverted (undone), or had more than half of
+  their changed lines rewritten by another PR, within 30 days of merging.
+- **Hypothesis:** agent changes that are quickly undone or rewritten may not have been understood
+  when they were accepted.
+- **Evidence:** agents produce code faster than people can understand it, and the gap can grow
+  unnoticed. This gap is sometimes called *comprehension debt* (see [VISION.md](VISION.md)).
+- **What would prove it wrong:** rework that was planned, such as a quick first version replaced on
+  purpose, or a change undone because what was needed changed.
+- **Question for the conversation:** "These agent changes were rewritten within a month. What
+  did you learn when you rewrote them?"
+- **Starting threshold:** raises the question when more than **10%** of agent-involved PRs are
+  reworked within 30 days.
+- **Can read access see it?** *Yes.*
+
+### 13. Intent written down
+
+- **What Aints observes:** the share of merged PRs linked to an issue, or referring to a spec, plan
+  or decision record.
+- **Hypothesis:** a team that writes down what it intends before or alongside the change has the
+  conditions for understanding it.
+- **Evidence:** written intent (goals, constraints, reasons) is how people and agents pick up the
+  reasoning behind the code (decision 4). But an agent can write a spec as easily as code, so a
+  spec shows that intent was written down, not that the team understands it (decision 11).
+- **What would prove it wrong:** intent recorded somewhere Aints can't see, such as a ticketing
+  system the PR doesn't link to; or a team that can explain its changes without any of it.
+- **Question for the conversation:** "Where does the reasoning behind a change get written down?"
+- **Starting threshold:** raises the question when fewer than **50%** of merged PRs are linked to
+  written intent.
+- **Can read access see it?** *Yes* for links GitHub records or the PR states. Trackers outside
+  GitHub: only if the PR links to them.
+
+---
+
+## System signals
+
+Following Deming, we assume most of what Aints sees is the system teams work in, not the teams
+themselves. Patterns common across teams are **system findings**, reported to whoever can change
+the system, not to the coach as findings about teams (decisions 24 and 25). Here, "common" means
+the pattern holds for at least **50%** of teams in scope.
+
+### S1. Private by default
+
+- **What Aints observes:** the share of repositories in scope that are private, as opposed to
+  visible across the organization or public.
+- **Hypothesis:** a restriction that some code genuinely needs has become the default for all of
+  it, which makes it harder for teams to see and share each other's practices.
+- **Evidence:** sensitive cases easily become a blanket reason (decision 25; see
+  [VISION.md](VISION.md#when-exceptions-become-defaults)).
+- **What would prove it wrong:** most of the code genuinely needs restriction, for reasons of data,
+  security or regulation.
+- **Question for the conversation:** "Almost every repository here is private. Which ones need
+  to be?"
+- **Starting threshold:** raised as a system finding when at least **90%** of repositories in
+  scope are private.
+- **Can read access see it?** *Yes.*
+
+### S2. Shared release windows and change freezes
+
+- **What Aints observes:** when teams merge and deploy: periods when many teams merge nothing at
+  the same time, and teams that deploy only in the same recurring windows.
+- **Hypothesis:** teams are following a release window or change freeze that was set for others
+  and doesn't apply to them. If so, whatever speed agents add waits in a queue.
+- **Evidence:** a monthly release window caps whatever speed AI adds (decision 25).
+- **What would prove it wrong:** the teams really do depend on the shared release, or their quiet
+  periods have their own reasons, such as holidays.
+- **Question for the conversation:** "You deploy monthly, but nothing you own depends on the shared
+  release. What's the thinking there?"
+- **Starting threshold:** raised as a system finding when it's common across teams for there to be
+  no merges in the same period of at least **5 working days**, or deployments only in the same
+  recurring window for at least **3 cycles**.
+- **Can read access see it?** *Partly.* Merges, and deployments and releases recorded in GitHub:
+  yes. Deployments run outside GitHub: unknown.
+
+### S3. Where decisions sit
+
+- **What Aints observes:** whether merges need approval from someone outside the owning team, and
+  whether a team's CI or agent configuration is owned by a group outside the team.
+- **Hypothesis:** decisions about a team's own work sit outside the team, which slows it down and
+  limits what it can change about how it works.
+- **Evidence:** where decisions sit is among the most important things Aints can show, because it's
+  partly visible in repositories (decision 3).
+- **What would prove it wrong:** central approval that's needed and fast, such as for regulated
+  code, or ownership that the team chose.
+- **Question for the conversation:** "Who has to say yes before your change goes in, and can your
+  team change its own CI?"
+- **Starting threshold:** raised as a system finding when it's common across teams.
+- **Can read access see it?** *Partly.* CODEOWNERS: yes. Which approvals are *required*: yes
+  for rulesets; branch protection needs admin access, so otherwise unknown.
+
+### S4. Agent capabilities switched on and off centrally
+
+- **What Aints observes:** nothing directly. Which AI tools and agent features a team can use is
+  usually set by organization-wide policies.
+- **Hypothesis:** where teams show little declared AI involvement, the reason may be a central
+  setting, not the teams.
+- **Evidence:** which agents a team can use is often decided for it (decision 9).
+- **What would prove it wrong:** teams have the capabilities and choose not to use them.
+- **Question for the conversation:** "Which agent tools and features can your team use, and who
+  decides?"
+- **Starting threshold:** none; asked in conversation.
+- **Can read access see it?** *No.* Organization-wide AI tool policies need organization admin
+  access.
+
+---
+
+## What read access can't see
+
+Anything here is reported as **unknown**, never as absent (decision 10).
+
+| What | Why Aints can't see it | Affects |
+|------|------------------------|---------|
+| Agent work done under a person's own account, with no trailer | Nothing in the repository declares it | Declared AI involvement; signal 1 |
+| Whether a person reviewed agent work done under their own account | GitHub can't tell the agent's work from the person's approval | Signal 1 |
+| Branch protection settings | Need admin access (rulesets are visible) | Signals 3, 5b; S3 |
+| Check results, without permission to read checks | Separate permission | Signals 2, 5a |
+| Hooks installed only on people's machines | Not in the repository | Signal 5 |
+| Agent settings that aren't committed | Not in the repository | Signals 3, 4 |
+| GitHub team membership, without permission to read members | Separate permission | Team grouping |
+| Whether tests cover a change | Needs the tests to be run, unless a coverage report is posted | Signal 6 |
+| Loosened assertions | Not reliably detectable | Signal 7 |
+| Documentation, decisions and deployments kept outside GitHub | Not in the repository | Signals 11, 13; S2 |
+| Organization-wide AI tool policies | Need organization admin access | S4 |
+
+---
+
+## Signals v4 no longer uses, and why
+
+| v3 signal | Why it was dropped |
+|-----------|--------------------|
+| AI tool configuration file present | Tools now generate one in a single command. Replaced by whether configuration is maintained (signal 4) and whether discipline is enforced (signal 5). Decision 13 |
+| AI-assisted commit rate | Adoption is near universal, so the rate stopped telling teams apart, and it measured which tool a team uses. Declared AI involvement now shows where to look; it doesn't count toward the level. Decisions 7 and 8 |
+| Contributor AI coverage | Counted bot accounts as people, and measured tool choice rather than practice. Decisions 7 and 16 |
+| Conventional commits as evidence of human review | Agents now write well-formed commit messages. Replaced by review depth relative to size (signal 10). Decision 16 |
+| Test file ratio | Agents generate test files freely. Replaced by changes arriving with tests (signal 6) and checks on agent work (signals 2 and 3). Decision 16 |
+| CI configuration present | Replaced by whether CI actually runs on PRs and is required (signal 5). Decision 13 |
+| Documentation present | Replaced by whether it's kept current (signal 11). Decision 15 |
+| Weighted composite scores | A level is a set of conditions a team meets, with no score, so no strength can make up for a weakness, and teams aren't compared within a level. Decision 6 |
+| Two consecutive 90-day windows for the highest level | Lagged reality. A 90-day window recomputed monthly shows each team's trend instead. Decision 20 |
+
+v3 also said that teams without co-author trailers would come out lower. That's no longer true:
+missing AI signals mean unknown, not low (decision 9).
+
+---
+
+## Thresholds are hypotheses
+
+No threshold in this document has yet been tested against real teams. Each is a starting value,
+published so anyone can question it (decision 21). Every threshold is calibrated for each
+organization, from the records of conversations with teams: when a signal's hypothesis is
+disproved again and again, the signal is wrong, not the teams, and the model changes
+(decision 23).
+
+How signals combine into a level, and where conversation records are kept, will be in
+[METHODOLOGY.md](METHODOLOGY.md), which still describes v3 and is being revised.
+
+---
+
+**Next:** See the [Maturity Model](MATURITY_MODEL.md) for the levels these signals feed.
