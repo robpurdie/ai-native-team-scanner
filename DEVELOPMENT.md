@@ -46,7 +46,7 @@ This installs three hooks:
 - **On commit message:** the conventional commit format
 - **On push:** the full CI checks, by running `scripts/check.sh`. If anything fails, the push stops and nothing reaches GitHub.
 
-CI runs the same `scripts/check.sh`, so a push that passes locally should pass on GitHub. Run the checks in a Python 3.11 environment, the version CI uses.
+CI runs the same `scripts/check.sh`, so a push that passes locally should pass on GitHub. Run the checks in a Python 3.11 environment, the version CI uses. Activate the project's virtualenv before committing or pushing: `scripts/check.sh` stops with a message if none is active, so it never checks the wrong Python by mistake. CI is exempt (it sets `CI=true`).
 
 ### 5. Set Up Environment Variables
 ```bash
