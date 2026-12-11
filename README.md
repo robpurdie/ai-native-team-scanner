@@ -58,7 +58,7 @@ Every team is learning; the levels describe where a coach's help fits, not a tea
 - **Transparent both ways.** Every team is assessed, and the method is open. Each team sees its own results first and can challenge them. No team is showcased to others without its agreement.
 - **Leaders see what they can act on.** System findings in full, and an aggregate picture of teams. Named team results reach leaders only after the team has seen them, always with the system context that shapes them.
 - **Access comes with the engagement.** The sponsor grants read access to every repository in scope before assessment begins.
-- **Scores start conversations.** They are never used for performance reviews, budgets or headcount, and that is agreed with leaders before any assessment begins.
+- **Levels start conversations.** They are never used for performance reviews, budgets or headcount, and that is agreed with leaders before any assessment begins.
 - **Nail it before you scale it.** Validate against a handful of teams you can talk to before running it across an organization.
 
 ## What Aints is not
@@ -81,7 +81,7 @@ Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice 
 | Context kept current | Met | [AGENTS.md](AGENTS.md) is the working agreement for every agent; [DECISIONS.md](DECISIONS.md) records what was decided and why. |
 | Declared AI involvement | Met | Commits carry co-author trailers naming the agent. |
 | Agent configuration enforced, not just written | Partly met | For Claude Code only: [`.claude/settings.json`](.claude/settings.json) makes it ask before editing tests, CI, scripts or `pyproject.toml`, keeps it from reading `.env`, and keeps links to AI tools out of its commits and PRs. The ask rule is tested and holds in default and Auto modes. A test fails CI if the rules are removed. Other agents still follow AGENTS.md as written rules only, and the rules cover Claude Code's file tools, not shell commands it runs. |
-| Every interpretation labeled as a hypothesis | Partly met | Every signal in [SIGNALS.md](SIGNALS.md) is labeled as a hypothesis, with what would prove it wrong. [METHODOLOGY.md](METHODOLOGY.md) is still v3. |
+| Every interpretation labeled as a hypothesis | Met | Every signal in [SIGNALS.md](SIGNALS.md) is labeled as a hypothesis, with what would prove it wrong, and [METHODOLOGY.md](METHODOLOGY.md) treats every level as provisional until the conversation. |
 | More than one human owns each area | Not met | This is a solo project, so the bus factor is one. That can't be fixed alone, and it's the clearest example of "one builder is fine; one owner isn't." For the same reason there's no CODEOWNERS file: naming one owner for tests and CI adds no second approval. |
 | Intent written down | Partly met | [DECISIONS.md](DECISIONS.md) records the reasoning behind v4, but most PRs so far haven't been linked to an issue. |
 | Adapting as tools change | Not yet | A regular review of these docs against new developments is planned. |
@@ -123,7 +123,7 @@ The full reasoning is in [VISION.md](VISION.md).
 - **[Decisions](DECISIONS.md):** what was decided for v4, why, and what was rejected
 - **[Maturity Model](MATURITY_MODEL.md):** the dimensions, levels and how a level is determined
 - **[Signals](SIGNALS.md):** what Aints looks for, what it might mean, and what would prove it wrong
-- **[Methodology](METHODOLOGY.md):** scoring and detection *(v3; being revised)*
+- **[Methodology](METHODOLOGY.md):** how signals become a level, what happens when Aints can't see something, and where conversation records live
 
 ## Running the scanner (v3)
 

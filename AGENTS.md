@@ -13,8 +13,8 @@ teams, and decide where to focus their coaching. See README.md and VISION.md.
 
 ## Where Things Stand
 
-- **The docs describe v4; the code implements v3.** README.md, VISION.md, DECISIONS.md
-  and MATURITY_MODEL.md are v4. The scanner, SIGNALS.md, METHODOLOGY.md, QUICKSTART.md and
+- **The docs describe v4; the code implements v3.** README.md, VISION.md, DECISIONS.md,
+  MATURITY_MODEL.md, SIGNALS.md and METHODOLOGY.md are v4. The scanner, QUICKSTART.md and
   ARCHITECTURE.md still reflect v3.
 - When changing code, implement the **v4 design in DECISIONS.md**, not the v3 behavior
   you find in the code or the older docs. If the two conflict, DECISIONS.md wins.
