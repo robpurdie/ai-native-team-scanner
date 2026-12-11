@@ -2,6 +2,8 @@
 
 This log records the decisions behind Aints v4: what was decided, why, and what was considered and rejected. It exists so that people and agents reviewing Aints later can understand the reasoning, not just the result.
 
+Decision numbers never change. A new decision takes the next unused number, even when it sits in a section out of numeric order, and a removed decision's number isn't reused. That way a number always means the same decision, wherever it's cited.
+
 **For anyone proposing changes:** a proposal that reopens a rejected option should bring new evidence, not just restate the option. "Nothing here changes a decision" is a valid outcome of any review.
 
 Decisions were made in December 2026 unless noted.
