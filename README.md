@@ -84,7 +84,7 @@ Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice 
 | Every interpretation labeled as a hypothesis | Met | Every signal in [SIGNALS.md](SIGNALS.md) is labeled as a hypothesis, with what would prove it wrong, and [METHODOLOGY.md](METHODOLOGY.md) treats every level as provisional until the conversation. |
 | More than one human owns each area | Not met | This is a solo project, so the bus factor is one. That can't be fixed alone, and it's the clearest example of "one builder is fine; one owner isn't." For the same reason there's no CODEOWNERS file: naming one owner for tests and CI adds no second approval. |
 | Intent written down | Partly met | [DECISIONS.md](DECISIONS.md) records the reasoning behind v4, but most PRs so far haven't been linked to an issue. |
-| Adapting as tools change | Not yet | A regular review of these docs against new developments is planned. |
+| Adapting as tools change | Partly met | A monthly review of these docs against new developments is scheduled from January 2027, but it hasn't run yet. It runs from the owner's account, so the bus-factor note below applies. See [DEVELOPMENT.md](DEVELOPMENT.md#keeping-aints-thinking-current). |
 
 **By its own model, this repo is Practicing.** Its discipline is largely built into tooling, agent configuration is enforced only for Claude Code, and ownership rests with one person. Comprehension can't be confirmed by a conversation with itself, so it's self-reported: the owner reviews every change.
 
