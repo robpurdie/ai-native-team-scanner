@@ -54,7 +54,7 @@ Every team is learning; the levels describe where a coach's help fits, not a tea
 
 - **Teams, not individuals.** No per-developer tracking, no telemetry on laptops. Aints reads repositories only.
 - **Observe, interpret, discuss.** Observe only what teams and their tools declare; Aints never guesses at AI use from writing style. Label every interpretation as a hypothesis. Test hypotheses with the people involved, and change the model when they're wrong. ([More](VISION.md#observe-interpret-discuss))
-- **Building isn't owning.** However many agents a team runs, every part of the system needs more than one human who understands it.
+- **One builder is fine; one owner isn't.** However many agents a team runs, every part of the system needs more than one human who understands it.
 - **Transparent both ways.** Every team is assessed, and the method is open. Each team sees its own results first and can challenge them. No team is showcased to others without its agreement.
 - **Leaders see what they can act on.** System findings in full, and an aggregate picture of teams. Named team results reach leaders only after the team has seen them, always with the system context that shapes them.
 - **Access comes with the engagement.** The sponsor grants read access to every repository in scope before assessment begins.
@@ -82,7 +82,7 @@ Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice 
 | Declared AI involvement | Met | Commits carry co-author trailers naming the agent. |
 | Agent configuration enforced, not just written | Partly met | For Claude Code only: [`.claude/settings.json`](.claude/settings.json) makes it ask before editing tests, CI, scripts or `pyproject.toml`, keeps it from reading `.env`, and keeps links to AI tools out of its commits and PRs. The ask rule is tested and holds in default and Auto modes. A test fails CI if the rules are removed. Other agents still follow AGENTS.md as written rules only, and the rules cover Claude Code's file tools, not shell commands it runs. |
 | Every interpretation labeled as a hypothesis | Not yet | [SIGNALS.md](SIGNALS.md) and [METHODOLOGY.md](METHODOLOGY.md) are still v3. |
-| More than one human owns each area | Not met | This is a solo project, so the bus factor is one. That can't be fixed alone, and it's the clearest example of "building isn't owning." |
+| More than one human owns each area | Not met | This is a solo project, so the bus factor is one. That can't be fixed alone, and it's the clearest example of "one builder is fine; one owner isn't." |
 | Adapting as tools change | Not yet | A regular review of these docs against new developments is planned. |
 
 **By its own model, this repo is Practicing.** Its discipline is largely built into tooling, agent configuration is enforced only for Claude Code, and ownership rests with one person. Comprehension can't be confirmed by a conversation with itself, so it's self-reported: the owner reviews every change.
