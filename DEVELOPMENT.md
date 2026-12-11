@@ -337,8 +337,8 @@ ai-native-team-scanner/
 ├── VISION.md                   # Why, and what Aints believes
 ├── DECISIONS.md                # v4 decisions, reasons and rejected options
 ├── MATURITY_MODEL.md           # Levels and dimensions (v4)
-├── SIGNALS.md                  # Signals (v3; being revised)
-├── METHODOLOGY.md              # Scoring and detection (v3; being revised)
+├── SIGNALS.md                  # Signals, hypotheses and thresholds (v4)
+├── METHODOLOGY.md              # How signals become a level (v4)
 ├── ARCHITECTURE.md             # Code architecture (v3)
 ├── QUICKSTART.md               # Getting started
 ├── DEVELOPMENT.md              # This file
