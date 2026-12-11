@@ -129,9 +129,10 @@ it ships.**
 7. Every level the scanner reports is **provisional**. It becomes **confirmed**, or changes, only
    after the conversation with the team (see Closing the Loop).
 
-The thresholds behind each description aren't set yet. They'll be documented in
-[METHODOLOGY.md](METHODOLOGY.md) as part of the v4 revision. Every one starts as a labeled
-hypothesis, with what would prove it wrong, and is calibrated for each organization.
+Each signal's starting threshold is in [SIGNALS.md](SIGNALS.md); how the signals combine into
+a level will be in [METHODOLOGY.md](METHODOLOGY.md) as part of the v4 revision. Every threshold
+starts as a labeled hypothesis, with what would prove it wrong, and is calibrated for each
+organization.
 
 ## Closing the Loop
 
@@ -188,4 +189,4 @@ coach.
 
 ---
 
-**Next:** See [Signals](SIGNALS.md) for what is observed *(v3; being revised)*.
+**Next:** See [Signals](SIGNALS.md) for what is observed.
