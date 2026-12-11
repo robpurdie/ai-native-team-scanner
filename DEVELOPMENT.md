@@ -313,6 +313,21 @@ This is the same script CI runs.
 
 ---
 
+## Keeping Aints' thinking current
+
+A monthly scheduled review looks for developments in the industry, technological or
+intellectual, that might warrant changing what Aints believes or how it assesses teams. It
+runs from the owner's Claude account, not from this repo.
+
+- **What it checks:** it compares each development with [DECISIONS.md](DECISIONS.md),
+  following the rule that reopening a rejected option needs new evidence.
+- **Who acts on it:** it reports proposed changes to the owner, who decides. The review
+  changes nothing on GitHub itself; approved changes go through the normal PR process.
+- **Known gap:** if the owner's account or the schedule changes, the review stops. The
+  bus-factor note in the [README](README.md#how-this-repo-measures-up) applies here too.
+
+---
+
 ## Project Structure
 
 ```
