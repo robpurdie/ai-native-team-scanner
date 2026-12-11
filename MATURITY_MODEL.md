@@ -130,7 +130,7 @@ it ships.**
    after the conversation with the team (see Closing the Loop).
 
 Each signal's starting threshold is in [SIGNALS.md](SIGNALS.md); how the signals combine into
-a level will be in [METHODOLOGY.md](METHODOLOGY.md) as part of the v4 revision. Every threshold
+a level, and how conversations are recorded, is in [METHODOLOGY.md](METHODOLOGY.md). Every threshold
 starts as a labeled hypothesis, with what would prove it wrong, and is calibrated for each
 organization.
 
