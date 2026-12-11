@@ -73,7 +73,7 @@ Decisions were made in December 2026 unless noted.
 **Why:** A repository can't show understanding, only the conditions for it and the warning signs that it's missing. As a weighted score, high test and CI scores could offset low comprehension. An agent can write a spec as easily as code, so an intent artifact shows that intent was written down, not that the team understands it; like the other signals, it only raises the question.
 **Rejected:** Comprehension as a weighted signal. Treating repo proxies as proof of understanding.
 
-### 12. Building isn't owning
+### 12. One builder is fine; one owner isn't
 **Decision:** Every part of the system needs more than one human who understands it, however many agents a team runs.
 **Why:** Directing many agents can build a great deal; ownership with a bus factor of one is fragile. Measured through the number of distinct humans who have changed or reviewed each area of the code.
 
@@ -112,7 +112,7 @@ Decisions were made in December 2026 unless noted.
 ### 19. Levels: Exploring, Practicing, Sharing
 **Decision:** Three levels, named for what teams are doing, with no numbers.
 **Why:** Every team is learning; levels describe where a coach's help fits, not a team's worth. Numbers turn roles into a ladder and invite averaging ("our org is at 1.7").
-**Rejected:** Not Yet / Integrating / AI-Native (v3). Numbering 0–2 or 1–3. Learning / Practicing / Teaching (implies some teams teach and others are taught). Building / Practicing / Sharing (collides with "Building isn't owning").
+**Rejected:** Not Yet / Integrating / AI-Native (v3). Numbering 0–2 or 1–3. Learning / Practicing / Teaching (implies some teams teach and others are taught). Building / Practicing / Sharing (collided with decision 12, then titled "Building isn't owning").
 
 ### 20. Time window
 **Decision:** A 90-day window, recomputed monthly, showing each team's trend.

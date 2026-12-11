@@ -85,7 +85,7 @@ We believe teams are moving their discipline out of documents and into tooling. 
 
 Agents work from the context they're given: documentation, agent configuration, skills, and the written rationale for how the system is the way it is. An agent starts most sessions cold, carrying none of the knowledge a team built up over years ([Osmani](https://addyosmani.com/blog/intent-debt/)). So maintaining that context, sometimes called *context engineering*, is now part of engineering practice, not an afterthought. What matters isn't whether a team has documentation or an agent configuration file, but whether the team keeps it current, together, as the system changes.
 
-### Building isn't owning
+### One builder is fine; one owner isn't
 
 One person directing many agents can build a great deal. Owning it is different. However many agents a team runs, every part of the system needs more than one human who understands it. A bus factor of one is fragile, however impressive the output.
 
