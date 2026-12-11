@@ -10,7 +10,7 @@ signal it looks for, what each one might mean, and how that reading could be wro
 A signal never settles anything on its own. Each one is an **observation** plus a **hypothesis**
 about what it might mean. The hypothesis is tested in conversation with the team, and the model
 changes when it's wrong (decision 22). How signals combine into a level, and how conversations
-are recorded, will be in [METHODOLOGY.md](METHODOLOGY.md) (still v3; being revised). The levels themselves are described in the
+are recorded, is in [METHODOLOGY.md](METHODOLOGY.md). The levels themselves are described in the
 [Maturity Model](MATURITY_MODEL.md).
 
 ## How to read a signal
@@ -546,8 +546,9 @@ organization, from the records of conversations with teams: when a signal's hypo
 disproved again and again, the signal is wrong, not the teams, and the model changes
 (decision 23).
 
-How signals combine into a level, and where conversation records are kept, will be in
-[METHODOLOGY.md](METHODOLOGY.md), which still describes v3 and is being revised.
+How signals combine into a level is in
+[METHODOLOGY.md](METHODOLOGY.md#from-signals-to-a-level), and where conversation records are kept
+is in [Closing the loop](METHODOLOGY.md#closing-the-loop-the-conversation-record).
 
 ---
 
