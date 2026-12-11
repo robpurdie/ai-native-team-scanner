@@ -1,5 +1,7 @@
 # Decisions
 
+**Decisions are append-only, and their numbers never change.**
+
 This log records the decisions behind Aints v4: what was decided, why, and what was considered and rejected. It exists so that people and agents reviewing Aints later can understand the reasoning, not just the result.
 
 **For anyone proposing changes:** a proposal that reopens a rejected option should bring new evidence, not just restate the option. "Nothing here changes a decision" is a valid outcome of any review.
