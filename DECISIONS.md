@@ -1,6 +1,6 @@
 # Decisions
 
-**Decisions are append-only, and their numbers never change.**
+**Decision numbers never change.** A new decision takes the next unused number, and a removed decision's number isn't reused, so every decision can always be referred to by the same number.
 
 This log records the decisions behind Aints v4: what was decided, why, and what was considered and rejected. It exists so that people and agents reviewing Aints later can understand the reasoning, not just the result.
 
