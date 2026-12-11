@@ -6,6 +6,14 @@
 # TEST_CHANGES_APPROVED=true: a human has applied the 'approved: test changes' PR label.
 set -euo pipefail
 
+# Outside a virtualenv these checks would audit and test whatever Python is on the PATH, not the
+# project's environment. CI (CI=true) installs dependencies into its own Python, so it's exempt.
+if [ -z "${VIRTUAL_ENV:-}" ] && [ "${CI:-}" != "true" ]; then
+  echo "check.sh: no virtualenv is active. Activate the project's virtualenv first" \
+       "(source venv/bin/activate), then run this again." >&2
+  exit 1
+fi
+
 BASE_REF="${BASE_REF:-origin/main}"
 APPROVED_FLAG=""
 if [ "${TEST_CHANGES_APPROVED:-false}" = "true" ]; then APPROVED_FLAG="--approved"; fi
