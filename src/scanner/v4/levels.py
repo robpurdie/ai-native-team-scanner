@@ -49,6 +49,12 @@ def not_built(key: str) -> SignalResult:
     return SignalResult(key, name, dimension, SignalStatus.NOT_BUILT)
 
 
+def unknown_signal(key: str, reason: str) -> SignalResult:
+    """A built signal the scan couldn't read: it counts neither for nor against the team."""
+    name, dimension = _SIGNALS[key]
+    return SignalResult(key, name, dimension, SignalStatus.UNKNOWN, reason=reason)
+
+
 def rate_signal(
     key: str, met: int, total: int, threshold: LevelThreshold, without: tuple = ()
 ) -> SignalResult:

@@ -159,7 +159,9 @@ class TestTeamLevelInThisVersion:
     def test_every_other_counting_signal_is_not_built(self):
         group = team(run(mix(10, 10)))
         not_built = [s.key for s in group.signals if s.status is SignalStatus.NOT_BUILT]
-        assert not_built == ["1", "2", "3", "4", "5a", "5b", "5c", "7", "8"]
+        assert not_built == ["1", "2", "3", "4", "5b", "5c", "7", "8"]
+        ci = next(s for s in group.signals if s.key == "5a")
+        assert ci.status is SignalStatus.UNKNOWN  # these PRs carry no CI data
 
     def test_all_changes_with_tests_is_capped_at_practicing(self):
         level = team(run(mix(10, 10))).level

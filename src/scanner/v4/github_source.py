@@ -7,6 +7,9 @@ from github import GithubException, UnknownObjectException
 from scanner.models import ObservationWindow
 from scanner.v4.models import CodeownersSource, PullRequest
 
+# The status GitHub returns when a token isn't allowed to read something.
+FORBIDDEN = 403
+
 # Where GitHub looks for CODEOWNERS, in the order it looks.
 CODEOWNERS_PATHS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
 
@@ -20,17 +23,44 @@ def fetch_merged_prs(repo: Any, window: ObservationWindow) -> list:
         merged = pull.merged_at
         if merged is None or not window.start_date <= merged <= window.end_date:
             continue
+        commits = list(pull.get_commits())
+        ci_times, ci_unread = _fetch_ci(repo, pull, commits)
         pulls.append(
             PullRequest(
                 number=pull.number,
                 author=pull.user.login,
                 author_is_bot=pull.user.type == "Bot",
                 merged_at=merged,
-                commit_messages=tuple(c.commit.message for c in pull.get_commits()),
+                commit_messages=tuple(c.commit.message for c in commits),
                 files=tuple(f.filename for f in pull.get_files()),
+                ci_times=ci_times,
+                ci_unread=ci_unread,
             )
         )
     return pulls
+
+
+def _fetch_ci(repo: Any, pull: Any, commits: list) -> tuple:
+    """When each check run started and each status was created on the PR's final commit, and
+    which of the two couldn't be read. Every check run, not only the latest of each name, so a
+    run repeated after the merge doesn't hide the one before it.
+    """
+    sha = pull.head.sha
+    head = next((c for c in commits if c.sha == sha), None) or repo.get_commit(sha)
+    times: list = []
+    unread: list = []
+    sources = (
+        ("check runs", lambda: head.get_check_runs(filter="all"), "started_at"),
+        ("commit statuses", head.get_statuses, "created_at"),
+    )
+    for name, fetch, attribute in sources:
+        try:
+            times.extend(getattr(item, attribute) for item in fetch())
+        except GithubException as error:
+            if error.status != FORBIDDEN:
+                raise
+            unread.append(name)
+    return tuple(times), tuple(unread)
 
 
 def fetch_codeowners(repo: Any) -> CodeownersSource:
