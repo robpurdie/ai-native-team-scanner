@@ -1,25 +1,35 @@
-"""Builds the v4 skeleton assessment: teams, enough data, declared involvement, findings.
-
-No levels: those come later (issue #29). Thresholds come from thresholds.py only.
+"""Builds the v4 assessment: teams, enough data, declared involvement, signal 6, findings, and
+each team's provisional level. Thresholds come from thresholds.py only.
 """
 
 from collections.abc import Iterable
 
 from scanner.models import ObservationWindow
 from scanner.v4.codeowners import owners_for, parse_codeowners
-from scanner.v4.detectors import agent_involvement, classify_account
+from scanner.v4.config import BUILTIN_TEST_PATTERNS
+from scanner.v4.detectors import (
+    agent_involvement,
+    arrives_with_tests,
+    changes_code,
+    classify_account,
+)
+from scanner.v4.levels import COUNTING_SIGNALS, not_built, rate_signal, team_level
 from scanner.v4.models import (
     AccountKind,
     AccountLists,
     CodeownersSource,
     Finding,
+    LevelThreshold,
     PullRequest,
+    SignalStatus,
     SkeletonAssessment,
     TeamGroup,
+    TestFilePatterns,
     Threshold,
 )
 from scanner.v4.thresholds import (
     BOT_PULL_REQUESTS,
+    CHANGES_WITH_TESTS,
     MAX_UNOWNED_FILE_SHARE,
     MIN_AGENT_INVOLVED_PRS,
     MIN_MERGED_PRS,
@@ -48,7 +58,6 @@ NOT_YET_CHECKED = [
     "Signal 3: Controls that stop agents weakening checks",
     "Signal 4: Agent configuration maintained",
     "Signal 5: Discipline built into tooling",
-    "Signal 6: Changes arrive with tests",
     "Signal 7: Tests weakened alongside code",
     "Signal 8: Ownership spread",
     "Signal 9: Changes small enough to understand",
@@ -57,12 +66,19 @@ NOT_YET_CHECKED = [
     "Signal 12: Rework of agent changes",
     "Signal 13: Intent written down",
     "System signals S1 to S4",
-    "Levels, and the record of the conversation with the team",
+    "The record of the conversation with the team, which is how a provisional level is "
+    "confirmed or changed",
 ]
+
+# How many PR numbers a finding lists before saying how many more there are.
+MAX_LISTED_PRS = 20
 
 
 def _finding(
-    title: str, observation: str, threshold: Threshold, question: str | None = None
+    title: str,
+    observation: str,
+    threshold: Threshold | LevelThreshold,
+    question: str | None = None,
 ) -> Finding:
     return Finding(
         title=title,
@@ -99,8 +115,10 @@ def assess(
     pulls: list,
     source: CodeownersSource,
     lists: AccountLists,
+    test_patterns: TestFilePatterns | None = None,
 ) -> SkeletonAssessment:
-    """Assess one repository's merged PRs in the window. Reports no level."""
+    """Assess one repository's merged PRs in the window, with each team's provisional level."""
+    patterns = test_patterns or TestFilePatterns(builtin=BUILTIN_TEST_PATTERNS)
     kinds = {pr.author: classify_account(pr.author, pr.author_is_bot, lists) for pr in pulls}
     people = sorted({a for a, k in kinds.items() if k is AccountKind.PERSON})
     agents = sorted({a for a, k in kinds.items() if k is AccountKind.AGENT})
@@ -110,6 +128,7 @@ def assess(
 
     rules, errors = parse_codeowners(source.text) if source.status == "found" else ([], [])
     groups: dict = {}
+    group_prs: dict = {}
     changed, unowned = set(), set()
     for pr in counted:
         names, pr_unowned = _group_names(pr, source, rules)
@@ -119,6 +138,7 @@ def assess(
         for name in names:
             group = groups.setdefault(name, TeamGroup(name=name))
             group.pr_numbers.append(pr.number)
+            group_prs.setdefault(name, []).append(pr)
             if reasons:
                 group.agent_involved_count += 1
             for reason in reasons:
@@ -152,6 +172,8 @@ def assess(
     for group in ordered:
         group.enough_data = group.pr_count >= MIN_MERGED_PRS.value
         group.delegation_unknown = group.agent_involved_count < MIN_AGENT_INVOLVED_PRS.value
+        group.signals = _signals(group_prs.get(group.name, []), patterns)
+        group.level = team_level(group.signals, group.enough_data, group.agent_involved_count)
         findings.extend(_group_findings(group))
 
     cant_see = list(CANT_SEE)
@@ -173,7 +195,22 @@ def assess(
         findings=findings,
         cant_see=cant_see,
         not_yet_checked=list(NOT_YET_CHECKED),
+        test_patterns=patterns,
     )
+
+
+def _signals(pulls: list, patterns: TestFilePatterns) -> list:
+    """Every counting signal for one team: signal 6 is read, the rest aren't built yet."""
+    code = [pr for pr in pulls if changes_code(pr, patterns)]
+    without = tuple(pr.number for pr in code if not arrives_with_tests(pr, patterns))
+    tests = rate_signal("6", len(code) - len(without), len(code), CHANGES_WITH_TESTS, without)
+    return [tests if key == "6" else not_built(key) for key, _, _ in COUNTING_SIGNALS]
+
+
+def _pr_list(numbers: tuple) -> str:
+    listed = ", ".join(f"#{n}" for n in numbers[:MAX_LISTED_PRS])
+    more = len(numbers) - MAX_LISTED_PRS
+    return listed + (f" and {more} more" if more > 0 else "")
 
 
 def _ownership_findings(source: CodeownersSource, errors: list, changed: set, unowned: set) -> list:
@@ -223,6 +260,19 @@ def _group_findings(group: TeamGroup) -> list:
                 f"{MIN_MERGED_PRS.value} needed to read a pattern. No level.",
                 MIN_MERGED_PRS,
             )
+        )
+    tests = next(s for s in group.signals if s.key == "6")
+    if tests.status is SignalStatus.ASSESSED:
+        observation = (
+            f"{tests.met} of {tests.total} merged PRs that change code also added or changed "
+            f"tests ({tests.met / tests.total:.0%}). The starting values are "
+            f"{CHANGES_WITH_TESTS.practicing:.0%} for Practicing and "
+            f"{CHANGES_WITH_TESTS.sharing:.0%} for Sharing."
+        )
+        if tests.without:
+            observation += f" Arrived without tests: {_pr_list(tests.without)}."
+        findings.append(
+            _finding(f"Changes arrive with tests: {group.name}", observation, CHANGES_WITH_TESTS)
         )
     if group.delegation_unknown:
         findings.append(

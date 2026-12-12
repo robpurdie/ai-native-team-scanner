@@ -17,7 +17,7 @@ from github import Auth, Github
 
 from scanner.models import ObservationWindow
 from scanner.v4.assessment import assess
-from scanner.v4.config import load_account_lists
+from scanner.v4.config import load_account_lists, load_test_patterns
 from scanner.v4.github_source import fetch_codeowners, fetch_merged_prs
 from scanner.v4.reporter import render
 
@@ -41,12 +41,14 @@ def main(
     """Run a v4 scan of one repository. Returns the exit code."""
     parser = argparse.ArgumentParser(
         prog="python -m scanner.v4",
-        description="Aints v4 preview: scan one repository. Reports no level yet.",
+        description="Aints v4 preview: scan one repository. Every level it reports is provisional.",
     )
     parser.add_argument("repo", help="Repository to scan, as owner/repo")
     parser.add_argument("--report", "-r", help="Write the markdown report here (default: print)")
     parser.add_argument(
-        "--config", "-c", help="TOML file listing agent_accounts and machine_accounts"
+        "--config",
+        "-c",
+        help="TOML file listing agent_accounts, machine_accounts and test_patterns",
     )
     args = parser.parse_args(argv)
 
@@ -60,6 +62,7 @@ def main(
         return 2
     try:
         lists = load_account_lists(args.config)
+        test_patterns = load_test_patterns(args.config)
     except (OSError, ValueError) as error:
         print(f"Can't read the configuration: {error}", file=sys.stderr)
         return 2
@@ -74,7 +77,7 @@ def main(
         print(f"Error reading {args.repo} from GitHub: {error}", file=sys.stderr)
         return 1
 
-    text = render(assess(repo.full_name, window, pulls, source, lists))
+    text = render(assess(repo.full_name, window, pulls, source, lists, test_patterns))
     if args.report:
         path = Path(args.report)
         path.parent.mkdir(parents=True, exist_ok=True)

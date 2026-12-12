@@ -57,7 +57,7 @@ class TestMain:
         assert code == 0
         factory.assert_called_once_with("agent-token")
         text = out.read_text()
-        assert "No level yet" in text
+        assert "Every level in this report is provisional" in text
         assert "@example-org/payments" in text
 
     def test_prints_report_without_report_path(self, monkeypatch, capsys):
@@ -66,7 +66,7 @@ class TestMain:
             ["example-org/example-repo"], client_factory=Mock(return_value=fake_client())
         )
         assert code == 0
-        assert "No level yet" in capsys.readouterr().out
+        assert "Every level in this report is provisional" in capsys.readouterr().out
 
     def test_config_marks_agent_accounts(self, tmp_path, monkeypatch, capsys):
         monkeypatch.setenv("GITHUB_TOKEN", "t")
@@ -88,6 +88,28 @@ class TestMain:
         code = cli.main(["o/r", "--config", str(config)], client_factory=Mock())
         assert code == 2
         assert "agent_accounts" in capsys.readouterr().err
+
+    def test_config_adds_test_patterns(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setenv("GITHUB_TOKEN", "t")
+        config = tmp_path / "aints.toml"
+        config.write_text('test_patterns = ["*Check.scala"]\n')
+        code = cli.main(
+            ["example-org/example-repo", "--config", str(config)],
+            client_factory=Mock(return_value=fake_client()),
+            now=WINDOW_END,
+        )
+        assert code == 0
+        out = capsys.readouterr().out
+        line = next(line for line in out.splitlines() if "From the configuration" in line)
+        assert "`*Check.scala`" in line
+
+    def test_bad_test_patterns_are_an_error(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setenv("GITHUB_TOKEN", "t")
+        config = tmp_path / "aints.toml"
+        config.write_text('test_patterns = "tests/"\n')
+        code = cli.main(["o/r", "--config", str(config)], client_factory=Mock())
+        assert code == 2
+        assert "test_patterns" in capsys.readouterr().err
 
     def test_github_error_is_reported(self, monkeypatch, capsys):
         monkeypatch.setenv("GITHUB_TOKEN", "t")
