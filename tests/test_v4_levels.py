@@ -1,0 +1,215 @@
+"""v4: the level rules. Lowest signal within a dimension, lower of the two dimensions.
+
+Unknown signals count neither way. Signals not built yet cap the level at Practicing, and make a
+level above Exploring an upper limit. The scanner never confirms a level.
+"""
+
+from dataclasses import fields
+
+from scanner.v4.levels import (
+    COUNTING_SIGNALS,
+    dimension_level,
+    not_built,
+    rate_signal,
+    signal_level,
+    team_level,
+)
+from scanner.v4.models import DELEGATION, ENGINEERING, Level, SignalResult, SignalStatus, TeamLevel
+from scanner.v4.thresholds import CHANGES_WITH_TESTS, MIN_AGENT_INVOLVED_PRS
+
+E, P, S = Level.EXPLORING, Level.PRACTICING, Level.SHARING
+KEYS = [key for key, _, _ in COUNTING_SIGNALS]
+NAME = {key: name for key, name, _ in COUNTING_SIGNALS}
+DIMENSION = {key: dimension for key, _, dimension in COUNTING_SIGNALS}
+
+
+def seen(key, level):
+    return SignalResult(key, NAME[key], DIMENSION[key], SignalStatus.ASSESSED, level)
+
+
+def unknown(key):
+    return SignalResult(key, NAME[key], DIMENSION[key], SignalStatus.UNKNOWN, reason="can't see")
+
+
+def every(level, **overrides):
+    """All ten counting signals seen at `level`, except those overridden as s<key>=..."""
+    out = []
+    for key in KEYS:
+        override = overrides.get("s" + key)
+        if override is None:
+            out.append(seen(key, level))
+        elif isinstance(override, Level):
+            out.append(seen(key, override))
+        else:
+            out.append(override(key))
+    return out
+
+
+def level_of(results, enough_data=True, agents=MIN_AGENT_INVOLVED_PRS.value):
+    return team_level(results, enough_data=enough_data, agent_involved_count=agents)
+
+
+class TestCountingSignals:
+    def test_ten_counting_signals_in_two_dimensions(self):
+        assert KEYS == ["1", "2", "3", "4", "5a", "5b", "5c", "6", "7", "8"]
+        assert [k for k in KEYS if DIMENSION[k] == DELEGATION] == ["1", "2", "3", "4"]
+        assert all(DIMENSION[k] == ENGINEERING for k in KEYS[4:])
+
+
+class TestSignal6Threshold:
+    def test_values_live_in_thresholds(self):
+        assert CHANGES_WITH_TESTS.practicing == 0.50
+        assert CHANGES_WITH_TESTS.sharing == 0.75
+
+    def test_carries_its_hypothesis_from_signals_md(self):
+        t = CHANGES_WITH_TESTS
+        assert t.source.startswith("SIGNALS.md")
+        assert "checking that new or changed behavior works" in t.hypothesis
+        assert t.would_prove_wrong
+        assert "How did you know they worked?" in t.question
+
+    def test_boundaries(self):
+        assert signal_level(0.49, CHANGES_WITH_TESTS) is E
+        assert signal_level(0.50, CHANGES_WITH_TESTS) is P
+        assert signal_level(0.74, CHANGES_WITH_TESTS) is P
+        assert signal_level(0.75, CHANGES_WITH_TESTS) is S
+
+
+class TestRateSignal:
+    def test_counts_and_level(self):
+        result = rate_signal("6", 49, 100, CHANGES_WITH_TESTS, without=(3, 4))
+        assert result.status is SignalStatus.ASSESSED
+        assert result.level is E
+        assert (result.met, result.total, result.without) == (49, 100, (3, 4))
+
+    def test_nothing_to_read_is_unknown_not_low(self):
+        result = rate_signal("6", 0, 0, CHANGES_WITH_TESTS)
+        assert result.status is SignalStatus.UNKNOWN
+        assert result.level is None
+        assert result.reason
+
+    def test_not_built(self):
+        result = not_built("7")
+        assert result.status is SignalStatus.NOT_BUILT
+        assert result.level is None
+        assert result.name == "Tests weakened alongside code"
+
+
+class TestWithinADimension:
+    def test_lowest_signal_sets_the_level(self):
+        assert dimension_level([seen("5a", S), seen("6", P), seen("8", S)]) is P
+
+    def test_one_exploring_signal_makes_the_dimension_exploring(self):
+        assert dimension_level([seen("5a", S), seen("6", E), seen("8", S)]) is E
+
+    def test_unknown_and_not_built_count_neither_way(self):
+        assert dimension_level([seen("6", S), unknown("5a"), not_built("7")]) is S
+
+    def test_nothing_seen_is_unknown(self):
+        assert dimension_level([unknown("5a"), not_built("6")]) is None
+
+
+class TestAcrossDimensions:
+    def test_lower_of_two_when_delegation_is_lower(self):
+        result = level_of(every(S, s1=E))
+        assert (result.delegation, result.engineering, result.level) == (E, S, E)
+
+    def test_lower_of_two_when_engineering_is_lower(self):
+        result = level_of(every(S, s6=P))
+        assert (result.delegation, result.engineering, result.level) == (S, P, P)
+
+    def test_one_exploring_signal_makes_the_team_exploring(self):
+        assert level_of(every(S, s5b=E)).level is E
+
+
+class TestUnknown:
+    def test_an_unknown_signal_does_not_lower_the_level(self):
+        result = level_of(every(S, s5b=unknown))
+        assert result.level is S
+        assert result.unknown == ("5b",)
+
+    def test_unknown_never_blocks_provisional_sharing(self):
+        result = level_of(every(S, s1=unknown, s5a=unknown))
+        assert result.level is S
+        assert result.upper_limit is False
+
+    def test_too_few_agent_involved_prs_makes_delegation_unknown(self):
+        result = level_of(every(S, s1=E), agents=MIN_AGENT_INVOLVED_PRS.value - 1)
+        assert result.delegation is None
+        assert result.level is S  # rests on Engineering Practices
+        assert str(MIN_AGENT_INVOLVED_PRS.value) in result.delegation_unknown_reason
+
+    def test_neither_signal_1_nor_2_seen_makes_delegation_unknown(self):
+        result = level_of(every(S, s1=unknown, s2=unknown, s3=E))
+        assert result.delegation is None
+        assert result.level is S
+        assert "neither signal 1 nor signal 2" in result.delegation_unknown_reason
+
+    def test_one_of_signals_1_and_2_seen_is_enough(self):
+        result = level_of(every(S, s1=unknown, s3=E))
+        assert result.delegation is E
+        assert result.level is E
+
+    def test_signals_1_and_2_not_built_says_so(self):
+        result = level_of(every(S, s1=not_built, s2=not_built, s3=not_built, s4=not_built))
+        assert result.delegation is None
+        assert "not yet checked by this version" in result.delegation_unknown_reason
+
+    def test_engineering_unknown_means_no_level(self):
+        overrides = {f"s{k}": unknown for k in KEYS if DIMENSION[k] == ENGINEERING}
+        result = level_of(every(S, **overrides))
+        assert result.level is None
+        assert result.no_level_reason
+
+    def test_not_enough_data_means_no_level(self):
+        result = level_of(every(S), enough_data=False)
+        assert result.level is None
+        assert "not enough data" in result.no_level_reason
+
+
+class TestNotBuiltYet:
+    def test_caps_sharing_at_practicing(self):
+        result = level_of(every(S, s7=not_built))
+        assert result.level is P
+        assert result.not_built == ("7",)
+
+    def test_caps_a_dimension_with_an_unbuilt_signal_too(self):
+        result = level_of(every(S, s7=not_built))
+        assert result.engineering is P
+        assert result.delegation is S
+
+    def test_caps_the_team_when_the_other_dimension_has_the_unbuilt_signal(self):
+        result = level_of(every(S, s4=not_built))
+        assert (result.delegation, result.engineering, result.level) == (P, S, P)
+
+    def test_practicing_is_an_upper_limit_while_signals_are_unbuilt(self):
+        assert level_of(every(P, s7=not_built)).upper_limit is True
+
+    def test_capped_sharing_is_an_upper_limit(self):
+        assert level_of(every(S, s7=not_built)).upper_limit is True
+
+    def test_exploring_is_not_an_upper_limit(self):
+        result = level_of(every(S, s6=E, s7=not_built))
+        assert result.level is E
+        assert result.upper_limit is False
+
+    def test_no_upper_limit_once_everything_is_built(self):
+        assert level_of(every(P)).upper_limit is False
+
+    def test_this_version_only_signal_6(self):
+        results = [seen("6", S) if k == "6" else not_built(k) for k in KEYS]
+        result = level_of(results)
+        assert result.level is P
+        assert result.upper_limit is True
+        assert result.assessed == ("6",)
+        assert result.not_built == tuple(k for k in KEYS if k != "6")
+
+    def test_missing_signals_count_as_not_built(self):
+        result = level_of([seen("6", P)])
+        assert result.not_built == tuple(k for k in KEYS if k != "6")
+
+
+class TestNeverConfirmed:
+    def test_a_team_level_has_no_way_to_be_confirmed(self):
+        assert not any("confirm" in f.name for f in fields(TeamLevel))
+        assert not any("confirm" in f.name for f in fields(SignalResult))

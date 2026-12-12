@@ -4,7 +4,7 @@
 
 Aints helps a coach in a large organization read the system through the work of its teams, and decide where to focus their coaching. People commit to greatness once they've seen it. Aints is designed to shine a spotlight on the teams that are already showing what good looks like with AI: delegating work to agents, building their engineering discipline into their tooling, and still understanding and owning what they ship. Those teams can be helped to become great, and then help others do the same.
 
-> **Status:** v4 is in progress. The thinking in these docs has been revised for how teams work with AI agents in late 2026. The main scanner still implements the v3 signals. A v4 preview runs alongside it: it groups work by team, separates people from bots, checks there's enough data and counts declared AI involvement, but reports no level yet. See [What's changing in v4](#whats-changing-in-v4).
+> **Status:** v4 is in progress. The thinking in these docs has been revised for how teams work with AI agents in late 2026. The main scanner still implements the v3 signals. A v4 preview runs alongside it: it groups work by team, separates people from bots, checks there's enough data, counts declared AI involvement, and reports a provisional level from the first counting signal built so far (signal 6, changes arrive with tests). See [What's changing in v4](#whats-changing-in-v4).
 
 ## What we mean by AI-native
 
@@ -107,7 +107,7 @@ Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice 
 | Fixed thresholds | Thresholds start as labeled hypotheses, calibrated for each organization | Designed |
 | *(new)* | Signals that read access can't see reported as unknown, not absent | Designed |
 | Two consecutive 90-day windows to reach the highest level | A 90-day window recomputed monthly, showing the trend | Designed |
-| Not Yet / Integrating / AI-Native | Exploring / Practicing / Sharing | Designed |
+| Not Yet / Integrating / AI-Native | Exploring / Practicing / Sharing | Built |
 | *(new)* | Comprehension gate: repo signals (human ownership of each area of the code, review depth relative to change size, rework of agent changes, intent artifacts) raise the question; the conversation answers it | Designed |
 | *(new)* | Bot accounts separated from human contributors | Built |
 | One repository = one team | Work grouped by owning team, from CODEOWNERS and GitHub team membership | Designed |
@@ -146,14 +146,14 @@ See [QUICKSTART.md](QUICKSTART.md) for details.
 
 ## Running the v4 preview
 
-The v4 preview runs alongside v3. It reports who and what it counted, and the questions that raises, but no level yet.
+The v4 preview runs alongside v3. It reports who and what it counted, the questions that raises, and a provisional level for each team. The level rests on the counting signals built so far, and the report says which: "assessed on N of 10 counting signals". While any counting signal isn't built, the highest level shown is Practicing, and a level above Exploring is an upper limit that signals not yet built could lower.
 
 ```bash
 export GITHUB_TOKEN=your_token_here   # or GH_TOKEN; v4 never reads .env
 python3 -m scanner.v4 owner/repo --config aints.toml --report results/v4.md
 ```
 
-`aints.toml` lists the accounts that aren't people: `agent_accounts` (agents work under them, so their PRs count as agent-involved) and `machine_accounts` (other automation). This repository's own [aints.toml](aints.toml) lists its agent account.
+`aints.toml` lists the accounts that aren't people: `agent_accounts` (agents work under them, so their PRs count as agent-involved) and `machine_accounts` (other automation). It can also add `test_patterns`: gitignore-style patterns for test files the built-in ones miss, which signal 6 uses. This repository's own [aints.toml](aints.toml) lists its agent account.
 
 ## Contributing
 
