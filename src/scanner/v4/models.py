@@ -64,8 +64,25 @@ class AccountLists:
     configured_agent_accounts: frozenset = frozenset()
 
 
-# The two places CI reports to GitHub, for signal 5a.
+# The two places CI reports to GitHub, for signals 2 and 5a.
 CI_SOURCES = ("check runs", "commit statuses")
+
+
+@dataclass(frozen=True)
+class CiResult:
+    """One check run or one commit status on a PR's final commit, for signal 2.
+
+    source: one of CI_SOURCES. name: the check run's name, or the status's context.
+    started_at: when the check run started, or the status was created.
+    completed_at: when it finished; None while it was running (a pending status never finishes).
+    outcome: the check run's conclusion or the status's state; "" while a check run is running.
+    """
+
+    source: str
+    name: str
+    started_at: datetime | None
+    completed_at: datetime | None
+    outcome: str
 
 
 @dataclass(frozen=True)
@@ -76,6 +93,7 @@ class PullRequest:
     commit, for every one the scan could read.
     ci_unread: which of CI_SOURCES couldn't be read. A PR built without CI data has read neither,
     so whether CI ran on it is unknown, not "didn't run".
+    ci_results: the same check runs and statuses, with their names and outcomes (CiResult).
     """
 
     number: int
@@ -86,6 +104,7 @@ class PullRequest:
     files: tuple
     ci_times: tuple = ()
     ci_unread: tuple = CI_SOURCES
+    ci_results: tuple = ()
 
 
 @dataclass(frozen=True)

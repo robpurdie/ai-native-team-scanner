@@ -194,8 +194,10 @@ class TestTestPatternsInTheReport:
         assert "test_patterns" in report(prs(10))
 
 
-class TestLevelSectionBranchesNotReachableYet:
-    """Paths the report needs once more signals are built; the assessment can't produce them yet."""
+class TestLevelSectionBranchesSetByHand:
+    """Report paths tested by setting a team's level by hand: a known delegation level (the
+    assessment produces one once signal 2 is read), and a group with no level (which the
+    assessment never produces)."""
 
     def _result(self):
         return assess("example-org/example-repo", WINDOW, prs(10), NO_CODEOWNERS, LISTS)

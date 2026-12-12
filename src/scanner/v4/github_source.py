@@ -5,7 +5,7 @@ from typing import Any
 from github import GithubException, UnknownObjectException
 
 from scanner.models import ObservationWindow
-from scanner.v4.models import CodeownersSource, PullRequest
+from scanner.v4.models import CiResult, CodeownersSource, PullRequest
 
 # The status GitHub returns when a token isn't allowed to read something.
 FORBIDDEN = 403
@@ -24,7 +24,7 @@ def fetch_merged_prs(repo: Any, window: ObservationWindow) -> list:
         if merged is None or not window.start_date <= merged <= window.end_date:
             continue
         commits = list(pull.get_commits())
-        ci_times, ci_unread = _fetch_ci(repo, pull, commits)
+        ci_times, ci_unread, ci_results = _fetch_ci(repo, pull, commits)
         pulls.append(
             PullRequest(
                 number=pull.number,
@@ -35,32 +35,57 @@ def fetch_merged_prs(repo: Any, window: ObservationWindow) -> list:
                 files=tuple(f.filename for f in pull.get_files()),
                 ci_times=ci_times,
                 ci_unread=ci_unread,
+                ci_results=ci_results,
             )
         )
     return pulls
 
 
 def _fetch_ci(repo: Any, pull: Any, commits: list) -> tuple:
-    """When each check run started and each status was created on the PR's final commit, and
-    which of the two couldn't be read. Every check run, not only the latest of each name, so a
-    run repeated after the merge doesn't hide the one before it.
+    """When each check run started and each status was created on the PR's final commit, which of
+    the two couldn't be read, and each one as a CiResult. Every check run, not only the latest of
+    each name, so a run repeated after the merge doesn't hide the one before it.
     """
     sha = pull.head.sha
     head = next((c for c in commits if c.sha == sha), None) or repo.get_commit(sha)
-    times: list = []
+    results: list = []
     unread: list = []
     sources = (
-        ("check runs", lambda: head.get_check_runs(filter="all"), "started_at"),
-        ("commit statuses", head.get_statuses, "created_at"),
+        ("check runs", lambda: head.get_check_runs(filter="all"), _check_run),
+        ("commit statuses", head.get_statuses, _status),
     )
-    for name, fetch, attribute in sources:
+    for name, fetch, convert in sources:
         try:
-            times.extend(getattr(item, attribute) for item in fetch())
+            results.extend(convert(item) for item in fetch())
         except GithubException as error:
             if error.status != FORBIDDEN:
                 raise
             unread.append(name)
-    return tuple(times), tuple(unread)
+    return tuple(r.started_at for r in results), tuple(unread), tuple(results)
+
+
+def _check_run(run: Any) -> CiResult:
+    """A check run, by name. One that hasn't completed has no completion time or outcome."""
+    done = run.status == "completed"
+    return CiResult(
+        source="check runs",
+        name=run.name,
+        started_at=run.started_at,
+        completed_at=run.completed_at if done else None,
+        outcome=(run.conclusion or "") if done else "",
+    )
+
+
+def _status(status: Any) -> CiResult:
+    """A commit status, by context. A pending status is still running; others finish at once."""
+    pending = status.state == "pending"
+    return CiResult(
+        source="commit statuses",
+        name=status.context,
+        started_at=status.created_at,
+        completed_at=None if pending else status.created_at,
+        outcome=status.state,
+    )
 
 
 def fetch_codeowners(repo: Any) -> CodeownersSource:
