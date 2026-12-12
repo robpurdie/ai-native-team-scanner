@@ -1,9 +1,11 @@
-"""Reads the v4 configuration: which accounts are agents or other automation, and test files."""
+"""Reads the v4 configuration: which accounts are agents or other automation, test files, and
+agent configuration paths.
+"""
 
 import tomllib
 from pathlib import Path
 
-from scanner.v4.models import AccountLists, TestFilePatterns
+from scanner.v4.models import AccountLists, AgentConfigPatterns, TestFilePatterns
 
 # Known agent accounts, recognized without configuration. Logins are compared ignoring case.
 # Kept short on purpose: an account missing from here shows up in the report's list of people,
@@ -35,6 +37,55 @@ BUILTIN_TEST_PATTERNS = (
     "*Test.kt",
     "*Tests.cs",
     "*_spec.rb",
+)
+
+# Gitignore-style patterns that find agent configuration (signal 4): the instructions, settings,
+# skills and rules agents work from. A tool whose paths these miss reads as "never changed", so the
+# report shows them, and agent_config_patterns in the configuration adds more. A name with no "/"
+# matches at any depth, so a nested AGENTS.md counts too.
+BUILTIN_AGENT_CONFIG_PATTERNS = (
+    # Cross-tool agent instructions (Codex, Copilot, Cursor, Jules, Amp and others).
+    "AGENTS.md",
+    # Claude Code: project instructions; settings, commands, subagents, skills and hooks; MCP
+    # servers.
+    "CLAUDE.md",
+    ".claude/",
+    ".mcp.json",
+    # Gemini CLI: instructions, and settings and commands.
+    "GEMINI.md",
+    ".gemini/",
+    # Cursor: the legacy rules file, and the rules and settings folder.
+    ".cursorrules",
+    ".cursor/",
+    # GitHub Copilot: repository instructions, path-specific instructions, prompt files, custom
+    # agents, and the coding agent's environment.
+    ".github/copilot-instructions.md",
+    ".github/instructions/",
+    ".github/prompts/",
+    ".github/agents/",
+    ".github/workflows/copilot-setup-steps.yml",
+    # Windsurf: the legacy rules file, and the rules folder.
+    ".windsurfrules",
+    ".windsurf/",
+    # Cline: rules, as a file or a folder.
+    ".clinerules",
+    # Roo Code: rules folder, and custom modes.
+    ".roo/",
+    ".roomodes",
+    # Aider: settings.
+    ".aider.conf.yml",
+    # Continue: rules and settings.
+    ".continue/",
+    # JetBrains Junie: guidelines.
+    ".junie/",
+    # Amazon Q Developer: rules.
+    ".amazonq/",
+    # Kiro: steering files.
+    ".kiro/steering/",
+    # OpenHands: microagents.
+    ".openhands/",
+    # Goose: instructions.
+    ".goosehints",
 )
 
 # Changes that aren't code, for signal 6: a PR that changes only these (and tests) isn't counted.
@@ -78,11 +129,27 @@ def load_account_lists(path: str | Path | None) -> AccountLists:
     )
 
 
+def _patterns(path: str | Path | None, key: str) -> tuple:
+    if path is None:
+        return ()
+    value = _read(path).get(key, [])
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise ValueError(f"{key} must be a list of path patterns")
+    return tuple(value)
+
+
 def load_test_patterns(path: str | Path | None) -> TestFilePatterns:
     """Test file patterns: the built-in ones, plus test_patterns from a TOML file."""
-    if path is None:
-        return TestFilePatterns(builtin=BUILTIN_TEST_PATTERNS)
-    value = _read(path).get("test_patterns", [])
-    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-        raise ValueError("test_patterns must be a list of path patterns")
-    return TestFilePatterns(builtin=BUILTIN_TEST_PATTERNS, configured=tuple(value))
+    return TestFilePatterns(
+        builtin=BUILTIN_TEST_PATTERNS, configured=_patterns(path, "test_patterns")
+    )
+
+
+def load_agent_config_patterns(path: str | Path | None) -> AgentConfigPatterns:
+    """Agent configuration patterns: the built-in ones, plus agent_config_patterns from a TOML
+    file.
+    """
+    return AgentConfigPatterns(
+        builtin=BUILTIN_AGENT_CONFIG_PATTERNS,
+        configured=_patterns(path, "agent_config_patterns"),
+    )

@@ -1,4 +1,5 @@
-"""v4 detection only: who an account is, declared AI involvement, and test files. No scoring.
+"""v4 detection only: who an account is, declared AI involvement, test files and agent
+configuration. No scoring.
 
 Only declarations count. Aints never infers AI use from writing style (DECISIONS.md, decision 8).
 """
@@ -10,6 +11,7 @@ from scanner.v4.config import CONFIG_PATTERNS, DOCS_PATTERNS
 from scanner.v4.models import (
     AccountKind,
     AccountLists,
+    AgentConfigPatterns,
     FileKind,
     Involvement,
     PullRequest,
@@ -97,6 +99,11 @@ def changes_code(pr: PullRequest, patterns: TestFilePatterns) -> bool:
 def arrives_with_tests(pr: PullRequest, patterns: TestFilePatterns) -> bool:
     """Whether the PR adds or changes a test file."""
     return any(classify_file(path, patterns) is FileKind.TEST for path in pr.files)
+
+
+def changes_agent_config(pr: PullRequest, patterns: AgentConfigPatterns) -> bool:
+    """Whether the PR adds, changes or removes agent configuration (signal 4)."""
+    return any(_any_match(patterns.all, path) for path in pr.files)
 
 
 def ci_ran(pr: PullRequest) -> bool | None:
