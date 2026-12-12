@@ -9,9 +9,14 @@ Compares the current branch with a base (default: origin/main) and flags:
 
 Tests sometimes need to change. When they legitimately do, a human approves it with the
 `approved: test changes` PR label (CI passes --approved). Agents never apply that label.
+
+The pre-push hook passes --warn: it lists the same findings but doesn't fail, because the label
+can only go on a PR and a PR needs a pushed branch. --warn is ignored in CI (CI or GITHUB_ACTIONS
+is true), so CI always blocks until a human applies the label.
 """
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -31,6 +36,15 @@ APPROVAL_HELP = (
     "If these test changes are intended, a human can approve them by adding the "
     "'approved: test changes' label to the PR. Agents must never apply this label."
 )
+WARN_ONLY = (
+    "Warning only, so the push can go ahead: CI will block this PR until a human applies the "
+    "'approved: test changes' label. Agents must never apply this label."
+)
+WARN_IGNORED = "--warn is ignored in CI: CI always blocks weakened tests without the label."
+
+
+def _in_ci():
+    return os.environ.get("CI") == "true" or os.environ.get("GITHUB_ACTIONS") == "true"
 
 
 def _parse(diff_text):
@@ -114,6 +128,11 @@ def main(argv=None):
     parser.add_argument(
         "--approved", action="store_true", help="A human has approved these test changes"
     )
+    parser.add_argument(
+        "--warn",
+        action="store_true",
+        help="List findings without failing (pre-push only; ignored in CI)",
+    )
     args = parser.parse_args(argv)
 
     diff_text = args.diff_text if args.diff_text is not None else _git_diff(args.base)
@@ -129,6 +148,11 @@ def main(argv=None):
     if args.approved:
         print("Approved by a human ('approved: test changes'), so not failing.")
         return 0
+    if args.warn:
+        if not _in_ci():
+            print(WARN_ONLY)
+            return 0
+        print(WARN_IGNORED)
     print(APPROVAL_HELP)
     return 1
 
