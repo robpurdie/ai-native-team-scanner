@@ -14,7 +14,7 @@
       "head": {"sha": "0000000000000000000000000000000000000067"},
       "commits": [{"sha": "0000000000000000000000000000000000000067", "commit": {"message": "Bump requests from 2.31.0 to 2.32.0"}}],
       "files": [{"filename": "requirements.txt"}],
-      "check_runs": [{"started_at": "2026-12-01T09:50:00Z"}],
+      "check_runs": [{"name": "build", "status": "completed", "conclusion": "success", "started_at": "2026-12-01T09:50:00Z", "completed_at": "2026-12-01T09:55:00Z"}],
       "statuses": []
     },
     {
@@ -26,7 +26,7 @@
       "commits": [{"sha": "0000000000000000000000000000000000000066", "commit": {"message": "Add refund endpoint\n\nCo-Authored-By: Claude <noreply@anthropic.com>"}}],
       "files": [{"filename": "payments/refunds.py"}, {"filename": "tests/test_refunds.py"}],
       "check_runs": [],
-      "statuses": [{"created_at": "2026-11-20T08:55:00Z"}]
+      "statuses": [{"context": "ci/build", "state": "success", "created_at": "2026-11-20T08:55:00Z"}]
     },
     {
       "number": 101,
@@ -36,7 +36,10 @@
       "head": {"sha": "0000000000000000000000000000000000000065"},
       "commits": [{"sha": "0000000000000000000000000000000000000065", "commit": {"message": "Fix rounding with Copilot help"}}],
       "files": [{"filename": "payments/rounding.py"}],
-      "check_runs": [{"started_at": "2026-11-10T08:30:00Z"}],
+      "check_runs": [
+        {"name": "tests", "status": "completed", "conclusion": "failure", "started_at": "2026-11-10T08:30:00Z", "completed_at": "2026-11-10T08:40:00Z"},
+        {"name": "tests", "status": "completed", "conclusion": "success", "started_at": "2026-11-10T09:30:00Z", "completed_at": "2026-11-10T09:40:00Z"}
+      ],
       "statuses": []
     },
     {

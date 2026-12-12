@@ -1,4 +1,4 @@
-"""Builds the v4 assessment: teams, enough data, declared involvement, signals 5a and 6,
+"""Builds the v4 assessment: teams, enough data, declared involvement, signals 2, 5a and 6,
 findings, and each team's provisional level. Thresholds come from thresholds.py only.
 """
 
@@ -11,6 +11,7 @@ from scanner.v4.detectors import (
     agent_involvement,
     arrives_with_tests,
     changes_code,
+    checks_passed,
     ci_ran,
     classify_account,
 )
@@ -37,6 +38,7 @@ from scanner.v4.thresholds import (
     MIN_AGENT_INVOLVED_PRS,
     MIN_MERGED_PRS,
     PEOPLE_AND_BOTS,
+    VERIFICATION,
 )
 
 NO_DECLARED_OWNER = "No declared owner"
@@ -57,7 +59,6 @@ NOT_YET_CHECKED = [
     "GitHub team membership, and whether a named owning team worked on its code in the window "
     "(team grouping)",
     "Signal 1: Human review of agent work",
-    "Signal 2: Verification of agent work",
     "Signal 3: Controls that stop agents weakening checks",
     "Signal 4: Agent configuration maintained",
     "Signal 5b: Checks required before merging",
@@ -133,6 +134,7 @@ def assess(
     rules, errors = parse_codeowners(source.text) if source.status == "found" else ([], [])
     groups: dict = {}
     group_prs: dict = {}
+    group_agent_prs: dict = {}
     changed, unowned = set(), set()
     for pr in counted:
         names, pr_unowned = _group_names(pr, source, rules)
@@ -145,6 +147,7 @@ def assess(
             group_prs.setdefault(name, []).append(pr)
             if reasons:
                 group.agent_involved_count += 1
+                group_agent_prs.setdefault(name, []).append(pr)
             for reason in reasons:
                 key = reason.value
                 group.involvement_counts[key] = group.involvement_counts.get(key, 0) + 1
@@ -176,7 +179,9 @@ def assess(
     for group in ordered:
         group.enough_data = group.pr_count >= MIN_MERGED_PRS.value
         group.delegation_unknown = group.agent_involved_count < MIN_AGENT_INVOLVED_PRS.value
-        group.signals = _signals(group_prs.get(group.name, []), patterns)
+        group.signals = _signals(
+            group_prs.get(group.name, []), group_agent_prs.get(group.name, []), patterns
+        )
         group.level = team_level(group.signals, group.enough_data, group.agent_involved_count)
         findings.extend(_group_findings(group))
 
@@ -185,9 +190,10 @@ def assess(
     if ci_unread:
         sources = sorted({name for pr in ci_unread for name in pr.ci_unread})
         cant_see.append(
-            f"CI results ({' and '.join(sources)}): they couldn't be read on {len(ci_unread)} "
-            "merged PRs. Reading them needs permission to read checks. Where nothing else "
-            "showed that CI ran, whether it did is unknown, not absent."
+            f"CI results ({' and '.join(sources)}, for signals 2 and 5a): they couldn't be read "
+            f"on {len(ci_unread)} merged PRs. Reading them needs permission to read checks. "
+            "Where nothing else showed that CI ran, or that a check failed, the reading is "
+            "unknown, not absent."
         )
     if source.status == "unreadable":
         cant_see.append(
@@ -211,11 +217,12 @@ def assess(
     )
 
 
-def _signals(pulls: list, patterns: TestFilePatterns) -> list:
-    """Every counting signal for one team: 5a and 6 are read, the rest aren't built yet."""
+def _signals(pulls: list, agent_pulls: list, patterns: TestFilePatterns) -> list:
+    """Every counting signal for one team: 2, 5a and 6 are read, the rest aren't built yet."""
     code = [pr for pr in pulls if changes_code(pr, patterns)]
     without = tuple(pr.number for pr in code if not arrives_with_tests(pr, patterns))
     built = {
+        "2": _verification_signal(agent_pulls),
         "5a": _ci_signal(pulls),
         "6": rate_signal("6", len(code) - len(without), len(code), CHANGES_WITH_TESTS, without),
     }
@@ -234,6 +241,28 @@ def _ci_signal(pulls: list) -> SignalResult:
         )
     without = tuple(number for number, ran in readings if not ran)
     return rate_signal("5a", len(pulls) - len(without), len(pulls), CI_RAN, without)
+
+
+def _verification_signal(agent_pulls: list) -> SignalResult:
+    """Signal 2, on agent-involved PRs only. Below the minimum of agent-involved PRs, or if checks
+    couldn't be read on any of them, the signal is unknown: never 0%.
+    """
+    count = len(agent_pulls)
+    if count < MIN_AGENT_INVOLVED_PRS.value:
+        return unknown_signal(
+            "2",
+            f"{count} agent-involved PRs, fewer than the {MIN_AGENT_INVOLVED_PRS.value} needed",
+        )
+    readings = [(pr.number, checks_passed(pr)) for pr in agent_pulls]
+    unknown = [number for number, passed in readings if passed is None]
+    if unknown:
+        return unknown_signal(
+            "2",
+            f"couldn't read check runs or commit statuses on {len(unknown)} of {count} "
+            "agent-involved PRs",
+        )
+    without = tuple(number for number, passed in readings if not passed)
+    return rate_signal("2", count - len(without), count, VERIFICATION, without)
 
 
 def _pr_list(numbers: tuple) -> str:
@@ -290,6 +319,7 @@ def _group_findings(group: TeamGroup) -> list:
                 MIN_MERGED_PRS,
             )
         )
+    findings.extend(_verification_findings(group))
     findings.extend(_ci_findings(group))
     tests = next(s for s in group.signals if s.key == "6")
     if tests.status is SignalStatus.ASSESSED:
@@ -316,6 +346,35 @@ def _group_findings(group: TeamGroup) -> list:
             )
         )
     return findings
+
+
+def _verification_findings(group: TeamGroup) -> list:
+    """Signal 2's finding. None below the minimum: the delegation finding covers that."""
+    signal = next(s for s in group.signals if s.key == "2")
+    if signal.status is SignalStatus.ASSESSED:
+        observation = (
+            f"Checks ran and passed before the merge on {signal.met} of {signal.total} "
+            f"agent-involved PRs ({signal.met / signal.total:.0%}), on the final commit. The "
+            f"starting values are {VERIFICATION.practicing:.0%} for Practicing and "
+            f"{VERIFICATION.sharing:.0%} for Sharing."
+        )
+        if signal.without:
+            observation += (
+                f" Merged without checks passing: {_pr_list(signal.without)}. Verification "
+                "outside GitHub reads as not verified, so ask how these were checked."
+            )
+        return [_finding(f"Verification of agent work: {group.name}", observation, VERIFICATION)]
+    if group.agent_involved_count >= MIN_AGENT_INVOLVED_PRS.value:
+        return [
+            _finding(
+                f"Verification of agent work, unknown: {group.name}",
+                f"Check runs or commit statuses couldn't be read ({signal.reason}), so whether "
+                "agent work was verified is unknown, not low. Reading them needs permission to "
+                "read checks. The signal counts neither for nor against the team.",
+                VERIFICATION,
+            )
+        ]
+    return []
 
 
 def _ci_findings(group: TeamGroup) -> list:

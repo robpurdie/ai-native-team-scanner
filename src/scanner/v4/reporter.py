@@ -115,11 +115,9 @@ def render(result: SkeletonAssessment) -> str:
     ]
     for group in result.groups:
         enough = "yes" if group.enough_data else "not enough data"
-        delegation = (
-            "unknown, not low"
-            if group.delegation_unknown
-            else "enough to assess; not yet checked by this version"
-        )
+        delegation = "unknown, not low"
+        if group.level is not None and group.level.delegation is not None:
+            delegation = _level_name(group.level.delegation)
         out.append(
             f"| {group.name} | {group.pr_count} | {enough} | {group.agent_involved_count} "
             f"| {delegation} | {_level(group.level)} |"
