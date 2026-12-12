@@ -81,6 +81,22 @@ CI_RAN = LevelThreshold(
     ),
 )
 
+VERIFICATION = LevelThreshold(
+    practicing=0.70,
+    sharing=0.95,
+    name="Verification of agent work",
+    source="SIGNALS.md, 2. Verification of agent work",
+    hypothesis=(
+        "Agent output that passes automated checks before merging is being verified; output "
+        "merged with checks failing or not run is not."
+    ),
+    would_prove_wrong=(
+        "Verification that happens outside GitHub, such as a separate test system that doesn't "
+        "report back to the PR."
+    ),
+    question="These agent PRs merged without checks passing. What happened there?",
+)
+
 # Definitions, not thresholds: they carry hypothesis text too, so it lives here as well.
 
 PEOPLE_AND_BOTS = Threshold(

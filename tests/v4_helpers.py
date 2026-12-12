@@ -26,6 +26,7 @@ def pr(
     files: tuple = ("app.py",),
     ci_times: tuple | None = None,
     ci_unread: tuple | None = None,
+    ci_results: tuple | None = None,
 ) -> PullRequest:
     """Build one merged PR inside the test window. Without CI data, its CI wasn't read."""
     ci = {}
@@ -33,6 +34,8 @@ def pr(
         ci["ci_times"] = tuple(ci_times)
     if ci_unread is not None:
         ci["ci_unread"] = tuple(ci_unread)
+    if ci_results is not None:
+        ci["ci_results"] = tuple(ci_results)
     return PullRequest(
         number=number,
         author=author,
@@ -66,14 +69,20 @@ def _when(value):
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def _ci_list(value, key: str) -> Mock:
-    """A paginated list of check runs or statuses, or a permission error if "forbidden"."""
+_TIMES = ("started_at", "completed_at", "created_at")
+
+
+def _ci_list(value) -> Mock:
+    """A paginated list of check runs or statuses, or a permission error if "forbidden".
+    Every field in a recorded entry is set on its item; times are parsed.
+    """
     if value == "forbidden":
         return Mock(side_effect=forbidden())
     items = []
     for entry in value or []:
         item = Mock()
-        setattr(item, key, _when(entry[key]))
+        for key, field_value in entry.items():
+            setattr(item, key, _when(field_value) if key in _TIMES else field_value)
         items.append(item)
     return Mock(return_value=items)
 
@@ -81,8 +90,8 @@ def _ci_list(value, key: str) -> Mock:
 def _mock_commit(data: dict) -> Mock:
     """A Mock shaped like PyGithub's Commit for a PR's final commit, serving its CI."""
     commit = Mock()
-    commit.get_check_runs = _ci_list(data.get("check_runs"), "started_at")
-    commit.get_statuses = _ci_list(data.get("statuses"), "created_at")
+    commit.get_check_runs = _ci_list(data.get("check_runs"))
+    commit.get_statuses = _ci_list(data.get("statuses"))
     return commit
 
 
