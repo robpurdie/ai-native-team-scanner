@@ -12,10 +12,14 @@
       "Edit(/tests/**)",
       "Edit(/.github/workflows/**)",
       "Edit(/scripts/**)",
-      "Edit(/pyproject.toml)"
+      "Edit(/pyproject.toml)",
+      "Edit(/.env.agent)",
+      "Edit(/.claude/**)"
     ],
     "deny": [
-      "Read(/.env)"
+      "Read(/.env)",
+      "Bash(op)",
+      "Bash(op *)"
     ]
   },
   "attribution": {
