@@ -279,7 +279,9 @@ Runs on every push to `main` and on every pull request into `main`:
 ### Agents Under Their Own Identity
 
 Agents commit and open PRs under their own GitHub account, not the owner's, so an agent's PR is
-authored by the agent and approved by a human, and that review is on the record.
+authored by the agent and approved by a human, and that review is on the record. The "Protect
+main" ruleset requires that approval, from someone other than whoever pushed last. PR #24 was
+the first agent-authored PR approved this way.
 
 **How it works:** `scripts/agent.sh` reads the agent's token from
 `~/.config/aints-agent/token`, which is outside the repo and must be mode 600. It loads the
@@ -329,7 +331,8 @@ plain text, protected only by file permissions.
 **Adapt it for yourself:** create your own machine account on GitHub and add it to the repo as
 a collaborator. Make a classic token for it with `repo` scope only, store it in your password
 manager, and copy it to the token file as above. Then change the names and email in
-`.env.agent` to your account's. The email is the account's noreply address,
+`.env.agent` to your account's. `GIT_AUTHOR_NAME` must be the account's GitHub login, because
+the label check reads it to recognize the agent. The email is the account's noreply address,
 `ID+login@users.noreply.github.com`, shown in its GitHub email settings.
 
 ### Protecting Tests
@@ -347,10 +350,22 @@ Tests sometimes legitimately need to change. When they do, a human adds the
 **`approved: test changes`** label to the PR, and both checks pass while still listing what
 changed. Agents must never apply this label.
 
-**Known gap:** agents working on this repo act under the owner's GitHub identity, so they
-could technically apply the label. The checks guarantee that weakening can't happen silently,
-not that it can't happen. Closing the gap fully would need agents to work under a separate,
-more limited GitHub identity.
+**What's enforced:**
+- **Agent identity:** agent sessions started with `scripts/agent.sh` commit and open PRs as the
+  agent's own account (see [Agents Under Their Own Identity](#agents-under-their-own-identity)).
+- **Required approval:** the "Protect main" ruleset requires one approval. Approvals go stale
+  when new commits are pushed, and someone other than whoever pushed last must approve.
+- **The label check** (`scripts/check_label_approval.py`): when the label is on a PR, CI reads
+  the PR's history and fails unless a human applied it the most recent time. A label applied by
+  the agent account or a bot fails. If the check can't tell, because the history is missing or
+  GitHub doesn't answer, it fails too.
+
+**What still isn't enforced:**
+- The owner, as repository admin, can bypass the ruleset for PRs.
+- Agent work started outside `scripts/agent.sh` goes up under the owner's account. It looks
+  like human work, and the label check can't tell it apart.
+- If the owner pushes the last commit to an agent's PR, the agent account could give the
+  approval the ruleset requires. AGENTS.md forbids that, but nothing technical stops it.
 
 **Claude Code settings:** `.claude/settings.json` makes Claude Code ask before editing `tests/`,
 the CI workflow, `scripts/`, `pyproject.toml`, `.env.agent` or `.claude/`, keeps it from reading
