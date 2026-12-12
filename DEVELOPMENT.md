@@ -44,9 +44,9 @@ pre-commit install
 This installs three hooks:
 - **On commit:** fast checks on the files you changed (formatting, linting, secrets)
 - **On commit message:** the conventional commit format
-- **On push:** the full CI checks, by running `scripts/check.sh`. If anything fails, the push stops and nothing reaches GitHub.
+- **On push:** the full CI checks, by running `scripts/check.sh --local`. If anything fails, the push stops and nothing reaches GitHub. The one exception is the test-integrity check: it warns instead of stopping the push (see [Protecting Tests](#protecting-tests)).
 
-CI runs the same `scripts/check.sh`, so a push that passes locally should pass on GitHub. Run the checks in a Python 3.11 environment, the version CI uses. Activate the project's virtualenv before committing or pushing: `scripts/check.sh` stops with a message if none is active, so it never checks the wrong Python by mistake. CI is exempt (it sets `CI=true`).
+CI runs the same `scripts/check.sh`, without `--local`, so a push that passes locally should pass on GitHub, unless it weakens tests without a human's approval. Run the checks in a Python 3.11 environment, the version CI uses. Activate the project's virtualenv before committing or pushing: `scripts/check.sh` stops with a message if none is active, so it never checks the wrong Python by mistake. CI is exempt (it sets `CI=true`).
 
 ### 5. Set Up Environment Variables
 ```bash
@@ -342,13 +342,26 @@ that from happening silently:
 
 - **Test integrity** (`scripts/check_test_integrity.py`) compares the branch with `main` and
   fails if it deletes a test file or test function, adds a skip or xfail marker, removes more
-  assertions than it adds, or lowers a coverage threshold. It runs in CI and before every push.
+  assertions than it adds, or lowers a coverage threshold. It runs in CI, where it blocks, and
+  before every push, where it only warns.
 - **Coverage ratchet** (`scripts/coverage_ratchet.py`) runs on pull requests. It measures
   coverage on `main` and on the PR, and fails if the PR's coverage is lower.
 
 Tests sometimes legitimately need to change. When they do, a human adds the
 **`approved: test changes`** label to the PR, and both checks pass while still listing what
 changed. Agents must never apply this label.
+
+**Before a push, the check warns; in CI, it blocks.** The label can only go on a PR, and a PR
+needs a pushed branch, so a blocking pre-push check would stop every legitimate test change. So
+the pre-push hook runs `scripts/check.sh --local`, which lists the weakened tests and says plainly
+that CI will block the PR until a human applies the label, then lets the push go ahead. Every
+other check in the hook still stops the push. Don't use `git push --no-verify` to get past the
+hook: it skips every check, not just this one.
+
+Warn mode can't reach CI. `scripts/check.sh` blocks unless it's given `--local`, and both it and
+`scripts/check_test_integrity.py` ignore warn mode when `CI` or `GITHUB_ACTIONS` is `true`.
+`tests/test_ci_workflow.py` fails if the workflow ever passes `--local` or `--warn`, calls
+`scripts/check.sh` with arguments, or overrides `CI` or `GITHUB_ACTIONS`.
 
 **What's enforced:**
 - **Agent identity:** agent sessions started with `scripts/agent.sh` commit and open PRs as the
@@ -382,7 +395,7 @@ The pre-push hook runs this automatically. To run it yourself:
 ./scripts/check.sh
 ```
 
-This is the same script CI runs.
+This is the same script CI runs. Run without `--local`, it blocks on weakened tests, as CI does.
 
 ---
 
