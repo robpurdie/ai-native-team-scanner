@@ -4,7 +4,7 @@ No threshold has been tested against real teams. Each is a starting value, calib
 organization (DECISIONS.md, decision 21). Change a value here and nowhere else.
 """
 
-from scanner.v4.models import Threshold
+from scanner.v4.models import LevelThreshold, Threshold
 
 MIN_MERGED_PRS = Threshold(
     value=10,
@@ -46,6 +46,22 @@ MAX_UNOWNED_FILE_SHARE = Threshold(
     ),
     would_prove_wrong="Ownership is clear and agreed, and recorded somewhere other than GitHub.",
     question="Some of the code changed this quarter has no named owner. Who looks after it?",
+)
+
+CHANGES_WITH_TESTS = LevelThreshold(
+    practicing=0.50,
+    sharing=0.75,
+    name="Changes arrive with tests",
+    source="SIGNALS.md, 6. Changes arrive with tests",
+    hypothesis=(
+        "A team whose changes arrive with tests is checking that new or changed behavior works."
+    ),
+    would_prove_wrong=(
+        "Changes that legitimately need no new tests, such as restructuring code without "
+        "changing what it does, while existing tests already cover it. Or test changes that "
+        "don't actually test the change."
+    ),
+    question=("Here are changes that arrived without tests. How did you know they worked?"),
 )
 
 # Definitions, not thresholds: they carry hypothesis text too, so it lives here as well.

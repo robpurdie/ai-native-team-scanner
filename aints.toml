@@ -6,3 +6,7 @@ agent_accounts = ["agent-robpurdie"]
 
 # Other automation: never people, and not agent work.
 machine_accounts = []
+
+# Test files the built-in patterns miss, for signal 6 (changes arrive with tests). Gitignore-style.
+# The report lists every pattern it used. See SIGNALS.md, "6. Changes arrive with tests".
+# test_patterns = []

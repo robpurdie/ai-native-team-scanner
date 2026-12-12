@@ -7,6 +7,7 @@ can't read are skipped. Unlike GitHub, which skips them silently, they're return
 import re
 
 from scanner.v4.models import CodeownersError, CodeownersRule
+from scanner.v4.paths import path_matches
 
 _USER_OR_TEAM = re.compile(r"^@[A-Za-z0-9](?:[A-Za-z0-9-]*)(?:/[A-Za-z0-9._-]+)?$")
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -47,41 +48,10 @@ def parse_codeowners(text: str) -> tuple:
     return rules, errors
 
 
-def _translate(pattern: str) -> re.Pattern:
-    anchored = pattern.startswith("/") or "/" in pattern.rstrip("/")
-    directory_only = pattern.endswith("/")
-    body = pattern.strip("/")
-    out, i = [], 0
-    while i < len(body):
-        if body.startswith("**/", i):
-            out.append("(?:.*/)?")
-            i += 3
-        elif body.startswith("**", i):
-            out.append(".*")
-            i += 2
-        elif body[i] == "*":
-            out.append("[^/]*")
-            i += 1
-        elif body[i] == "?":
-            out.append("[^/]")
-            i += 1
-        else:
-            out.append(re.escape(body[i]))
-            i += 1
-    prefix = "^" if anchored else "^(?:.*/)?"
-    if directory_only:
-        suffix = "/.*$"
-    elif body.endswith("/*"):
-        suffix = "$"  # `docs/*` covers files in docs/, not in its subfolders
-    else:
-        suffix = "(?:/.*)?$"
-    return re.compile(prefix + "".join(out) + suffix)
-
-
 def owners_for(path: str, rules: list) -> tuple | None:
     """The owners of a path (the last matching rule), or None if it has no declared owner."""
     owners = None
     for rule in rules:
-        if _translate(rule.pattern).match(path):
+        if path_matches(rule.pattern, path):
             owners = rule.owners
     return owners or None
