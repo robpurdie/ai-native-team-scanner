@@ -228,4 +228,4 @@ class SkeletonAssessment:
     findings: list
     cant_see: list
     not_yet_checked: list
-    test_patterns: TestFilePatterns | None = None
+    test_patterns: TestFilePatterns
