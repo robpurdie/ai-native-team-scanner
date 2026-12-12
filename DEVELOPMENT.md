@@ -406,7 +406,6 @@ runs from the owner's Claude account, not from this repo.
 ```
 ai-native-team-scanner/
 ├── .github/workflows/ci.yml    # CI pipeline
-├── config/thresholds.json      # Scoring thresholds
 ├── src/scanner/
 │   ├── analyzer.py             # Commit analysis
 │   ├── batch.py                # Batch scanning
