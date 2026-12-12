@@ -8,7 +8,7 @@ from unittest.mock import Mock
 from github import GithubException, UnknownObjectException
 
 from scanner.models import ObservationWindow
-from scanner.v4.models import AccountLists, CodeownersSource, PullRequest
+from scanner.v4.models import AccountLists, CodeownersSource, PullRequest, Review
 
 FIXTURES = Path(__file__).parent / "fixtures" / "v4"
 WINDOW_END = datetime(2026, 12, 12, tzinfo=timezone.utc)
@@ -27,8 +27,12 @@ def pr(
     ci_times: tuple | None = None,
     ci_unread: tuple | None = None,
     ci_results: tuple | None = None,
+    reviews: tuple | None = None,
+    reviews_unread: bool | None = None,
 ) -> PullRequest:
-    """Build one merged PR inside the test window. Without CI data, its CI wasn't read."""
+    """Build one merged PR inside the test window. Without CI data, its CI wasn't read; without
+    review data, its reviews weren't read. Given reviews (even none), they were read.
+    """
     ci = {}
     if ci_times is not None:
         ci["ci_times"] = tuple(ci_times)
@@ -36,6 +40,11 @@ def pr(
         ci["ci_unread"] = tuple(ci_unread)
     if ci_results is not None:
         ci["ci_results"] = tuple(ci_results)
+    if reviews is not None:
+        ci["reviews"] = tuple(reviews)
+        ci["reviews_unread"] = False
+    if reviews_unread is not None:
+        ci["reviews_unread"] = reviews_unread
     return PullRequest(
         number=number,
         author=author,
@@ -45,6 +54,13 @@ def pr(
         files=tuple(files),
         **ci,
     )
+
+
+def review(
+    login: str, state: str = "APPROVED", is_bot: bool = False, submitted_at=MERGED_AT
+) -> Review:
+    """One review on a PR, submitted before the merge unless it's pending."""
+    return Review(reviewer=login, reviewer_is_bot=is_bot, state=state, submitted_at=submitted_at)
 
 
 def prs(count: int, start: int = 1, **kwargs) -> list:
@@ -69,7 +85,7 @@ def _when(value):
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-_TIMES = ("started_at", "completed_at", "created_at")
+_TIMES = ("started_at", "completed_at", "created_at", "submitted_at")
 
 
 def _ci_list(value) -> Mock:
@@ -83,6 +99,26 @@ def _ci_list(value) -> Mock:
         item = Mock()
         for key, field_value in entry.items():
             setattr(item, key, _when(field_value) if key in _TIMES else field_value)
+        items.append(item)
+    return Mock(return_value=items)
+
+
+def _review_list(value) -> Mock:
+    """A paginated list of a PR's reviews, or a permission error if "forbidden". A review whose
+    user is null (as GitHub can return for a deleted account) gets user None.
+    """
+    if value == "forbidden":
+        return Mock(side_effect=forbidden())
+    items = []
+    for entry in value or []:
+        item = Mock()
+        if entry["user"] is None:
+            item.user = None
+        else:
+            item.user.login = entry["user"]["login"]
+            item.user.type = entry["user"]["type"]
+        item.state = entry["state"]
+        item.submitted_at = _when(entry.get("submitted_at"))
         items.append(item)
     return Mock(return_value=items)
 
@@ -117,6 +153,7 @@ def mock_pull(data: dict) -> Mock:
         changed.filename = entry["filename"]
         files.append(changed)
     pull.get_files.return_value = files
+    pull.get_reviews = _review_list(data.get("reviews"))
     return pull
 
 

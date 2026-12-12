@@ -4,7 +4,7 @@
 
 Aints helps a coach in a large organization read the system through the work of its teams, and decide where to focus their coaching. People commit to greatness once they've seen it. Aints is designed to shine a spotlight on the teams that are already showing what good looks like with AI: delegating work to agents, building their engineering discipline into their tooling, and still understanding and owning what they ship. Those teams can be helped to become great, and then help others do the same.
 
-> **Status:** v4 is in progress. The thinking in these docs has been revised for how teams work with AI agents in late 2026. The main scanner still implements the v3 signals. A v4 preview runs alongside it: it groups work by team, separates people from bots, checks there's enough data, counts declared AI involvement, and reports a provisional level from the counting signals built so far (signal 2, verification of agent work; signal 5a, CI ran on merged PRs; signal 6, changes arrive with tests). See [What's changing in v4](#whats-changing-in-v4).
+> **Status:** v4 is in progress. The thinking in these docs has been revised for how teams work with AI agents in late 2026. The main scanner still implements the v3 signals. A v4 preview runs alongside it: it groups work by team, separates people from bots, checks there's enough data, counts declared AI involvement, and reports a provisional level from the counting signals built so far (signal 2, verification of agent work; signal 5a, CI ran on merged PRs; signal 6, changes arrive with tests; signal 8, ownership spread). See [What's changing in v4](#whats-changing-in-v4).
 
 ## What we mean by AI-native
 
