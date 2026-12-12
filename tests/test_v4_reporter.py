@@ -4,7 +4,7 @@ import re
 
 from scanner.v4.assessment import assess
 from scanner.v4.config import BUILTIN_TEST_PATTERNS
-from scanner.v4.models import AccountLists, TestFilePatterns
+from scanner.v4.models import AccountLists, Level, TeamLevel, TestFilePatterns
 from scanner.v4.reporter import render
 from tests.v4_helpers import NO_CODEOWNERS, WINDOW, codeowners, pr, prs
 
@@ -192,3 +192,33 @@ class TestTestPatternsInTheReport:
 
     def test_says_how_to_fix_missed_test_files(self):
         assert "test_patterns" in report(prs(10))
+
+
+class TestLevelSectionBranchesNotReachableYet:
+    """Paths the report needs once more signals are built; the assessment can't produce them yet."""
+
+    def _result(self):
+        return assess("example-org/example-repo", WINDOW, prs(10), NO_CODEOWNERS, LISTS)
+
+    def test_known_delegation_level_is_shown_as_provisional(self):
+        result = self._result()
+        result.groups[0].level = TeamLevel(
+            level=Level.PRACTICING,
+            upper_limit=False,
+            delegation=Level.PRACTICING,
+            engineering=Level.SHARING,
+            assessed=("1", "6"),
+            unknown=(),
+            not_built=(),
+        )
+        text = render(result)
+        assert "- **AI Delegation & Governance:** Practicing (provisional)." in text
+        assert "rests on Engineering Practices" not in text
+
+    def test_group_without_a_level_gets_no_level_section(self):
+        result = self._result()
+        result.groups[0].level = None
+        text = render(result)
+        section = text.split("## Levels")[1].split("\n## ")[0]
+        assert "### " not in section
+        assert level_places(text) == [" no level"]

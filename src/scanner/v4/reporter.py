@@ -25,8 +25,10 @@ def _level_name(level: Level | None) -> str:
     return f"{level.name.title()} (provisional)" if level else "unknown"
 
 
-def _level(team: TeamLevel) -> str:
+def _level(team: TeamLevel | None) -> str:
     """A level as the report shows it: always provisional, never confirmed."""
+    if team is None:
+        return "no level"
     if team.level is None:
         return f"no level: {team.no_level_reason}"
     return _level_name(team.level)
@@ -44,6 +46,8 @@ def _signal(key: str, signals: dict) -> str:
 
 def _level_section(group: TeamGroup) -> list:
     team = group.level
+    if team is None:
+        return []
     signals = {s.key: s for s in group.signals}
     level = _level(team)
     if team.upper_limit:
