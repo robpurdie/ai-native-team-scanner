@@ -135,7 +135,9 @@ def _accounts(pulls: list, counted: list) -> list:
     return accounts
 
 
-def _areas(name: str, pulls: list, source: CodeownersSource, rules: list, lists: AccountLists):
+def _areas(
+    name: str, pulls: list, source: CodeownersSource, rules: list, lists: AccountLists
+) -> list:
     """The areas of a team's own files, each with the people counted there (signal 8)."""
     by_area: dict = {}
     for pr in pulls:
