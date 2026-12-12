@@ -6,10 +6,21 @@ from github import GithubException, UnknownObjectException
 
 from scanner.models import ObservationWindow
 from scanner.v4.detectors import DELETED_ACCOUNT
-from scanner.v4.models import CiResult, CodeownersSource, PullRequest, Review
+from scanner.v4.models import (
+    AgentConfigPatterns,
+    AgentConfigSource,
+    CiResult,
+    CodeownersSource,
+    PullRequest,
+    Review,
+)
+from scanner.v4.paths import path_matches
 
 # The status GitHub returns when a token isn't allowed to read something.
 FORBIDDEN = 403
+
+# What GitHub returns for the file list of a repository with no commits, or no default branch.
+NO_FILES = (404, 409)
 
 # Where GitHub looks for CODEOWNERS, in the order it looks.
 CODEOWNERS_PATHS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
@@ -126,3 +137,32 @@ def fetch_codeowners(repo: Any) -> CodeownersSource:
             status="found", path=path, text=content.decoded_content.decode("utf-8")
         )
     return CodeownersSource(status="missing")
+
+
+def fetch_agent_config(repo: Any, patterns: AgentConfigPatterns) -> AgentConfigSource:
+    """Agent configuration on the default branch now: one call for its whole file list. A list
+    GitHub cut short, with nothing found in it, is unreadable, not missing.
+    """
+    try:
+        tree = repo.get_git_tree(repo.default_branch, recursive=True)
+    except GithubException as error:
+        if error.status in NO_FILES:
+            return AgentConfigSource(status="missing")
+        if error.status != FORBIDDEN:
+            raise
+        return AgentConfigSource(status="unreadable", error=str(error))
+    paths = tuple(
+        sorted(
+            entry.path
+            for entry in tree.tree
+            if entry.type == "blob"
+            and any(path_matches(pattern, entry.path) for pattern in patterns.all)
+        )
+    )
+    if paths:
+        return AgentConfigSource(status="found", paths=paths)
+    if tree.truncated:
+        return AgentConfigSource(
+            status="unreadable", error="the file list was too large to read whole"
+        )
+    return AgentConfigSource(status="missing")

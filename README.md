@@ -4,7 +4,7 @@
 
 Aints helps a coach in a large organization read the system through the work of its teams, and decide where to focus their coaching. People commit to greatness once they've seen it. Aints is designed to shine a spotlight on the teams that are already showing what good looks like with AI: delegating work to agents, building their engineering discipline into their tooling, and still understanding and owning what they ship. Those teams can be helped to become great, and then help others do the same.
 
-> **Status:** v4 is in progress. The thinking in these docs has been revised for how teams work with AI agents in late 2026. The main scanner still implements the v3 signals. A v4 preview runs alongside it: it groups work by team, separates people from bots, checks there's enough data, counts declared AI involvement, and reports a provisional level from the counting signals built so far (signal 2, verification of agent work; signal 5a, CI ran on merged PRs; signal 6, changes arrive with tests; signal 8, ownership spread). See [What's changing in v4](#whats-changing-in-v4).
+> **Status:** v4 is in progress. The thinking in these docs has been revised for how teams work with AI agents in late 2026. The main scanner still implements the v3 signals. A v4 preview runs alongside it: it groups work by team, separates people from bots, checks there's enough data, counts declared AI involvement, and reports a provisional level from the counting signals built so far (signal 2, verification of agent work; signal 4, agent configuration maintained; signal 5a, CI ran on merged PRs; signal 6, changes arrive with tests; signal 8, ownership spread). See [What's changing in v4](#whats-changing-in-v4).
 
 ## What we mean by AI-native
 
@@ -153,7 +153,7 @@ export GITHUB_TOKEN=your_token_here   # or GH_TOKEN; v4 never reads .env
 python3 -m scanner.v4 owner/repo --config aints.toml --report results/v4.md
 ```
 
-`aints.toml` lists the accounts that aren't people: `agent_accounts` (agents work under them, so their PRs count as agent-involved) and `machine_accounts` (other automation). It can also add `test_patterns`: gitignore-style patterns for test files the built-in ones miss, which signal 6 uses. This repository's own [aints.toml](aints.toml) lists its agent account.
+`aints.toml` lists the accounts that aren't people: `agent_accounts` (agents work under them, so their PRs count as agent-involved) and `machine_accounts` (other automation). It can also add `test_patterns`: gitignore-style patterns for test files the built-in ones miss, which signal 6 uses; and `agent_config_patterns`: paths of agent instructions and settings the built-in ones miss, which signal 4 uses. The report lists every pattern it looked for. This repository's own [aints.toml](aints.toml) lists its agent account.
 
 ## Contributing
 

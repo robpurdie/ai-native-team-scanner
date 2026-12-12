@@ -1,4 +1,4 @@
-"""Builds the v4 assessment: teams, enough data, declared involvement, signals 2, 5a, 6 and 8,
+"""Builds the v4 assessment: teams, enough data, declared involvement, signals 2, 4, 5a, 6 and 8,
 findings, and each team's provisional level. Thresholds come from thresholds.py only.
 """
 
@@ -7,10 +7,11 @@ from collections.abc import Iterable
 from scanner.models import ObservationWindow
 from scanner.v4.areas import ROOT_AREA, area_of
 from scanner.v4.codeowners import parse_codeowners, rule_for
-from scanner.v4.config import BUILTIN_TEST_PATTERNS
+from scanner.v4.config import BUILTIN_AGENT_CONFIG_PATTERNS, BUILTIN_TEST_PATTERNS
 from scanner.v4.detectors import (
     agent_involvement,
     arrives_with_tests,
+    changes_agent_config,
     changes_code,
     checks_passed,
     ci_ran,
@@ -18,13 +19,24 @@ from scanner.v4.detectors import (
     is_deleted_account,
     pr_people,
 )
-from scanner.v4.levels import COUNTING_SIGNALS, not_built, rate_signal, team_level, unknown_signal
+from scanner.v4.levels import (
+    COUNTING_SIGNALS,
+    assessed_signal,
+    not_built,
+    rate_signal,
+    team_level,
+    unknown_signal,
+)
 from scanner.v4.models import (
     AccountKind,
     AccountLists,
+    AgentConfigPatterns,
+    AgentConfigReading,
+    AgentConfigSource,
     AreaPeople,
     CodeownersSource,
     Finding,
+    Level,
     LevelThreshold,
     PullRequest,
     SignalResult,
@@ -35,6 +47,8 @@ from scanner.v4.models import (
     Threshold,
 )
 from scanner.v4.thresholds import (
+    AGENT_CONFIG_MAINTAINED,
+    AGENT_CONFIG_OUTSIDE,
     BOT_PULL_REQUESTS,
     CHANGES_WITH_TESTS,
     CI_RAN,
@@ -57,6 +71,8 @@ CANT_SEE = [
     "nothing in the repository declares it, so it isn't counted as agent-involved.",
     "Machine accounts that look like people: unless they're on the configured list, GitHub "
     "can't tell them apart, so check who was counted as people.",
+    "Agent configuration kept outside the repository, such as personal or organization-wide "
+    "agent settings: signal 4 reads only what's committed.",
 ]
 
 # Built into the v4 design but not into this version. Not unknown: just not checked yet.
@@ -66,7 +82,6 @@ NOT_YET_CHECKED = [
     "(team grouping)",
     "Signal 1: Human review of agent work",
     "Signal 3: Controls that stop agents weakening checks",
-    "Signal 4: Agent configuration maintained",
     "Signal 5b: Checks required before merging",
     "Signal 5c: Changes arrive through PRs",
     "Signal 7: Tests weakened alongside code",
@@ -82,6 +97,20 @@ NOT_YET_CHECKED = [
 
 # How many PR numbers a finding lists before saying how many more there are.
 MAX_LISTED_PRS = 20
+
+# How many files a finding or the report lists before saying how many more there are.
+MAX_LISTED_PATHS = 20
+
+# Signal 4 counts the people who approved a change to agent configuration, not other reviewers.
+APPROVED = frozenset({"APPROVED"})
+
+# Agent configuration the scan didn't look for in the repository's files.
+NOT_READ = AgentConfigSource(status="not read")
+
+# Signal 4 is read once for the repository, and every team gets the same reading.
+SHARED_READING = (
+    "This reading is shared by every team in the repository: it isn't each team's own practice."
+)
 
 
 def _finding(
@@ -169,6 +198,71 @@ def _areas(
     return areas
 
 
+def _agent_config_reading(
+    counted: list, patterns: AgentConfigPatterns, lists: AccountLists, source: AgentConfigSource
+) -> AgentConfigReading:
+    """Signal 4 for the whole repository: the merged PRs that changed agent configuration, and
+    their human authors and approvers.
+    """
+    changed = [pr for pr in counted if changes_agent_config(pr, patterns)]
+    people: set = set()
+    unread, deleted = 0, False
+    for pr in changed:
+        found, read = pr_people(pr, lists, APPROVED)
+        people |= found
+        unread += not read
+        approvers = [r.reviewer for r in pr.reviews if r.state in APPROVED]
+        deleted = deleted or any(is_deleted_account(login) for login in [pr.author] + approvers)
+    return AgentConfigReading(
+        source=source,
+        pr_numbers=tuple(pr.number for pr in changed),
+        people=tuple(sorted(people)),
+        complete=unread == 0,
+        unread=unread,
+        deleted=deleted,
+    )
+
+
+def _count(number: int, one: str, many: str | None = None) -> str:
+    return f"{number} {one if number == 1 else many or one + 's'}"
+
+
+def _config_signal(reading: AgentConfigReading) -> SignalResult:
+    """Signal 4. Changed with two or more people is Sharing; changed is Practicing, unless reviews
+    couldn't all be read, which makes it unknown, never "one person". Not changed is Exploring if
+    the repository holds configuration, and unknown if it holds none: it may be kept outside it.
+    """
+    changes, people = len(reading.pr_numbers), len(reading.people)
+    if changes >= AGENT_CONFIG_MAINTAINED.practicing:
+        detail = f"{_count(changes, 'merged PR')} changed it; {_count(people, 'person', 'people')}"
+        if people >= AGENT_CONFIG_MAINTAINED.sharing:
+            return assessed_signal("4", Level.SHARING, detail)
+        if not reading.complete:
+            return unknown_signal(
+                "4",
+                f"couldn't read reviews on {reading.unread} of {changes} merged PRs that changed "
+                "agent configuration",
+            )
+        return assessed_signal("4", Level.PRACTICING, detail)
+    status = reading.source.status
+    if status == "found":
+        return assessed_signal(
+            "4", Level.EXPLORING, "agent configuration in the repository, not changed in the window"
+        )
+    reasons = {
+        "missing": "no agent configuration found in the repository; it may be kept outside it",
+        "unreadable": "no merged PR changed agent configuration, and the repository's file list "
+        "couldn't be read",
+    }
+    return unknown_signal(
+        "4",
+        reasons.get(
+            status,
+            "no merged PR changed agent configuration, and the repository's files weren't read",
+        ),
+    )
+
+
 def assess(
     repository: str,
     window: ObservationWindow,
@@ -176,9 +270,17 @@ def assess(
     source: CodeownersSource,
     lists: AccountLists,
     test_patterns: TestFilePatterns | None = None,
+    agent_config_patterns: AgentConfigPatterns | None = None,
+    agent_config: AgentConfigSource | None = None,
 ) -> SkeletonAssessment:
-    """Assess one repository's merged PRs in the window, with each team's provisional level."""
+    """Assess one repository's merged PRs in the window, with each team's provisional level.
+    agent_config is what the repository's files hold now; without it, signal 4 can only be read
+    from PRs that changed agent configuration.
+    """
     patterns = test_patterns or TestFilePatterns(builtin=BUILTIN_TEST_PATTERNS)
+    config_patterns = agent_config_patterns or AgentConfigPatterns(
+        builtin=BUILTIN_AGENT_CONFIG_PATTERNS
+    )
     kinds = {pr.author: classify_account(pr.author, pr.author_is_bot, lists) for pr in pulls}
     counted = [pr for pr in pulls if kinds[pr.author] is not AccountKind.BOT]
     bot_prs = [pr for pr in pulls if kinds[pr.author] is AccountKind.BOT]
@@ -236,6 +338,9 @@ def assess(
             )
         )
     findings.extend(_ownership_findings(source, errors, changed, unowned))
+    reading = _agent_config_reading(counted, config_patterns, lists, agent_config or NOT_READ)
+    config_signal = _config_signal(reading)
+    findings.extend(_agent_config_findings(reading, config_signal))
 
     ordered = sorted(groups.values(), key=lambda g: (g.name == NO_DECLARED_OWNER, g.name))
     for group in ordered:
@@ -247,6 +352,7 @@ def assess(
             group_agent_prs.get(group.name, []),
             patterns,
             group.areas,
+            config_signal,
         )
         group.level = team_level(group.signals, group.enough_data, group.agent_involved_count)
         findings.extend(_group_findings(group))
@@ -268,6 +374,17 @@ def assess(
             "Where an area shows fewer than two people, how many worked on it is unknown, not "
             "one person."
         )
+    if reading.unread:
+        cant_see.append(
+            f"Approvals (for signal 4): reviews couldn't be read on {reading.unread} merged PRs "
+            "that changed agent configuration, so who approved them is unknown."
+        )
+    if reading.source.status == "unreadable":
+        cant_see.append(
+            f"The repository's file list (for signal 4): it couldn't be read "
+            f"({reading.source.error}), so whether the repository holds agent configuration is "
+            "unknown."
+        )
     if source.status == "unreadable":
         cant_see.append(
             f"CODEOWNERS: it couldn't be read ({source.error}), so who owns which code is unknown."
@@ -288,15 +405,26 @@ def assess(
         not_yet_checked=list(NOT_YET_CHECKED),
         test_patterns=patterns,
         deleted_accounts=deleted,
+        agent_config=reading,
+        agent_config_patterns=config_patterns,
     )
 
 
-def _signals(pulls: list, agent_pulls: list, patterns: TestFilePatterns, areas: list) -> list:
-    """Every counting signal for one team: 2, 5a, 6 and 8 are read, the rest aren't built yet."""
+def _signals(
+    pulls: list,
+    agent_pulls: list,
+    patterns: TestFilePatterns,
+    areas: list,
+    config_signal: SignalResult,
+) -> list:
+    """Every counting signal for one team: 2, 4, 5a, 6 and 8 are read, the rest aren't built yet.
+    Signal 4 is the repository's reading, the same for every team.
+    """
     code = [pr for pr in pulls if changes_code(pr, patterns)]
     without = tuple(pr.number for pr in code if not arrives_with_tests(pr, patterns))
     built = {
         "2": _verification_signal(agent_pulls),
+        "4": config_signal,
         "5a": _ci_signal(pulls),
         "6": rate_signal("6", len(code) - len(without), len(code), CHANGES_WITH_TESTS, without),
         "8": _ownership_signal(pulls, areas),
@@ -357,6 +485,85 @@ def _pr_list(numbers: tuple) -> str:
     listed = ", ".join(f"#{n}" for n in numbers[:MAX_LISTED_PRS])
     more = len(numbers) - MAX_LISTED_PRS
     return listed + (f" and {more} more" if more > 0 else "")
+
+
+def path_list(paths: tuple) -> str:
+    """Files as a finding or the report lists them, in code font, up to MAX_LISTED_PATHS."""
+    listed = ", ".join(f"`{p}`" for p in paths[:MAX_LISTED_PATHS])
+    more = len(paths) - MAX_LISTED_PATHS
+    return listed + (f" and {more} more" if more > 0 else "")
+
+
+def config_people(reading: AgentConfigReading) -> str:
+    """Who wrote or approved changes to agent configuration: names only, no counts."""
+    names = _names(reading.people)
+    if reading.deleted:
+        names += ", and a deleted account, not counted"
+    return names
+
+
+def _agent_config_findings(reading: AgentConfigReading, signal: SignalResult) -> list:
+    """Signal 4's one finding for the repository, saying it's shared by every team."""
+    changes = len(reading.pr_numbers)
+    if changes:
+        observation = (
+            f"{SHARED_READING} {_count(changes, 'merged PR')} changed agent configuration in the "
+            f"window ({_pr_list(reading.pr_numbers)}). People who wrote or approved them: "
+            f"{config_people(reading)}."
+        )
+        if not reading.people:
+            observation += " No person wrote or approved these changes: only agents or bots did."
+        if signal.status is SignalStatus.UNKNOWN:
+            observation += (
+                f" Reviews couldn't be read on {reading.unread} of them, so whether two or more "
+                "people wrote or approved them is unknown, not one person. The signal counts "
+                "neither for nor against any team."
+            )
+            return [
+                _finding(
+                    "Agent configuration maintained, unknown", observation, AGENT_CONFIG_MAINTAINED
+                )
+            ]
+        observation += (
+            " The starting values are a change in the window for Practicing, and at least two "
+            "people writing or approving the changes for Sharing."
+        )
+        return [_finding("Agent configuration maintained", observation, AGENT_CONFIG_MAINTAINED)]
+    source = reading.source
+    if source.status == "found":
+        return [
+            _finding(
+                "Agent configuration maintained",
+                f"{SHARED_READING} Agent configuration is in the repository "
+                f"({path_list(source.paths)}), but no merged PR changed it in the window.",
+                AGENT_CONFIG_MAINTAINED,
+            )
+        ]
+    if source.status == "missing":
+        return [
+            _finding(
+                "Agent configuration not found in the repository",
+                f"{SHARED_READING} None of the paths this scan looks for is in the repository, "
+                "and no merged PR changed one in the window. That's unknown, not Exploring: the "
+                "team's agents may work from configuration kept outside the repository, or at a "
+                "path this scan doesn't know. The signal counts neither for nor against any team.",
+                AGENT_CONFIG_OUTSIDE,
+            )
+        ]
+    unread = (
+        f"the repository's file list couldn't be read ({source.error})"
+        if source.status == "unreadable"
+        else "the repository's files weren't read"
+    )
+    return [
+        _finding(
+            "Agent configuration maintained, unknown",
+            f"{SHARED_READING} No merged PR changed agent configuration in the window, and "
+            f"{unread}, so whether the repository holds any is unknown. The signal counts neither "
+            "for nor against any team.",
+            AGENT_CONFIG_MAINTAINED,
+        )
+    ]
 
 
 def _ownership_findings(source: CodeownersSource, errors: list, changed: set, unowned: set) -> list:

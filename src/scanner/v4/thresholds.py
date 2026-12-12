@@ -115,6 +115,36 @@ OWNERSHIP_SPREAD = LevelThreshold(
     ),
 )
 
+AGENT_CONFIG_MAINTAINED = LevelThreshold(
+    practicing=1,  # merged PRs in the window that changed agent configuration
+    sharing=2,  # people who wrote or approved those changes (with at least one change)
+    name="Agent configuration maintained",
+    source="SIGNALS.md, 4. Agent configuration maintained",
+    hypothesis=(
+        "Configuration the team keeps changing, together, is part of how it works. Configuration "
+        "nobody has touched is likely drifting from how the team works now."
+    ),
+    would_prove_wrong=(
+        "Configuration that is stable because it's still right, confirmed by the team."
+    ),
+    question=("When did your agent instructions last change, and who decides what goes in them?"),
+)
+
+AGENT_CONFIG_OUTSIDE = Threshold(
+    value=0,
+    name="Agent configuration kept outside the repository",
+    source="SIGNALS.md, 4. Agent configuration maintained; DECISIONS.md, decision 10",
+    hypothesis=(
+        "Agent configuration kept outside the repository, such as personal or organization-wide "
+        "settings, can't be seen with read access. What can't be seen isn't evidence that the "
+        "practice is missing."
+    ),
+    would_prove_wrong=(
+        "The team's agents work from no instructions or settings at all, confirmed by the team."
+    ),
+    question="Where does your team keep the instructions and settings its agents work from?",
+)
+
 # Part of signal 8's Sharing condition: an area needs this many people.
 MIN_PEOPLE_PER_AREA = 2
 

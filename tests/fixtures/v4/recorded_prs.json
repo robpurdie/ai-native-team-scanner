@@ -1,9 +1,21 @@
 {
-  "_note": "Fake PR data in the shape the GitHub REST API returns (pulls, their commits, files and reviews, and the check runs and commit statuses on each PR's final commit). Made up for tests; never fetched.",
+  "_note": "Fake PR data in the shape the GitHub REST API returns (pulls, their commits, files and reviews, and the check runs and commit statuses on each PR's final commit), and the default branch's file list. Made up for tests; never fetched.",
   "repository": "example-org/example-repo",
   "codeowners": {
     "path": ".github/CODEOWNERS",
     "text": "# Owners\n* @example-org/platform\n/payments/ @example-org/payments\n"
+  },
+  "default_branch": "main",
+  "tree": {
+    "truncated": false,
+    "entries": [
+      {"path": ".claude", "type": "tree"},
+      {"path": ".claude/settings.json", "type": "blob"},
+      {"path": "AGENTS.md", "type": "blob"},
+      {"path": "app.py", "type": "blob"},
+      {"path": "payments", "type": "tree"},
+      {"path": "payments/refunds.py", "type": "blob"}
+    ]
   },
   "pulls": [
     {

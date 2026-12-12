@@ -157,10 +157,33 @@ def mock_pull(data: dict) -> Mock:
     return pull
 
 
-def mock_repo(recorded: dict, codeowners_error: Exception | None = None) -> Mock:
+def _mock_tree(recorded: dict, error: Exception | None) -> Mock:
+    """get_git_tree, serving the recorded file list of the default branch, or raising `error`."""
+    if error is not None:
+        return Mock(side_effect=error)
+    data = recorded.get("tree") or {"truncated": False, "entries": []}
+    tree = Mock()
+    tree.truncated = data["truncated"]
+    entries = []
+    for entry in data["entries"]:
+        element = Mock()
+        element.path = entry["path"]
+        element.type = entry["type"]
+        entries.append(element)
+    tree.tree = entries
+    return Mock(return_value=tree)
+
+
+def mock_repo(
+    recorded: dict,
+    codeowners_error: Exception | None = None,
+    tree_error: Exception | None = None,
+) -> Mock:
     """A Mock shaped like PyGithub's Repository, serving recorded-shape data."""
     repo = Mock()
     repo.full_name = recorded["repository"]
+    repo.default_branch = recorded.get("default_branch", "main")
+    repo.get_git_tree = _mock_tree(recorded, tree_error)
     repo.get_pulls.return_value = [mock_pull(p) for p in recorded["pulls"]]
     owners = recorded.get("codeowners")
 
