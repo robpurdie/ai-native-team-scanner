@@ -16,6 +16,9 @@ teams, and decide where to focus their coaching. See README.md and VISION.md.
 - **The docs describe v4; the code implements v3.** README.md, VISION.md, DECISIONS.md,
   MATURITY_MODEL.md, SIGNALS.md and METHODOLOGY.md are v4. The scanner, QUICKSTART.md and
   ARCHITECTURE.md still reflect v3.
+- **v4 is being built alongside v3** in `src/scanner/v4/` (`python -m scanner.v4`), one small
+  issue at a time under #14. Don't change or delete v3 code or tests while doing it. v4
+  thresholds live only in `src/scanner/v4/thresholds.py`.
 - When changing code, implement the **v4 design in DECISIONS.md**, not the v3 behavior
   you find in the code or the older docs. If the two conflict, DECISIONS.md wins.
 - Mark v4 items as *Built* in the README's "What's changing in v4" table only once they

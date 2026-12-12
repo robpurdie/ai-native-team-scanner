@@ -1,0 +1,85 @@
+"""The v4 command: `python -m scanner.v4 owner/repo`. Thin orchestration only.
+
+The GitHub token comes only from the environment, GITHUB_TOKEN then GH_TOKEN. v4 never loads a
+.env file: under scripts/agent.sh the environment holds the agent's token, and .env may hold the
+owner's.
+"""
+
+import argparse
+import os
+import sys
+from collections.abc import Callable, Mapping, Sequence
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+from github import Auth, Github
+
+from scanner.models import ObservationWindow
+from scanner.v4.assessment import assess
+from scanner.v4.config import load_account_lists
+from scanner.v4.github_source import fetch_codeowners, fetch_merged_prs
+from scanner.v4.reporter import render
+
+WINDOW_DAYS = 90
+
+
+def resolve_token(environ: Mapping[str, str]) -> str | None:
+    """GITHUB_TOKEN, falling back to GH_TOKEN. Never read from a file."""
+    return environ.get("GITHUB_TOKEN") or environ.get("GH_TOKEN") or None
+
+
+def _github(token: str) -> Any:
+    return Github(auth=Auth.Token(token))
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    client_factory: Callable[[str], Any] = _github,
+    now: datetime | None = None,
+) -> int:
+    """Run a v4 scan of one repository. Returns the exit code."""
+    parser = argparse.ArgumentParser(
+        prog="python -m scanner.v4",
+        description="Aints v4 preview: scan one repository. Reports no level yet.",
+    )
+    parser.add_argument("repo", help="Repository to scan, as owner/repo")
+    parser.add_argument("--report", "-r", help="Write the markdown report here (default: print)")
+    parser.add_argument(
+        "--config", "-c", help="TOML file listing agent_accounts and machine_accounts"
+    )
+    args = parser.parse_args(argv)
+
+    token = resolve_token(os.environ)
+    if not token:
+        print(
+            "No GitHub token: set GITHUB_TOKEN or GH_TOKEN in the environment. "
+            "v4 doesn't read .env files.",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        lists = load_account_lists(args.config)
+    except (OSError, ValueError) as error:
+        print(f"Can't read the configuration: {error}", file=sys.stderr)
+        return 2
+
+    end = now or datetime.now(timezone.utc)
+    window = ObservationWindow(start_date=end - timedelta(days=WINDOW_DAYS), end_date=end)
+    try:
+        repo = client_factory(token).get_repo(args.repo)
+        pulls = fetch_merged_prs(repo, window)
+        source = fetch_codeowners(repo)
+    except Exception as error:  # report any GitHub failure plainly, then stop
+        print(f"Error reading {args.repo} from GitHub: {error}", file=sys.stderr)
+        return 1
+
+    text = render(assess(repo.full_name, window, pulls, source, lists))
+    if args.report:
+        path = Path(args.report)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        print(f"Report saved to: {args.report}")
+    else:
+        print(text)
+    return 0
