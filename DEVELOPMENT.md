@@ -381,11 +381,19 @@ Warn mode can't reach CI. `scripts/check.sh` blocks unless it's given `--local`,
   approval the ruleset requires. AGENTS.md forbids that, but nothing technical stops it.
 
 **Claude Code settings:** `.claude/settings.json` makes Claude Code ask before editing `tests/`,
-the CI workflow, `scripts/`, `pyproject.toml`, `.env.agent` or `.claude/`, keeps it from reading
-`.env`, and denies it the 1Password CLI (`op`). The ask rule is tested and holds in default and
-Auto modes, and `tests/test_agent_settings.py` fails if the rules are removed. It doesn't bind
-other agents. Apart from the `op` rule, it covers Claude Code's file tools, not shell commands it
-runs.
+the CI workflow, `scripts/`, `pyproject.toml`, `.env.agent`, `.claude/` or
+`.pre-commit-config.yaml`, keeps it from reading `.env`, and denies it the 1Password CLI (`op`).
+The ask rule is tested and holds in default and Auto modes, and `tests/test_agent_settings.py`
+fails if the rules are removed. It doesn't bind other agents.
+
+**Known gap: shell writes.** Apart from the `op` rule, the settings cover Claude Code's file
+tools, not shell commands it runs. A command such as `cat >>`, `sed -i`, `tee`, `cp` or
+`git checkout -- tests/` can change a protected path without a prompt. Auto mode's own classifier
+has caught two such attempts on test files, but that's a separate check, and it isn't on in every
+session. The gate that holds is CI's test-integrity check and the `approved: test changes` label,
+which only a human can apply (see "Protecting Tests"). We chose not to add a hook that inspects
+shell commands: a heuristic that matched protected paths would prompt on every `pytest tests/`,
+still miss a determined command, and give false comfort (#41).
 Personal overrides go in `.claude/settings.local.json`, which isn't committed.
 
 ### Local Verification
