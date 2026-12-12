@@ -276,6 +276,52 @@ Runs on every push to `main` and on every pull request into `main`:
 
 **All checks must pass** before merging to `main`.
 
+### Agents Under Their Own Identity
+
+Agents commit and open PRs under their own GitHub account, not the owner's, so an agent's PR is
+authored by the agent and approved by a human, and that review is on the record.
+
+**How it works:** `scripts/agent.sh` reads the agent's token from
+`~/.config/aints-agent/token`, which is outside the repo and must be mode 600. It loads the
+agent's name, email and git config from [`.env.agent`](.env.agent), which holds names and
+settings only, never a token. Then it starts Claude Code. Everything is set through environment
+variables, so your global and repo git config are untouched, and only that session is affected.
+The session rewrites the SSH remote to HTTPS, so pushes use the agent's token through `gh`, not
+your SSH key.
+
+**Start a session as the agent:**
+```bash
+./scripts/agent.sh            # any arguments pass through to claude
+```
+To check it worked, ask the agent to run `gh api user --jq .login`. It should print the agent's
+account name.
+
+**Set up the token:** keep the token in your password manager as the record, then copy it into
+the token file yourself:
+```bash
+mkdir -p ~/.config/aints-agent
+pbpaste > ~/.config/aints-agent/token    # or paste it in with an editor
+chmod 600 ~/.config/aints-agent/token
+```
+The script refuses to start if the file is missing, empty or readable by anyone but you. Give
+the token an expiry. To rotate it, update both copies.
+
+**Why the session gets no access to the password manager:** a session that can call a
+password manager's CLI can read any item that CLI can reach, not just this token. Permission
+rules can't fully close that, because they match the commands an agent runs directly, not the
+ones a script runs for it. A file holding one token limits what the session can reach to that
+token. The token is a classic token with `repo` scope only, and no `workflow` scope, so the
+agent can't change CI. As defense in depth, `.claude/settings.json` denies Claude Code the `op`
+command, and asks before `.env.agent` or anything under `.claude/` is edited, so an agent can't
+change its own identity or remove its own guard rails. The trade-off: the token sits on disk in
+plain text, protected only by file permissions.
+
+**Adapt it for yourself:** create your own machine account on GitHub and add it to the repo as
+a collaborator. Make a classic token for it with `repo` scope only, store it in your password
+manager, and copy it to the token file as above. Then change the names and email in
+`.env.agent` to your account's. The email is the account's noreply address,
+`ID+login@users.noreply.github.com`, shown in its GitHub email settings.
+
 ### Protecting Tests
 
 Agents sometimes get a change to pass by weakening the tests that check it. Two checks stop
@@ -297,9 +343,11 @@ not that it can't happen. Closing the gap fully would need agents to work under 
 more limited GitHub identity.
 
 **Claude Code settings:** `.claude/settings.json` makes Claude Code ask before editing `tests/`,
-the CI workflow, `scripts/` or `pyproject.toml`, and keeps it from reading `.env`. The ask rule is
-tested and holds in default and Auto modes, and `tests/test_agent_settings.py` fails if the rules are removed. It
-doesn't bind other agents, and it covers Claude Code's file tools, not shell commands it runs.
+the CI workflow, `scripts/`, `pyproject.toml`, `.env.agent` or `.claude/`, keeps it from reading
+`.env`, and denies it the 1Password CLI (`op`). The ask rule is tested and holds in default and
+Auto modes, and `tests/test_agent_settings.py` fails if the rules are removed. It doesn't bind
+other agents. Apart from the `op` rule, it covers Claude Code's file tools, not shell commands it
+runs.
 Personal overrides go in `.claude/settings.local.json`, which isn't committed.
 
 ### Local Verification
@@ -346,6 +394,7 @@ ai-native-team-scanner/
 │   └── scoring.py              # Maturity scoring
 ├── tests/                      # pytest suite and fixtures
 ├── .claude/settings.json       # Claude Code permissions enforcing parts of AGENTS.md
+├── .env.agent                  # Agent identity and git config (no secrets)
 ├── AGENTS.md                   # Working agreement for AI agents
 ├── CLAUDE.md                   # Points Claude Code to AGENTS.md
 ├── README.md                   # Overview

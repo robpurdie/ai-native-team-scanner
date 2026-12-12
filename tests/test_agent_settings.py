@@ -17,7 +17,11 @@ PROTECTED_EDIT_RULES = [
     "Edit(/.github/workflows/**)",
     "Edit(/scripts/**)",
     "Edit(/pyproject.toml)",
+    "Edit(/.env.agent)",
+    "Edit(/.claude/**)",
 ]
+
+DENIED_PASSWORD_MANAGER_RULES = ["Bash(op)", "Bash(op *)"]
 
 LINK_PATTERN = re.compile(r"https?://|claude\.com|claude\.ai|anthropic\.com/", re.IGNORECASE)
 
@@ -34,6 +38,10 @@ class TestPermissions:
 
     def test_reading_env_file_is_denied(self, settings):
         assert "Read(/.env)" in settings["permissions"]["deny"]
+
+    @pytest.mark.parametrize("rule", DENIED_PASSWORD_MANAGER_RULES)
+    def test_password_manager_cli_is_denied(self, settings, rule):
+        assert rule in settings["permissions"]["deny"]
 
     @pytest.mark.parametrize(
         "path", ["tests", ".github/workflows", "scripts/", "pyproject.toml", ".env"]
