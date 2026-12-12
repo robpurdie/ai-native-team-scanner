@@ -1,11 +1,12 @@
-"""Builds the v4 assessment: teams, enough data, declared involvement, signals 2, 5a and 6,
+"""Builds the v4 assessment: teams, enough data, declared involvement, signals 2, 5a, 6 and 8,
 findings, and each team's provisional level. Thresholds come from thresholds.py only.
 """
 
 from collections.abc import Iterable
 
 from scanner.models import ObservationWindow
-from scanner.v4.codeowners import owners_for, parse_codeowners
+from scanner.v4.areas import ROOT_AREA, area_of
+from scanner.v4.codeowners import parse_codeowners, rule_for
 from scanner.v4.config import BUILTIN_TEST_PATTERNS
 from scanner.v4.detectors import (
     agent_involvement,
@@ -14,11 +15,14 @@ from scanner.v4.detectors import (
     checks_passed,
     ci_ran,
     classify_account,
+    is_deleted_account,
+    pr_people,
 )
 from scanner.v4.levels import COUNTING_SIGNALS, not_built, rate_signal, team_level, unknown_signal
 from scanner.v4.models import (
     AccountKind,
     AccountLists,
+    AreaPeople,
     CodeownersSource,
     Finding,
     LevelThreshold,
@@ -37,6 +41,8 @@ from scanner.v4.thresholds import (
     MAX_UNOWNED_FILE_SHARE,
     MIN_AGENT_INVOLVED_PRS,
     MIN_MERGED_PRS,
+    MIN_PEOPLE_PER_AREA,
+    OWNERSHIP_SPREAD,
     PEOPLE_AND_BOTS,
     VERIFICATION,
 )
@@ -64,7 +70,6 @@ NOT_YET_CHECKED = [
     "Signal 5b: Checks required before merging",
     "Signal 5c: Changes arrive through PRs",
     "Signal 7: Tests weakened alongside code",
-    "Signal 8: Ownership spread",
     "Signal 9: Changes small enough to understand",
     "Signal 10: Review depth relative to size",
     "Signal 11: Context kept current",
@@ -98,20 +103,70 @@ def _names(names: Iterable[str]) -> str:
     return ", ".join(sorted(names)) if names else "none"
 
 
+def _file_owner(path: str, source: CodeownersSource, rules: list) -> tuple:
+    """(group name, area) for one changed file."""
+    rule = rule_for(path, rules) if source.status == "found" else None
+    area = area_of(path, rule)
+    if source.status == "unreadable":
+        return OWNERSHIP_UNKNOWN, area
+    if rule is None or not rule.owners:
+        return NO_DECLARED_OWNER, area
+    return " ".join(rule.owners), area
+
+
 def _group_names(pr: PullRequest, source: CodeownersSource, rules: list) -> tuple:
     if source.status == "unreadable":
         return (OWNERSHIP_UNKNOWN,), []
     names, unowned = [], []
     for path in pr.files:
-        owners = owners_for(path, rules) if source.status == "found" else None
-        if owners is None:
+        name, _area = _file_owner(path, source, rules)
+        if name == NO_DECLARED_OWNER:
             unowned.append(path)
-            name = NO_DECLARED_OWNER
-        else:
-            name = " ".join(owners)
         if name not in names:
             names.append(name)
     return tuple(names or [NO_DECLARED_OWNER]), unowned
+
+
+def _accounts(pulls: list, counted: list) -> list:
+    """(login, is_bot) for every author, and every submitted review on the counted PRs."""
+    accounts = [(pr.author, pr.author_is_bot) for pr in pulls]
+    for pr in counted:
+        accounts += [(r.reviewer, r.reviewer_is_bot) for r in pr.reviews if r.state != "PENDING"]
+    return accounts
+
+
+def _areas(
+    name: str, pulls: list, source: CodeownersSource, rules: list, lists: AccountLists
+) -> list:
+    """The areas of a team's own files, each with the people counted there (signal 8)."""
+    by_area: dict = {}
+    for pr in pulls:
+        for path in pr.files:
+            owner, area = _file_owner(path, source, rules)
+            if owner == name and pr not in by_area.setdefault(area, []):
+                by_area[area].append(pr)
+    areas = []
+    for area, area_prs in sorted(by_area.items()):
+        people, complete = set(), True
+        for pr in area_prs:
+            found, read = pr_people(pr, lists)
+            people |= found
+            complete = complete and read
+        deleted = any(
+            is_deleted_account(login)
+            for pr in area_prs
+            for login in [pr.author] + [r.reviewer for r in pr.reviews if r.state != "PENDING"]
+        )
+        areas.append(
+            AreaPeople(
+                area=area,
+                people=tuple(sorted(people)),
+                complete=complete,
+                pr_numbers=tuple(pr.number for pr in area_prs),
+                deleted=deleted,
+            )
+        )
+    return areas
 
 
 def assess(
@@ -125,11 +180,18 @@ def assess(
     """Assess one repository's merged PRs in the window, with each team's provisional level."""
     patterns = test_patterns or TestFilePatterns(builtin=BUILTIN_TEST_PATTERNS)
     kinds = {pr.author: classify_account(pr.author, pr.author_is_bot, lists) for pr in pulls}
-    people = sorted({a for a, k in kinds.items() if k is AccountKind.PERSON})
-    agents = sorted({a for a, k in kinds.items() if k is AccountKind.AGENT})
-    bots = sorted({a for a, k in kinds.items() if k is AccountKind.BOT})
     counted = [pr for pr in pulls if kinds[pr.author] is not AccountKind.BOT]
     bot_prs = [pr for pr in pulls if kinds[pr.author] is AccountKind.BOT]
+    accounts = _accounts(pulls, counted)
+    deleted = any(is_deleted_account(login) for login, _ in accounts)
+    every_kind = {
+        login: classify_account(login, is_bot, lists)
+        for login, is_bot in accounts
+        if not is_deleted_account(login)
+    }
+    people = sorted({a for a, k in every_kind.items() if k is AccountKind.PERSON})
+    agents = sorted({a for a, k in every_kind.items() if k is AccountKind.AGENT})
+    bots = sorted({a for a, k in every_kind.items() if k is AccountKind.BOT})
 
     rules, errors = parse_codeowners(source.text) if source.status == "found" else ([], [])
     groups: dict = {}
@@ -158,7 +220,7 @@ def assess(
     findings = [
         _finding(
             "Who was counted as people",
-            f"Counted as people (authors of merged PRs): {_names(people)}. "
+            f"Counted as people (authors and reviewers of merged PRs): {_names(people)}. "
             f"Agent accounts: {_names(agents)}. Other bots: {_names(bots)}.",
             PEOPLE_AND_BOTS,
         )
@@ -179,8 +241,12 @@ def assess(
     for group in ordered:
         group.enough_data = group.pr_count >= MIN_MERGED_PRS.value
         group.delegation_unknown = group.agent_involved_count < MIN_AGENT_INVOLVED_PRS.value
+        group.areas = _areas(group.name, group_prs.get(group.name, []), source, rules, lists)
         group.signals = _signals(
-            group_prs.get(group.name, []), group_agent_prs.get(group.name, []), patterns
+            group_prs.get(group.name, []),
+            group_agent_prs.get(group.name, []),
+            patterns,
+            group.areas,
         )
         group.level = team_level(group.signals, group.enough_data, group.agent_involved_count)
         findings.extend(_group_findings(group))
@@ -194,6 +260,13 @@ def assess(
             f"on {len(ci_unread)} merged PRs. Reading them needs permission to read checks. "
             "Where nothing else showed that CI ran, or that a check failed, the reading is "
             "unknown, not absent."
+        )
+    reviews_unread = [pr for pr in counted if pr.reviews_unread]
+    if reviews_unread:
+        cant_see.append(
+            f"Reviews (for signal 8): they couldn't be read on {len(reviews_unread)} merged PRs. "
+            "Where an area shows fewer than two people, how many worked on it is unknown, not "
+            "one person."
         )
     if source.status == "unreadable":
         cant_see.append(
@@ -214,17 +287,19 @@ def assess(
         cant_see=cant_see,
         not_yet_checked=list(NOT_YET_CHECKED),
         test_patterns=patterns,
+        deleted_accounts=deleted,
     )
 
 
-def _signals(pulls: list, agent_pulls: list, patterns: TestFilePatterns) -> list:
-    """Every counting signal for one team: 2, 5a and 6 are read, the rest aren't built yet."""
+def _signals(pulls: list, agent_pulls: list, patterns: TestFilePatterns, areas: list) -> list:
+    """Every counting signal for one team: 2, 5a, 6 and 8 are read, the rest aren't built yet."""
     code = [pr for pr in pulls if changes_code(pr, patterns)]
     without = tuple(pr.number for pr in code if not arrives_with_tests(pr, patterns))
     built = {
         "2": _verification_signal(agent_pulls),
         "5a": _ci_signal(pulls),
         "6": rate_signal("6", len(code) - len(without), len(code), CHANGES_WITH_TESTS, without),
+        "8": _ownership_signal(pulls, areas),
     }
     return [built.get(key) or not_built(key) for key, _, _ in COUNTING_SIGNALS]
 
@@ -241,6 +316,19 @@ def _ci_signal(pulls: list) -> SignalResult:
         )
     without = tuple(number for number, ran in readings if not ran)
     return rate_signal("5a", len(pulls) - len(without), len(pulls), CI_RAN, without)
+
+
+def _ownership_signal(pulls: list, areas: list) -> SignalResult:
+    """Signal 8. An area below two people whose reviews couldn't all be read makes the signal
+    unknown: never "one person". An area with two or more people is met either way.
+    """
+    met = [a for a in areas if len(a.people) >= MIN_PEOPLE_PER_AREA]
+    if any(not a.complete for a in areas if a not in met):
+        unread = [pr for pr in pulls if pr.reviews_unread]
+        return unknown_signal(
+            "8", f"couldn't read reviews on {len(unread)} of {len(pulls)} merged PRs"
+        )
+    return rate_signal("8", len(met), len(areas), OWNERSHIP_SPREAD)
 
 
 def _verification_signal(agent_pulls: list) -> SignalResult:
@@ -321,6 +409,7 @@ def _group_findings(group: TeamGroup) -> list:
         )
     findings.extend(_verification_findings(group))
     findings.extend(_ci_findings(group))
+    findings.extend(_ownership_spread_findings(group))
     tests = next(s for s in group.signals if s.key == "6")
     if tests.status is SignalStatus.ASSESSED:
         observation = (
@@ -403,3 +492,47 @@ def _ci_findings(group: TeamGroup) -> list:
             )
         ]
     return []
+
+
+def area_label(area: AreaPeople) -> str:
+    """An area's name as shown: a path in code font; the root area as plain words."""
+    return area.area if area.area == ROOT_AREA else f"`{area.area}`"
+
+
+def area_people(area: AreaPeople) -> str:
+    """Who was counted in an area, as the report and findings show it: names only, no counts."""
+    names = ", ".join(f"`{name}`" for name in area.people)
+    if area.deleted:
+        names = f"{names}, a deleted account" if names else "none (a deleted account)"
+    names = names or "none"
+    if not area.complete:
+        names += " (reviews on some of its PRs couldn't be read)"
+    return names
+
+
+def _ownership_spread_findings(group: TeamGroup) -> list:
+    """Signal 8's finding, for a team that changed at least one area."""
+    if not group.areas:
+        return []
+    signal = next(s for s in group.signals if s.key == "8")
+    if signal.status is SignalStatus.ASSESSED:
+        observation = (
+            f"{signal.met} of {signal.total} areas changed in the window had two or more people "
+            f"({signal.met / signal.total:.0%}), counting the authors and reviewers of merged "
+            f"PRs. The starting value for Sharing is {OWNERSHIP_SPREAD.sharing:.0%}; Practicing "
+            "has no condition."
+        )
+        below = [a for a in group.areas if len(a.people) < MIN_PEOPLE_PER_AREA]
+        if below:
+            listed = "; ".join(f"{area_label(a)} ({area_people(a)})" for a in below)
+            observation += f" Areas with fewer than two people: {listed}."
+        return [_finding(f"Ownership spread: {group.name}", observation, OWNERSHIP_SPREAD)]
+    return [
+        _finding(
+            f"Ownership spread, unknown: {group.name}",
+            f"Reviews couldn't be read ({signal.reason}), so how many people worked on some "
+            "areas is unknown, not one person. The signal counts neither for nor against the "
+            "team.",
+            OWNERSHIP_SPREAD,
+        )
+    ]

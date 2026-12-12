@@ -97,6 +97,27 @@ VERIFICATION = LevelThreshold(
     question="These agent PRs merged without checks passing. What happened there?",
 )
 
+OWNERSHIP_SPREAD = LevelThreshold(
+    practicing=0.0,  # no condition: reported only
+    sharing=0.80,
+    name="Ownership spread",
+    source="SIGNALS.md, 8. Ownership spread",
+    hypothesis=(
+        "An area that only one person has worked on depends on that person; if they leave, "
+        "nobody understands it."
+    ),
+    would_prove_wrong=(
+        "Others understand the area through work GitHub doesn't record, such as pairing, "
+        "walkthroughs or shared design sessions."
+    ),
+    question=(
+        "If the one person who's worked on this area this quarter were away, who would pick it up?"
+    ),
+)
+
+# Part of signal 8's Sharing condition: an area needs this many people.
+MIN_PEOPLE_PER_AREA = 2
+
 # Definitions, not thresholds: they carry hypothesis text too, so it lives here as well.
 
 PEOPLE_AND_BOTS = Threshold(
