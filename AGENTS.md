@@ -56,8 +56,8 @@ A proposal that reopens a rejected option in DECISIONS.md must bring new evidenc
   under the owner's GitHub identity, so this rule can't yet be enforced technically: that's
   a known gap, recorded in DEVELOPMENT.md
 - For Claude Code, `.claude/settings.json` enforces some of these rules: it must ask before
-  editing tests, CI, scripts or `pyproject.toml`, and it can't read `.env`. Other agents
-  follow them as written
+  editing tests, CI, scripts, `pyproject.toml`, `.env.agent` or `.claude/`, it can't read
+  `.env`, and it can't run the 1Password CLI. Other agents follow them as written
 - Never commit without local pre-commit checks passing first; if you can't run them,
   say so in the PR
 - Trunk-based: work on a short-lived branch off `main` and open a PR into `main`. Keep
