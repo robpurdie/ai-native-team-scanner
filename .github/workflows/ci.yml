@@ -8,6 +8,13 @@ on:
     # Re-run when the 'approved: test changes' label is added or removed
     types: [ opened, synchronize, reopened, labeled, unlabeled ]
 
+# The workflow's token can only read. scripts/check_label_approval.py uses it to read the PR's
+# label events, so it isn't subject to the unauthenticated rate limit.
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -34,6 +41,7 @@ jobs:
     - name: Run checks (same script as local pre-push)
       env:
         BASE_REF: ${{ github.event.pull_request.base.sha || 'HEAD' }}
+        GH_TOKEN: ${{ github.token }}
         TEST_CHANGES_APPROVED: "${{ contains(github.event.pull_request.labels.*.name, 'approved: test changes') }}"
       run: ./scripts/check.sh
 
