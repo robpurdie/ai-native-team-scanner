@@ -1,4 +1,7 @@
-"""v4: the skeleton assessment. Teams, enough data, declared involvement, findings. No levels."""
+"""v4: the assessment. Teams, enough data, declared involvement, findings.
+
+The level rules are tested in test_v4_levels.py, and signal 6 in test_v4_signal6.py.
+"""
 
 from scanner.v4.assessment import NO_DECLARED_OWNER, OWNERSHIP_UNKNOWN, assess
 from scanner.v4.models import AccountLists, CodeownersSource
@@ -184,8 +187,13 @@ class TestFindingsAndLists:
         joined = " ".join(result.not_yet_checked)
         assert "Issues assigned to agents" in joined
         assert "GitHub team membership" in joined
-        for number in range(1, 14):
+        for number in (1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13):
             assert f"Signal {number}:" in joined
+
+    def test_not_yet_checked_leaves_out_what_is_built(self):
+        joined = " ".join(run(prs(10)).not_yet_checked)
+        assert "Signal 6:" not in joined
+        assert "Levels" not in joined
 
     def test_cant_see_is_not_the_not_yet_checked_list(self):
         result = run(prs(10))

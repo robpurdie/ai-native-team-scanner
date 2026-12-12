@@ -1,8 +1,10 @@
-"""Markdown for the v4 skeleton report. Formatting only, no assessment logic."""
+"""Markdown for the v4 preview report. Formatting only, no assessment logic."""
 
 from collections.abc import Iterable
 
-from scanner.v4.models import SkeletonAssessment
+from scanner.v4.config import CONFIG_PATTERNS, DOCS_PATTERNS
+from scanner.v4.levels import COUNTING_SIGNALS
+from scanner.v4.models import Level, SkeletonAssessment, TeamGroup, TeamLevel
 
 _REASONS = {
     "agent_author": "authored by an agent account",
@@ -15,6 +17,63 @@ def _names(names: Iterable[str]) -> str:
     return ", ".join(f"`{n}`" for n in sorted(names)) if names else "none"
 
 
+def _patterns(patterns: Iterable[str]) -> str:
+    return ", ".join(f"`{p}`" for p in patterns) if patterns else "none"
+
+
+def _level_name(level: Level | None) -> str:
+    return f"{level.name.title()} (provisional)" if level else "unknown"
+
+
+def _level(team: TeamLevel) -> str:
+    """A level as the report shows it: always provisional, never confirmed."""
+    if team.level is None:
+        return f"no level: {team.no_level_reason}"
+    return _level_name(team.level)
+
+
+def _signal(key: str, signals: dict) -> str:
+    result = signals[key]
+    text = f"{key}. {result.name}"
+    if result.total:
+        text += f" ({result.met} of {result.total}, {result.met / result.total:.0%})"
+    elif result.reason:
+        text += f" ({result.reason})"
+    return text
+
+
+def _level_section(group: TeamGroup) -> list:
+    team = group.level
+    signals = {s.key: s for s in group.signals}
+    level = _level(team)
+    if team.upper_limit:
+        level += ": based on the signals built so far; signals not yet built could lower it"
+    assessed = "; ".join(_signal(k, signals) for k in team.assessed) or "none"
+    out = [
+        f"### {group.name}",
+        "",
+        f"- **Level:** {level}.",
+        f"- **Assessed on {len(team.assessed)} of {len(COUNTING_SIGNALS)} counting signals:** "
+        f"{assessed}.",
+    ]
+    if team.unknown:
+        unknown = "; ".join(_signal(k, signals) for k in team.unknown)
+        out.append(f"- **Unknown, to ask about in the conversation:** {unknown}.")
+    if team.not_built:
+        names = "; ".join(f"{k}. {signals[k].name}" for k in team.not_built)
+        out.append(f"- **Not yet checked by this version:** {names}.")
+    if team.delegation_unknown_reason:
+        reason = team.delegation_unknown_reason
+        out.append(
+            f"- **AI Delegation & Governance:** unknown, not low ({reason}). The level rests on "
+            "Engineering Practices."
+        )
+    else:
+        out.append(f"- **AI Delegation & Governance:** {_level_name(team.delegation)}.")
+    out += [f"- **Engineering Practices:** {_level_name(team.engineering)}.", ""]
+    return out
+
+
 def render(result: SkeletonAssessment) -> str:
     """The whole report as markdown."""
     lists = result.account_lists
@@ -24,8 +83,9 @@ def render(result: SkeletonAssessment) -> str:
         "",
         f"Merged pull requests from {result.window_start.date()} to {result.window_end.date()}.",
         "",
-        "**No level yet.** This version of the scanner reports who and what it counted, and "
-        "the questions that raises. Levels come in a later version.",
+        "**Every level in this report is provisional:** a hypothesis for the conversation with "
+        "the team, and the scan never confirms one. Only part of the v4 design is built so far, "
+        "so each level rests on the signals this version checks. See Levels below.",
         "",
         "Every finding below is a hypothesis to test with the team, not a verdict.",
         "",
@@ -46,8 +106,8 @@ def render(result: SkeletonAssessment) -> str:
         "## Teams",
         "",
         "| Owner (from CODEOWNERS) | Merged PRs | Enough data? | With declared AI involvement "
-        "| AI Delegation & Governance |",
-        "|---|---|---|---|---|",
+        "| AI Delegation & Governance | Level |",
+        "|---|---|---|---|---|---|",
     ]
     for group in result.groups:
         enough = "yes" if group.enough_data else "not enough data"
@@ -58,7 +118,7 @@ def render(result: SkeletonAssessment) -> str:
         )
         out.append(
             f"| {group.name} | {group.pr_count} | {enough} | {group.agent_involved_count} "
-            f"| {delegation} |"
+            f"| {delegation} | {_level(group.level)} |"
         )
     out.append("")
     if result.bot_pr_count:
@@ -70,6 +130,35 @@ def render(result: SkeletonAssessment) -> str:
                 for key, count in sorted(group.involvement_counts.items())
             )
             out += [f"How AI involvement was declared ({group.name}): {how}.", ""]
+
+    out += [
+        "## Levels",
+        "",
+        "Within each dimension, the lowest signal sets the level; the team's level is the lower "
+        "of AI Delegation & Governance and Engineering Practices. Unknown signals count neither "
+        "way. Sharing needs every Sharing condition, so while any counting signal is not yet "
+        "checked by this version, the highest level shown is Practicing.",
+        "",
+    ]
+    for group in result.groups:
+        out += _level_section(group)
+
+    patterns = result.test_patterns
+    out += [
+        "## How test files were found (signal 6)",
+        "",
+        "A PR counts toward signal 6 if it changes code, and arrives with tests if it adds or "
+        "changes a file matching one of these patterns.",
+        "",
+        f"- **Built in:** {_patterns(patterns.builtin)}",
+        f"- **From the configuration:** {_patterns(patterns.configured)}",
+        f"- **Documentation, not counted as code:** {_patterns(DOCS_PATTERNS)}",
+        f"- **Configuration, not counted as code:** {_patterns(CONFIG_PATTERNS)}",
+        "",
+        "If a language's test files don't match these, its changes read as arriving without "
+        "tests. Add patterns as `test_patterns` in the configuration.",
+        "",
+    ]
 
     out += ["## Findings", ""]
     for finding in result.findings:

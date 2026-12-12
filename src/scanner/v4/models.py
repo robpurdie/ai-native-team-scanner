@@ -21,6 +21,35 @@ class Involvement(Enum):
     TOOL_IN_SUBJECT = "tool_in_subject"
 
 
+class Level(Enum):
+    """The three levels, in order. Every level the scanner reports is provisional."""
+
+    EXPLORING = 1
+    PRACTICING = 2
+    SHARING = 3
+
+
+class SignalStatus(Enum):
+    """Whether a counting signal was read. Unknown and not built count neither way."""
+
+    ASSESSED = "assessed"
+    UNKNOWN = "unknown"  # built, but there was nothing the scan could read it from
+    NOT_BUILT = "not_built"  # part of the v4 design, not yet checked by this version
+
+
+class FileKind(Enum):
+    """What a changed file is, for signal 6."""
+
+    TEST = "test"
+    DOCS = "docs"
+    CONFIG = "config"
+    CODE = "code"
+
+
+DELEGATION = "AI Delegation & Governance"
+ENGINEERING = "Engineering Practices"
+
+
 @dataclass(frozen=True)
 class AccountLists:
     """Accounts that aren't people, beyond what GitHub flags as bots.
@@ -91,6 +120,68 @@ class Threshold:
 
 
 @dataclass(frozen=True)
+class LevelThreshold:
+    """A counting signal's starting values for Practicing and Sharing (decision 21)."""
+
+    practicing: float
+    sharing: float
+    name: str
+    source: str
+    hypothesis: str
+    would_prove_wrong: str
+    question: str
+
+
+@dataclass(frozen=True)
+class TestFilePatterns:
+    """Gitignore-style patterns that find test files: built in, plus any from the configuration."""
+
+    __test__ = False  # not a pytest test class
+
+    builtin: tuple
+    configured: tuple = ()
+
+    @property
+    def all(self) -> tuple:
+        """Every pattern used, built-in first."""
+        return self.builtin + self.configured
+
+
+@dataclass(frozen=True)
+class SignalResult:
+    """One counting signal for one team. `without` lists the PRs that didn't meet it."""
+
+    key: str
+    name: str
+    dimension: str
+    status: SignalStatus
+    level: Level | None = None
+    met: int = 0
+    total: int = 0
+    without: tuple = ()
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class TeamLevel:
+    """A team's level and how it was reached. Always provisional: there is no confirmed state.
+
+    upper_limit: the level is above Exploring while some counting signals aren't built yet, so
+    they could still lower it.
+    """
+
+    level: Level | None
+    upper_limit: bool
+    delegation: Level | None
+    engineering: Level | None
+    assessed: tuple
+    unknown: tuple
+    not_built: tuple
+    delegation_unknown_reason: str = ""
+    no_level_reason: str = ""
+
+
+@dataclass(frozen=True)
 class Finding:
     """A finding, always in four parts: never a bare verdict (DECISIONS.md, decision 22)."""
 
@@ -111,6 +202,8 @@ class TeamGroup:
     involvement_counts: dict = field(default_factory=dict)
     enough_data: bool = False
     delegation_unknown: bool = True
+    signals: list = field(default_factory=list)
+    level: TeamLevel | None = None
 
     @property
     def pr_count(self) -> int:
@@ -120,7 +213,7 @@ class TeamGroup:
 
 @dataclass
 class SkeletonAssessment:
-    """Everything the skeleton report shows. No level."""
+    """Everything the v4 preview report shows, including each team's provisional level."""
 
     repository: str
     window_start: datetime
@@ -135,3 +228,4 @@ class SkeletonAssessment:
     findings: list
     cant_see: list
     not_yet_checked: list
+    test_patterns: TestFilePatterns | None = None
