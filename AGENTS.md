@@ -52,9 +52,14 @@ A proposal that reopens a rejected option in DECISIONS.md must bring new evidenc
 - Never lower coverage thresholds to make tests pass; write proper tests
 - **Never weaken tests, and never apply the `approved: test changes` label.** CI blocks PRs
   that delete or skip tests, remove assertions, lower coverage thresholds or reduce coverage.
-  If a test genuinely needs to change, say so in the PR and let a human decide. Agents act
-  under the owner's GitHub identity, so this rule can't yet be enforced technically: that's
-  a known gap, recorded in DEVELOPMENT.md
+  If a test genuinely needs to change, say so in the PR and let a human decide. Agents work
+  under their own GitHub account through `scripts/agent.sh`. `main` needs an approval of the
+  latest push from someone other than its author. CI fails if the label was last applied by
+  the agent account or a bot. Gaps remain: the owner can bypass, and agent work started
+  outside `scripts/agent.sh` goes up as the owner. See DEVELOPMENT.md, "Protecting Tests"
+- **Never approve a PR.** Approving is a human's job, even when the agent account is
+  technically able to
+- Start agent sessions with `scripts/agent.sh`, so the work goes up under the agent's account
 - For Claude Code, `.claude/settings.json` enforces some of these rules: it must ask before
   editing tests, CI, scripts, `pyproject.toml`, `.env.agent` or `.claude/`, it can't read
   `.env`, and it can't run the 1Password CLI. Other agents follow them as written
