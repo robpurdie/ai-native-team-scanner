@@ -64,7 +64,7 @@ repos:
     hooks:
       - id: full-check
         name: Full CI checks (scripts/check.sh)
-        entry: ./scripts/check.sh
+        entry: ./scripts/check.sh --local
         language: system
         pass_filenames: false
         always_run: true
