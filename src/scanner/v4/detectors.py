@@ -3,6 +3,8 @@
 Only declarations count. Aints never infers AI use from writing style (DECISIONS.md, decision 8).
 """
 
+from collections.abc import Iterable
+
 from scanner.detectors import CoAuthorDetector, CommitPatternDetector
 from scanner.v4.config import CONFIG_PATTERNS, DOCS_PATTERNS
 from scanner.v4.models import (
@@ -24,6 +26,38 @@ def classify_account(login: str, is_bot: bool, lists: AccountLists) -> AccountKi
     if is_bot or name.endswith("[bot]") or name in lists.machine_accounts:
         return AccountKind.BOT
     return AccountKind.PERSON
+
+
+# The login GitHub gives a deleted account. It counts as nobody: it has already left.
+DELETED_ACCOUNT = "ghost"
+
+# A review started but not submitted. Only submitted reviews count.
+PENDING_REVIEW = "PENDING"
+
+
+def is_deleted_account(login: str) -> bool:
+    """Whether a login is GitHub's placeholder for a deleted account."""
+    return login.lower() == DELETED_ACCOUNT
+
+
+def pr_people(pr: PullRequest, lists: AccountLists, states: Iterable[str] | None = None) -> tuple:
+    """(people, complete): the PR's author if a person, and each person who submitted a review
+    (only reviews in `states`, if given). Agents, bots and deleted accounts never count.
+    complete is False when the reviews couldn't be read, so there may be more people.
+    """
+    wanted = None if states is None else frozenset(states)
+    candidates = [(pr.author, pr.author_is_bot)]
+    for review in pr.reviews:
+        if review.state == PENDING_REVIEW or (wanted is not None and review.state not in wanted):
+            continue
+        candidates.append((review.reviewer, review.reviewer_is_bot))
+    people = {
+        login
+        for login, is_bot in candidates
+        if not is_deleted_account(login)
+        and classify_account(login, is_bot, lists) is AccountKind.PERSON
+    }
+    return frozenset(people), not pr.reviews_unread
 
 
 def agent_involvement(pr: PullRequest, author_kind: AccountKind) -> frozenset:

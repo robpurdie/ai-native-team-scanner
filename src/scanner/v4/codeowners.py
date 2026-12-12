@@ -48,10 +48,16 @@ def parse_codeowners(text: str) -> tuple:
     return rules, errors
 
 
-def owners_for(path: str, rules: list) -> tuple | None:
-    """The owners of a path (the last matching rule), or None if it has no declared owner."""
-    owners = None
+def rule_for(path: str, rules: list) -> CodeownersRule | None:
+    """The last rule matching a path, or None if none does. It may name no owners."""
+    found = None
     for rule in rules:
         if path_matches(rule.pattern, path):
-            owners = rule.owners
-    return owners or None
+            found = rule
+    return found
+
+
+def owners_for(path: str, rules: list) -> tuple | None:
+    """The owners of a path (the last matching rule), or None if it has no declared owner."""
+    rule = rule_for(path, rules)
+    return (rule.owners or None) if rule else None

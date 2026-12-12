@@ -86,6 +86,18 @@ class CiResult:
 
 
 @dataclass(frozen=True)
+class Review:
+    """One review on a PR, for signals 8 and 4. state is GitHub's own value: APPROVED,
+    CHANGES_REQUESTED, COMMENTED, DISMISSED or PENDING (started, not submitted).
+    """
+
+    reviewer: str
+    reviewer_is_bot: bool
+    state: str
+    submitted_at: datetime | None
+
+
+@dataclass(frozen=True)
 class PullRequest:
     """A merged pull request, the unit of analysis.
 
@@ -94,6 +106,9 @@ class PullRequest:
     ci_unread: which of CI_SOURCES couldn't be read. A PR built without CI data has read neither,
     so whether CI ran on it is unknown, not "didn't run".
     ci_results: the same check runs and statuses, with their names and outcomes (CiResult).
+    reviews: the PR's reviews (Review), as GitHub returned them.
+    reviews_unread: whether the reviews couldn't be read. A PR built without review data hasn't
+    read them, so who reviewed it is unknown, not "nobody".
     """
 
     number: int
@@ -105,6 +120,8 @@ class PullRequest:
     ci_times: tuple = ()
     ci_unread: tuple = CI_SOURCES
     ci_results: tuple = ()
+    reviews: tuple = ()
+    reviews_unread: bool = True
 
 
 @dataclass(frozen=True)
@@ -213,6 +230,22 @@ class TeamLevel:
 
 
 @dataclass(frozen=True)
+class AreaPeople:
+    """One area of code a team changed in the window, and the people counted there (signal 8).
+
+    people: names, sorted; agents, bots and deleted accounts are never among them.
+    complete: False when reviews couldn't be read on one of its PRs, so there may be more people.
+    deleted: a deleted account authored or reviewed one of its PRs.
+    """
+
+    area: str
+    people: tuple
+    complete: bool
+    pr_numbers: tuple
+    deleted: bool = False
+
+
+@dataclass(frozen=True)
 class Finding:
     """A finding, always in four parts: never a bare verdict (DECISIONS.md, decision 22)."""
 
@@ -235,6 +268,7 @@ class TeamGroup:
     delegation_unknown: bool = True
     signals: list = field(default_factory=list)
     level: TeamLevel | None = None
+    areas: list = field(default_factory=list)
 
     @property
     def pr_count(self) -> int:
@@ -260,3 +294,4 @@ class SkeletonAssessment:
     cant_see: list
     not_yet_checked: list
     test_patterns: TestFilePatterns
+    deleted_accounts: bool = False  # a deleted account authored or reviewed a counted PR

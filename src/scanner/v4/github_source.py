@@ -5,7 +5,8 @@ from typing import Any
 from github import GithubException, UnknownObjectException
 
 from scanner.models import ObservationWindow
-from scanner.v4.models import CiResult, CodeownersSource, PullRequest
+from scanner.v4.detectors import DELETED_ACCOUNT
+from scanner.v4.models import CiResult, CodeownersSource, PullRequest, Review
 
 # The status GitHub returns when a token isn't allowed to read something.
 FORBIDDEN = 403
@@ -25,6 +26,7 @@ def fetch_merged_prs(repo: Any, window: ObservationWindow) -> list:
             continue
         commits = list(pull.get_commits())
         ci_times, ci_unread, ci_results = _fetch_ci(repo, pull, commits)
+        reviews, reviews_unread = _fetch_reviews(pull)
         pulls.append(
             PullRequest(
                 number=pull.number,
@@ -36,6 +38,8 @@ def fetch_merged_prs(repo: Any, window: ObservationWindow) -> list:
                 ci_times=ci_times,
                 ci_unread=ci_unread,
                 ci_results=ci_results,
+                reviews=reviews,
+                reviews_unread=reviews_unread,
             )
         )
     return pulls
@@ -62,6 +66,27 @@ def _fetch_ci(repo: Any, pull: Any, commits: list) -> tuple:
                 raise
             unread.append(name)
     return tuple(r.started_at for r in results), tuple(unread), tuple(results)
+
+
+def _fetch_reviews(pull: Any) -> tuple:
+    """The PR's reviews, and whether they couldn't be read. One call per page of reviews."""
+    try:
+        return tuple(_review(review) for review in pull.get_reviews()), False
+    except GithubException as error:
+        if error.status != FORBIDDEN:
+            raise
+        return (), True
+
+
+def _review(review: Any) -> Review:
+    """A review as GitHub returned it. With no user, the account was deleted."""
+    user = review.user
+    return Review(
+        reviewer=user.login if user is not None else DELETED_ACCOUNT,
+        reviewer_is_bot=user is not None and user.type == "Bot",
+        state=review.state,
+        submitted_at=review.submitted_at,
+    )
 
 
 def _check_run(run: Any) -> CiResult:
