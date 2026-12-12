@@ -1,0 +1,8 @@
+# Aints v4 configuration for scanning this repository.
+# Accounts that are not people. See SIGNALS.md, "People and bots".
+
+# Accounts AI agents work under: never people, and their PRs count as agent-involved.
+agent_accounts = ["agent-robpurdie"]
+
+# Other automation: never people, and not agent work.
+machine_accounts = []

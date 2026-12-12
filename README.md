@@ -4,7 +4,7 @@
 
 Aints helps a coach in a large organization read the system through the work of its teams, and decide where to focus their coaching. People commit to greatness once they've seen it. Aints is designed to shine a spotlight on the teams that are already showing what good looks like with AI: delegating work to agents, building their engineering discipline into their tooling, and still understanding and owning what they ship. Those teams can be helped to become great, and then help others do the same.
 
-> **Status:** v4 is in progress. The thinking in these docs has been revised for how teams work with AI agents in late 2026. The scanner code still implements the v3 signals; see [What's changing in v4](#whats-changing-in-v4).
+> **Status:** v4 is in progress. The thinking in these docs has been revised for how teams work with AI agents in late 2026. The main scanner still implements the v3 signals. A v4 preview runs alongside it: it groups work by team, separates people from bots, checks there's enough data and counts declared AI involvement, but reports no level yet. See [What's changing in v4](#whats-changing-in-v4).
 
 ## What we mean by AI-native
 
@@ -95,26 +95,26 @@ Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice 
 |-----------|---------|--------|
 | "AI Adoption": how much a team uses AI | "AI Delegation & Governance": how a team delegates to agents and governs their output | Designed |
 | AI commit rate as the main AI signal | Governance of agent work (review, verification, maintained configuration) as the main signal; declared AI involvement (agent-authored PRs, issues assigned to agents, co-author trailers) shows where to look | Designed |
-| *(new)* | Missing AI signals reported as unknown, not low | Designed |
+| *(new)* | Missing AI signals reported as unknown, not low | Built |
 | Conventional commits as evidence of human review | Dropped as evidence of review; replaced by review depth relative to PR size | Designed |
 | Test file ratio | New or changed behavior arrives with tests that cover it, and CI test gates; weakened tests are warning signs | Designed |
 | Config file presence | Whether agent configuration is maintained, and whether discipline is enforced by tooling | Designed |
 | Documentation presence | Context engineering: whether the context agents work from is kept current by the team | Designed |
 | *(new)* | Controls that stop agents weakening tests or checks without human approval, looked for as part of governance | Designed |
-| Commits as the unit of analysis | Pull requests as the unit of analysis | Designed |
-| A minimum number of commits per repository | A minimum number of PRs per team; contributor count still isn't used | Designed |
+| Commits as the unit of analysis | Pull requests as the unit of analysis | Built |
+| A minimum number of commits per repository | A minimum number of PRs per team; contributor count still isn't used | Built |
 | Weighted composite scores | A level is a set of conditions a team meets, with no score | Designed |
 | Fixed thresholds | Thresholds start as labeled hypotheses, calibrated for each organization | Designed |
 | *(new)* | Signals that read access can't see reported as unknown, not absent | Designed |
 | Two consecutive 90-day windows to reach the highest level | A 90-day window recomputed monthly, showing the trend | Designed |
 | Not Yet / Integrating / AI-Native | Exploring / Practicing / Sharing | Designed |
 | *(new)* | Comprehension gate: repo signals (human ownership of each area of the code, review depth relative to change size, rework of agent changes, intent artifacts) raise the question; the conversation answers it | Designed |
-| *(new)* | Bot accounts separated from human contributors | Designed |
+| *(new)* | Bot accounts separated from human contributors | Built |
 | One repository = one team | Work grouped by owning team, from CODEOWNERS and GitHub team membership | Designed |
 | *(new)* | System findings reported separately from team findings | Designed |
 | *(new)* | Findings reported as labeled hypotheses; levels provisional until the conversation, recorded as confirmed, revised or disproved | Designed |
 
-*Designed* means decided and documented, not yet in the scanner. Items move to *Built* as they're implemented; until then, the scanner runs the v3 signals.
+*Designed* means decided and documented, not yet in the scanner. *Built* means implemented and tested in the v4 preview (`python -m scanner.v4`); the main scanner still runs the v3 signals. Items move to *Built* only when they're fully implemented and tested.
 
 The full reasoning is in [VISION.md](VISION.md).
 
@@ -143,6 +143,17 @@ python3 -m scanner.cli --batch repos.txt --output results/batch.json --report re
 ```
 
 See [QUICKSTART.md](QUICKSTART.md) for details.
+
+## Running the v4 preview
+
+The v4 preview runs alongside v3. It reports who and what it counted, and the questions that raises, but no level yet.
+
+```bash
+export GITHUB_TOKEN=your_token_here   # or GH_TOKEN; v4 never reads .env
+python3 -m scanner.v4 owner/repo --config aints.toml --report results/v4.md
+```
+
+`aints.toml` lists the accounts that aren't people: `agent_accounts` (agents work under them, so their PRs count as agent-involved) and `machine_accounts` (other automation). This repository's own [aints.toml](aints.toml) lists its agent account.
 
 ## Contributing
 

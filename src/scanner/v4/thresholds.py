@@ -1,0 +1,78 @@
+"""Every v4 threshold, in one place, each with its hypothesis text from SIGNALS.md.
+
+No threshold has been tested against real teams. Each is a starting value, calibrated for each
+organization (DECISIONS.md, decision 21). Change a value here and nowhere else.
+"""
+
+from scanner.v4.models import Threshold
+
+MIN_MERGED_PRS = Threshold(
+    value=10,
+    name="Enough data",
+    source="SIGNALS.md, Enough data",
+    hypothesis="Below a minimum, there's too little work to read any pattern from.",
+    would_prove_wrong=(
+        "Teams below the threshold whose patterns turn out to be clear and stable, or teams "
+        "above it whose readings keep being disproved in conversation."
+    ),
+    question="Not much of your work shows up here. Where does it happen?",
+)
+
+MIN_AGENT_INVOLVED_PRS = Threshold(
+    value=5,
+    name="Declared AI involvement",
+    source="SIGNALS.md, Declared AI involvement",
+    hypothesis=(
+        "Where a team declares AI involvement, Aints knows which work to look at when asking "
+        "how agent work is governed."
+    ),
+    would_prove_wrong=(
+        "Declared involvement that doesn't match how the team actually works (for example, a "
+        "trailer added to every commit by default)."
+    ),
+    question=(
+        "How does your team work with agents day to day, and how much of that shows up in the "
+        "repository?"
+    ),
+)
+
+MAX_UNOWNED_FILE_SHARE = Threshold(
+    value=0.20,
+    name="Team grouping",
+    source="SIGNALS.md, Team grouping",
+    hypothesis=(
+        "Where ownership isn't declared, or names a team that no longer works on that code, "
+        "nobody is clearly responsible for it."
+    ),
+    would_prove_wrong="Ownership is clear and agreed, and recorded somewhere other than GitHub.",
+    question="Some of the code changed this quarter has no named owner. Who looks after it?",
+)
+
+# Definitions, not thresholds: they carry hypothesis text too, so it lives here as well.
+
+PEOPLE_AND_BOTS = Threshold(
+    value=0,
+    name="People and bots",
+    source="SIGNALS.md, People and bots",
+    hypothesis=("Counting bots as people distorts every measure of who reviews and owns the work."),
+    would_prove_wrong=(
+        "Nothing here is a judgment about a team; this is a definition. It's wrong if it "
+        "misclassifies an account, which the team can correct."
+    ),
+    question="Are there accounts here that are really automation?",
+)
+
+BOT_PULL_REQUESTS = Threshold(
+    value=0,
+    name="Pull requests from bots",
+    source="SIGNALS.md, Enough data (open question)",
+    hypothesis=(
+        "Pull requests opened by automation, such as dependency updates, aren't the team's own "
+        "work, so counting them would overstate how much there is to read. This is an open "
+        "question: v4 leaves them out of the minimum and of every rate for now."
+    ),
+    would_prove_wrong=(
+        "Bot pull requests that the team reviews and shapes as closely as its own work."
+    ),
+    question="How does your team handle the pull requests its automation opens?",
+)
