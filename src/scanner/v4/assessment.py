@@ -1,5 +1,5 @@
-"""Builds the v4 assessment: teams, enough data, declared involvement, signal 6, findings, and
-each team's provisional level. Thresholds come from thresholds.py only.
+"""Builds the v4 assessment: teams, enough data, declared involvement, signals 5a and 6,
+findings, and each team's provisional level. Thresholds come from thresholds.py only.
 """
 
 from collections.abc import Iterable
@@ -11,9 +11,10 @@ from scanner.v4.detectors import (
     agent_involvement,
     arrives_with_tests,
     changes_code,
+    ci_ran,
     classify_account,
 )
-from scanner.v4.levels import COUNTING_SIGNALS, not_built, rate_signal, team_level
+from scanner.v4.levels import COUNTING_SIGNALS, not_built, rate_signal, team_level, unknown_signal
 from scanner.v4.models import (
     AccountKind,
     AccountLists,
@@ -21,6 +22,7 @@ from scanner.v4.models import (
     Finding,
     LevelThreshold,
     PullRequest,
+    SignalResult,
     SignalStatus,
     SkeletonAssessment,
     TeamGroup,
@@ -30,6 +32,7 @@ from scanner.v4.models import (
 from scanner.v4.thresholds import (
     BOT_PULL_REQUESTS,
     CHANGES_WITH_TESTS,
+    CI_RAN,
     MAX_UNOWNED_FILE_SHARE,
     MIN_AGENT_INVOLVED_PRS,
     MIN_MERGED_PRS,
@@ -57,7 +60,8 @@ NOT_YET_CHECKED = [
     "Signal 2: Verification of agent work",
     "Signal 3: Controls that stop agents weakening checks",
     "Signal 4: Agent configuration maintained",
-    "Signal 5: Discipline built into tooling",
+    "Signal 5b: Checks required before merging",
+    "Signal 5c: Changes arrive through PRs",
     "Signal 7: Tests weakened alongside code",
     "Signal 8: Ownership spread",
     "Signal 9: Changes small enough to understand",
@@ -177,6 +181,14 @@ def assess(
         findings.extend(_group_findings(group))
 
     cant_see = list(CANT_SEE)
+    ci_unread = [pr for pr in counted if pr.ci_unread]
+    if ci_unread:
+        sources = sorted({name for pr in ci_unread for name in pr.ci_unread})
+        cant_see.append(
+            f"CI results ({' and '.join(sources)}): they couldn't be read on {len(ci_unread)} "
+            "merged PRs. Reading them needs permission to read checks. Where nothing else "
+            "showed that CI ran, whether it did is unknown, not absent."
+        )
     if source.status == "unreadable":
         cant_see.append(
             f"CODEOWNERS: it couldn't be read ({source.error}), so who owns which code is unknown."
@@ -200,11 +212,28 @@ def assess(
 
 
 def _signals(pulls: list, patterns: TestFilePatterns) -> list:
-    """Every counting signal for one team: signal 6 is read, the rest aren't built yet."""
+    """Every counting signal for one team: 5a and 6 are read, the rest aren't built yet."""
     code = [pr for pr in pulls if changes_code(pr, patterns)]
     without = tuple(pr.number for pr in code if not arrives_with_tests(pr, patterns))
-    tests = rate_signal("6", len(code) - len(without), len(code), CHANGES_WITH_TESTS, without)
-    return [tests if key == "6" else not_built(key) for key, _, _ in COUNTING_SIGNALS]
+    built = {
+        "5a": _ci_signal(pulls),
+        "6": rate_signal("6", len(code) - len(without), len(code), CHANGES_WITH_TESTS, without),
+    }
+    return [built.get(key) or not_built(key) for key, _, _ in COUNTING_SIGNALS]
+
+
+def _ci_signal(pulls: list) -> SignalResult:
+    """Signal 5a. If CI couldn't be read on any PR, the signal is unknown: never 0%."""
+    readings = [(pr.number, ci_ran(pr)) for pr in pulls]
+    unknown = [number for number, ran in readings if ran is None]
+    if unknown:
+        return unknown_signal(
+            "5a",
+            f"couldn't read check runs or commit statuses on {len(unknown)} of {len(pulls)} "
+            "merged PRs",
+        )
+    without = tuple(number for number, ran in readings if not ran)
+    return rate_signal("5a", len(pulls) - len(without), len(pulls), CI_RAN, without)
 
 
 def _pr_list(numbers: tuple) -> str:
@@ -261,6 +290,7 @@ def _group_findings(group: TeamGroup) -> list:
                 MIN_MERGED_PRS,
             )
         )
+    findings.extend(_ci_findings(group))
     tests = next(s for s in group.signals if s.key == "6")
     if tests.status is SignalStatus.ASSESSED:
         observation = (
@@ -286,3 +316,31 @@ def _group_findings(group: TeamGroup) -> list:
             )
         )
     return findings
+
+
+def _ci_findings(group: TeamGroup) -> list:
+    ci = next(s for s in group.signals if s.key == "5a")
+    if ci.status is SignalStatus.ASSESSED:
+        observation = (
+            f"CI ran before the merge on {ci.met} of {ci.total} merged PRs "
+            f"({ci.met / ci.total:.0%}): at least one check run or commit status on the final "
+            f"commit. The starting values are {CI_RAN.practicing:.0%} for Practicing and "
+            f"{CI_RAN.sharing:.0%} for Sharing."
+        )
+        if ci.without:
+            observation += (
+                f" CI didn't run on: {_pr_list(ci.without)}. CI that reports somewhere other "
+                "than GitHub reads as CI didn't run, so ask where these were checked."
+            )
+        return [_finding(f"CI ran on merged PRs: {group.name}", observation, CI_RAN)]
+    if ci.status is SignalStatus.UNKNOWN and group.pr_count:
+        return [
+            _finding(
+                f"CI ran on merged PRs, unknown: {group.name}",
+                f"Check runs or commit statuses couldn't be read ({ci.reason}), so whether CI "
+                "ran is unknown, not low. Reading them needs permission to read checks. The "
+                "signal counts neither for nor against the team.",
+                CI_RAN,
+            )
+        ]
+    return []

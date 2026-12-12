@@ -15,6 +15,7 @@ WINDOW_END = datetime(2026, 12, 12, tzinfo=timezone.utc)
 WINDOW = ObservationWindow(start_date=WINDOW_END - timedelta(days=90), end_date=WINDOW_END)
 NO_LISTS = AccountLists(agent_accounts=frozenset(), machine_accounts=frozenset())
 NO_CODEOWNERS = CodeownersSource(status="missing")
+MERGED_AT = WINDOW_END - timedelta(days=1)
 
 
 def pr(
@@ -23,15 +24,23 @@ def pr(
     is_bot: bool = False,
     messages: tuple = ("Fix a bug",),
     files: tuple = ("app.py",),
+    ci_times: tuple | None = None,
+    ci_unread: tuple | None = None,
 ) -> PullRequest:
-    """Build one merged PR inside the test window."""
+    """Build one merged PR inside the test window. Without CI data, its CI wasn't read."""
+    ci = {}
+    if ci_times is not None:
+        ci["ci_times"] = tuple(ci_times)
+    if ci_unread is not None:
+        ci["ci_unread"] = tuple(ci_unread)
     return PullRequest(
         number=number,
         author=author,
         author_is_bot=is_bot,
-        merged_at=WINDOW_END - timedelta(days=1),
+        merged_at=MERGED_AT,
         commit_messages=tuple(messages),
         files=tuple(files),
+        **ci,
     )
 
 
@@ -57,6 +66,26 @@ def _when(value):
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
+def _ci_list(value, key: str) -> Mock:
+    """A paginated list of check runs or statuses, or a permission error if "forbidden"."""
+    if value == "forbidden":
+        return Mock(side_effect=forbidden())
+    items = []
+    for entry in value or []:
+        item = Mock()
+        setattr(item, key, _when(entry[key]))
+        items.append(item)
+    return Mock(return_value=items)
+
+
+def _mock_commit(data: dict) -> Mock:
+    """A Mock shaped like PyGithub's Commit for a PR's final commit, serving its CI."""
+    commit = Mock()
+    commit.get_check_runs = _ci_list(data.get("check_runs"), "started_at")
+    commit.get_statuses = _ci_list(data.get("statuses"), "created_at")
+    return commit
+
+
 def mock_pull(data: dict) -> Mock:
     """A Mock shaped like PyGithub's PullRequest, built from recorded-shape data."""
     pull = Mock()
@@ -65,9 +94,11 @@ def mock_pull(data: dict) -> Mock:
     pull.user.type = data["user"]["type"]
     pull.merged_at = _when(data["merged_at"])
     pull.updated_at = _when(data["updated_at"])
+    pull.head.sha = data.get("head", {}).get("sha", "")
     commits = []
     for entry in data["commits"]:
-        commit = Mock()
+        commit = _mock_commit(data) if entry.get("sha") == pull.head.sha else Mock()
+        commit.sha = entry.get("sha", "")
         commit.commit.message = entry["commit"]["message"]
         commits.append(commit)
     pull.get_commits.return_value = commits
@@ -97,6 +128,8 @@ def mock_repo(recorded: dict, codeowners_error: Exception | None = None) -> Mock
         raise UnknownObjectException(404, {"message": "Not Found"}, None)
 
     repo.get_contents.side_effect = get_contents
+    heads = {p["head"]["sha"]: p for p in recorded["pulls"] if "head" in p}
+    repo.get_commit.side_effect = lambda sha: _mock_commit(heads[sha])
     return repo
 
 

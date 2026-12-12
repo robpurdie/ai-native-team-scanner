@@ -64,6 +64,23 @@ CHANGES_WITH_TESTS = LevelThreshold(
     question=("Here are changes that arrived without tests. How did you know they worked?"),
 )
 
+CI_RAN = LevelThreshold(
+    practicing=0.80,
+    sharing=0.95,
+    name="CI ran on merged PRs",
+    source="SIGNALS.md, 5. Discipline built into tooling (a)",
+    hypothesis=(
+        "A team whose rules are enforced by tooling keeps them; a team whose rules live only in "
+        "documents drifts from them, however good its intentions."
+    ),
+    would_prove_wrong=(
+        "A team that holds to its practices consistently with no enforcement in place."
+    ),
+    question=(
+        "Which of your team's rules would stop a change, and which rely on people remembering?"
+    ),
+)
+
 # Definitions, not thresholds: they carry hypothesis text too, so it lives here as well.
 
 PEOPLE_AND_BOTS = Threshold(
