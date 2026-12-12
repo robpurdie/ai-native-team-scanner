@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 
+from scanner.v4.assessment import area_label, area_people
 from scanner.v4.config import CONFIG_PATTERNS, DOCS_PATTERNS
 from scanner.v4.levels import COUNTING_SIGNALS
 from scanner.v4.models import Level, SkeletonAssessment, TeamGroup, TeamLevel
@@ -78,6 +79,27 @@ def _level_section(group: TeamGroup) -> list:
     return out
 
 
+def _areas_section(result: SkeletonAssessment) -> list:
+    """Each team's areas, with the names of the people counted there (signal 8). No counts."""
+    out = [
+        "## People per area (signal 8)",
+        "",
+        "An area is a path named in CODEOWNERS, or a top-level folder where no CODEOWNERS rule "
+        "names an owner; files at the root form one area. People are the authors of merged PRs "
+        "that changed files there, and everyone who submitted a review on them. Agents, bots and "
+        "deleted accounts never count. If an agent or other automation appears here, add it to "
+        "the configuration.",
+        "",
+    ]
+    for group in result.groups:
+        if not group.areas:
+            continue
+        out += [f"### {group.name}", ""]
+        out += [f"- {area_label(area)}: {area_people(area)}" for area in group.areas]
+        out.append("")
+    return out
+
+
 def render(result: SkeletonAssessment) -> str:
     """The whole report as markdown."""
     lists = result.account_lists
@@ -98,10 +120,14 @@ def render(result: SkeletonAssessment) -> str:
         f"- **Counted as people:** {_names(result.people)}",
         f"- **Agent accounts:** {_names(result.agents)}",
         f"- **Other bots:** {_names(result.bots)}",
+    ]
+    if result.deleted_accounts:
+        out.append("- **Deleted accounts, not counted as people:** a deleted account")
+    out += [
         "",
-        "People are the authors of merged pull requests. Agents and bots are never counted as "
-        "people. If an agent or other automation appears among the people, add it to the "
-        "configuration.",
+        "People are the authors and reviewers of merged pull requests. Agents and bots are "
+        "never counted as people. If an agent or other automation appears among the people, add "
+        "it to the configuration.",
         "",
         f"Agent accounts from the configuration: {_names(lists.configured_agent_accounts)}. "
         f"Built in: {_names(built_in)}. Other machine accounts from the configuration: "
@@ -161,6 +187,7 @@ def render(result: SkeletonAssessment) -> str:
         "tests. Add patterns as `test_patterns` in the configuration.",
         "",
     ]
+    out += _areas_section(result)
 
     out += ["## Findings", ""]
     for finding in result.findings:

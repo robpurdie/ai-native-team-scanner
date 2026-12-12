@@ -1,6 +1,6 @@
 """v4: reading CODEOWNERS (SIGNALS.md, Team grouping)."""
 
-from scanner.v4.codeowners import owners_for, parse_codeowners
+from scanner.v4.codeowners import owners_for, parse_codeowners, rule_for
 
 
 def rules(text):
@@ -93,3 +93,17 @@ class TestOwnersFor:
     def test_double_star_inside_a_pattern(self):
         parsed = rules("/docs/** @writers\n")
         assert owners_for("docs/a/b/c.md", parsed) == ("@writers",)
+
+
+class TestRuleFor:
+    def test_last_matching_rule_wins(self):
+        parsed = rules("* @all\n/payments/ @payments\n")
+        assert rule_for("payments/x.py", parsed).pattern == "/payments/"
+        assert rule_for("other/x.py", parsed).pattern == "*"
+
+    def test_no_match_is_none(self):
+        assert rule_for("src/x.py", rules("/docs/ @writers\n")) is None
+
+    def test_returns_a_matching_rule_with_no_owners(self):
+        rule = rule_for("vendor/lib.js", rules("* @all\n/vendor/\n"))
+        assert rule.pattern == "/vendor/" and rule.owners == ()
