@@ -19,6 +19,7 @@ PROTECTED_EDIT_RULES = [
     "Edit(/pyproject.toml)",
     "Edit(/.env.agent)",
     "Edit(/.claude/**)",
+    "Edit(/.pre-commit-config.yaml)",
 ]
 
 DENIED_PASSWORD_MANAGER_RULES = ["Bash(op)", "Bash(op *)"]
@@ -44,7 +45,8 @@ class TestPermissions:
         assert rule in settings["permissions"]["deny"]
 
     @pytest.mark.parametrize(
-        "path", ["tests", ".github/workflows", "scripts/", "pyproject.toml", ".env"]
+        "path",
+        ["tests", ".github/workflows", "scripts/", "pyproject.toml", ".env", ".pre-commit-config"],
     )
     def test_protected_paths_are_never_pre_approved(self, settings, path):
         allowed = settings["permissions"].get("allow", [])
