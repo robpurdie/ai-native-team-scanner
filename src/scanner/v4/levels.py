@@ -55,6 +55,12 @@ def unknown_signal(key: str, reason: str) -> SignalResult:
     return SignalResult(key, name, dimension, SignalStatus.UNKNOWN, reason=reason)
 
 
+def assessed_signal(key: str, level: Level, detail: str) -> SignalResult:
+    """A built signal read as a level, not as a share of PRs (signal 4)."""
+    name, dimension = _SIGNALS[key]
+    return SignalResult(key, name, dimension, SignalStatus.ASSESSED, level, detail=detail)
+
+
 def rate_signal(
     key: str, met: int, total: int, threshold: LevelThreshold, without: tuple = ()
 ) -> SignalResult:

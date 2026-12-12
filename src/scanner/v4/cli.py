@@ -17,8 +17,8 @@ from github import Auth, Github
 
 from scanner.models import ObservationWindow
 from scanner.v4.assessment import assess
-from scanner.v4.config import load_account_lists, load_test_patterns
-from scanner.v4.github_source import fetch_codeowners, fetch_merged_prs
+from scanner.v4.config import load_account_lists, load_agent_config_patterns, load_test_patterns
+from scanner.v4.github_source import fetch_agent_config, fetch_codeowners, fetch_merged_prs
 from scanner.v4.reporter import render
 
 WINDOW_DAYS = 90
@@ -48,7 +48,10 @@ def main(
     parser.add_argument(
         "--config",
         "-c",
-        help="TOML file listing agent_accounts, machine_accounts and test_patterns",
+        help=(
+            "TOML file listing agent_accounts, machine_accounts, test_patterns and "
+            "agent_config_patterns"
+        ),
     )
     args = parser.parse_args(argv)
 
@@ -63,6 +66,7 @@ def main(
     try:
         lists = load_account_lists(args.config)
         test_patterns = load_test_patterns(args.config)
+        config_patterns = load_agent_config_patterns(args.config)
     except (OSError, ValueError) as error:
         print(f"Can't read the configuration: {error}", file=sys.stderr)
         return 2
@@ -73,11 +77,22 @@ def main(
         repo = client_factory(token).get_repo(args.repo)
         pulls = fetch_merged_prs(repo, window)
         source = fetch_codeowners(repo)
+        agent_config = fetch_agent_config(repo, config_patterns)
     except Exception as error:  # report any GitHub failure plainly, then stop
         print(f"Error reading {args.repo} from GitHub: {error}", file=sys.stderr)
         return 1
 
-    text = render(assess(repo.full_name, window, pulls, source, lists, test_patterns))
+    result = assess(
+        repo.full_name,
+        window,
+        pulls,
+        source,
+        lists,
+        test_patterns,
+        agent_config_patterns=config_patterns,
+        agent_config=agent_config,
+    )
+    text = render(result)
     if args.report:
         path = Path(args.report)
         path.parent.mkdir(parents=True, exist_ok=True)
