@@ -5,6 +5,14 @@ All notable changes to the AI-Native Team Scanner will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **v4 preview command** (`python -m scanner.v4 owner/repo`), alongside v3, which is unchanged (#28). For one repository it fetches the PRs merged in the last 90 days, separates people from agents and other bots (GitHub's bot flag, `[bot]` names, configured `agent_accounts` and `machine_accounts`, and a short built-in list of known agent accounts), groups PRs by CODEOWNERS, and reports "not enough data" below 10 merged PRs and AI Delegation & Governance as "unknown, not low" below 5 agent-involved PRs. Malformed CODEOWNERS lines are reported. Findings are written as observation, hypothesis, what would prove it wrong, and question; the report separates what the scan can't see from what this version doesn't check yet, and says "No level yet"
+- All v4 thresholds live in `src/scanner/v4/thresholds.py`, each with its hypothesis text from SIGNALS.md
+- `aints.toml`: this repository's v4 configuration, listing its agent account
+- v4 reads the GitHub token only from the environment (`GITHUB_TOKEN`, then `GH_TOKEN`), never from `.env`
+
 ## [3.2.0] - 2026-03-30
 
 ### Added
