@@ -73,3 +73,38 @@ def ci_ran(pr: PullRequest) -> bool | None:
     if any(when is not None and when <= pr.merged_at for when in pr.ci_times):
         return True
     return None if pr.ci_unread else False
+
+
+# Signal 2 outcomes. Skipped and neutral neither pass nor fail; anything else that isn't a
+# success (failure, error, cancelled, timed out, action required, stale) fails.
+PASSING_OUTCOMES = frozenset({"success"})
+NEUTRAL_OUTCOMES = frozenset({"skipped", "neutral"})
+
+
+def _deciding_results(pr: PullRequest) -> list:
+    """Per check (source and name), the latest run that started at or before the merge."""
+    latest: dict = {}
+    for result in pr.ci_results:
+        if result.started_at is None or result.started_at > pr.merged_at:
+            continue  # started after the merge: a re-run there doesn't count
+        key = (result.source, result.name)
+        if key not in latest or result.started_at >= latest[key].started_at:
+            latest[key] = result
+    return list(latest.values())
+
+
+def checks_passed(pr: PullRequest) -> bool | None:
+    """Whether checks on the final commit ran and passed before the merge (signal 2).
+
+    Passed: no check's deciding run failed or was still running at the merge, and at least one
+    passed. None (unknown) when a source couldn't be read and nothing readable failed.
+    """
+    outcomes = []
+    for result in _deciding_results(pr):
+        finished = result.completed_at is not None and result.completed_at <= pr.merged_at
+        outcomes.append(result.outcome if finished else "running")
+    if any(o not in PASSING_OUTCOMES | NEUTRAL_OUTCOMES for o in outcomes):
+        return False
+    if pr.ci_unread:
+        return None
+    return any(o in PASSING_OUTCOMES for o in outcomes)

@@ -102,6 +102,8 @@ def _delegation_unknown_reason(results: dict, agent_involved_count: int) -> str:
         return ""
     if review is SignalStatus.NOT_BUILT and verification is SignalStatus.NOT_BUILT:
         return "signals 1 and 2 are not yet checked by this version"
+    if review is SignalStatus.NOT_BUILT:
+        return "signal 2 can't be seen, and signal 1 is not yet checked by this version"
     return "neither signal 1 nor signal 2 can be seen"
 
 
