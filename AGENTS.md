@@ -13,6 +13,8 @@ teams, and decide where to focus their coaching. See README.md and VISION.md.
 
 ## Where Things Stand
 
+- **The GitHub repository is `robpurdie/ai-native-team-scanner`.** The local folder is named
+  `Aints`; use the repository name for `gh` commands and scans.
 - **The docs describe v4; the code implements v3.** README.md, VISION.md, DECISIONS.md,
   MATURITY_MODEL.md, SIGNALS.md and METHODOLOGY.md are v4. The scanner, QUICKSTART.md and
   ARCHITECTURE.md still reflect v3.

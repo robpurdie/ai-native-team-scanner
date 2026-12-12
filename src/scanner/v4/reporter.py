@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 
-from scanner.v4.assessment import area_label, area_people
+from scanner.v4.assessment import SHARED_READING, area_label, area_people, path_list
 from scanner.v4.config import CONFIG_PATTERNS, DOCS_PATTERNS
 from scanner.v4.levels import COUNTING_SIGNALS
 from scanner.v4.models import Level, SkeletonAssessment, TeamGroup, TeamLevel
@@ -42,6 +42,8 @@ def _signal(key: str, signals: dict) -> str:
         text += f" ({result.met} of {result.total}, {result.met / result.total:.0%})"
     elif result.reason:
         text += f" ({result.reason})"
+    elif result.detail:
+        text += f" ({result.detail})"
     return text
 
 
@@ -98,6 +100,41 @@ def _areas_section(result: SkeletonAssessment) -> list:
         out += [f"- {area_label(area)}: {area_people(area)}" for area in group.areas]
         out.append("")
     return out
+
+
+def _agent_config_section(result: SkeletonAssessment) -> list:
+    """What signal 4 looked for and found, and who was counted. Names only, no counts."""
+    reading, patterns = result.agent_config, result.agent_config_patterns
+    if reading is None or patterns is None:
+        return []
+    found = {
+        "found": path_list(reading.source.paths),
+        "missing": "none",
+        "unreadable": f"unknown: the file list couldn't be read ({reading.source.error})",
+    }.get(reading.source.status, "not read")
+    prs = ", ".join(f"#{n}" for n in reading.pr_numbers) or "none"
+    people = ", ".join(f"`{n}`" for n in reading.people) or "none"
+    if reading.deleted:
+        people += ", and a deleted account, not counted"
+    if not reading.complete:
+        people += " (reviews on some of these PRs couldn't be read)"
+    return [
+        "## How agent configuration was found (signal 4)",
+        "",
+        f"{SHARED_READING} Agent configuration is any file matching these patterns. A merged PR "
+        "changed it if it added, changed or removed one. People are the authors of those PRs and "
+        "everyone who approved one. Agents, bots and deleted accounts never count.",
+        "",
+        f"- **Built in:** {_patterns(patterns.builtin)}",
+        f"- **Added by the configuration:** {_patterns(patterns.configured)}",
+        f"- **Found in the repository (default branch, now):** {found}",
+        f"- **Merged PRs that changed it:** {prs}",
+        f"- **People who wrote or approved them:** {people}",
+        "",
+        "If your agents work from files at other paths, they read as never changed. Add the paths "
+        "as `agent_config_patterns` in the configuration.",
+        "",
+    ]
 
 
 def render(result: SkeletonAssessment) -> str:
@@ -187,6 +224,7 @@ def render(result: SkeletonAssessment) -> str:
         "tests. Add patterns as `test_patterns` in the configuration.",
         "",
     ]
+    out += _agent_config_section(result)
     out += _areas_section(result)
 
     out += ["## Findings", ""]

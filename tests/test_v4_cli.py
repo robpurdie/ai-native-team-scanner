@@ -111,6 +111,40 @@ class TestMain:
         assert code == 2
         assert "test_patterns" in capsys.readouterr().err
 
+    def test_config_adds_agent_config_patterns(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setenv("GITHUB_TOKEN", "t")
+        config = tmp_path / "aints.toml"
+        config.write_text('agent_config_patterns = ["ai/"]\n')
+        code = cli.main(
+            ["example-org/example-repo", "--config", str(config)],
+            client_factory=Mock(return_value=fake_client()),
+            now=WINDOW_END,
+        )
+        assert code == 0
+        out = capsys.readouterr().out
+        line = next(line for line in out.splitlines() if "Added by the configuration" in line)
+        assert "`ai/`" in line
+
+    def test_reads_agent_configuration_from_the_repository(self, monkeypatch, capsys):
+        monkeypatch.setenv("GITHUB_TOKEN", "t")
+        code = cli.main(
+            ["example-org/example-repo"],
+            client_factory=Mock(return_value=fake_client()),
+            now=WINDOW_END,
+        )
+        assert code == 0
+        out = capsys.readouterr().out
+        line = next(line for line in out.splitlines() if "Found in the repository" in line)
+        assert "`AGENTS.md`" in line
+
+    def test_bad_agent_config_patterns_are_an_error(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setenv("GITHUB_TOKEN", "t")
+        config = tmp_path / "aints.toml"
+        config.write_text("agent_config_patterns = 1\n")
+        code = cli.main(["o/r", "--config", str(config)], client_factory=Mock())
+        assert code == 2
+        assert "agent_config_patterns" in capsys.readouterr().err
+
     def test_github_error_is_reported(self, monkeypatch, capsys):
         monkeypatch.setenv("GITHUB_TOKEN", "t")
         client = Mock()

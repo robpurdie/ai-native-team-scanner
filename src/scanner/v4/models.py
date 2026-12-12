@@ -196,8 +196,58 @@ class TestFilePatterns:
 
 
 @dataclass(frozen=True)
+class AgentConfigPatterns:
+    """Gitignore-style patterns that find agent configuration (signal 4): built in, plus any from
+    the configuration.
+    """
+
+    builtin: tuple
+    configured: tuple = ()
+
+    @property
+    def all(self) -> tuple:
+        """Every pattern used, built-in first."""
+        return self.builtin + self.configured
+
+
+@dataclass(frozen=True)
+class AgentConfigSource:
+    """Agent configuration on the default branch now.
+
+    status: "found", "missing" (none of the patterns matched), "unreadable" (the file list couldn't
+    be read whole) or "not read" (the scan didn't look).
+    paths: the files that matched, sorted.
+    """
+
+    status: str
+    paths: tuple = ()
+    error: str = ""
+
+
+@dataclass(frozen=True)
+class AgentConfigReading:
+    """Signal 4, read once for the whole repository and shared by every team in it.
+
+    pr_numbers: merged PRs in the window that changed agent configuration.
+    people: their human authors and the humans who approved one, sorted.
+    complete: False when reviews couldn't be read on one of them, so there may be more people.
+    unread: how many of them had reviews that couldn't be read.
+    deleted: a deleted account authored or approved one of them.
+    """
+
+    source: AgentConfigSource
+    pr_numbers: tuple = ()
+    people: tuple = ()
+    complete: bool = True
+    unread: int = 0
+    deleted: bool = False
+
+
+@dataclass(frozen=True)
 class SignalResult:
-    """One counting signal for one team. `without` lists the PRs that didn't meet it."""
+    """One counting signal for one team. `without` lists the PRs that didn't meet it. `detail`
+    describes an assessed signal that isn't read as a share of PRs.
+    """
 
     key: str
     name: str
@@ -208,6 +258,7 @@ class SignalResult:
     total: int = 0
     without: tuple = ()
     reason: str = ""
+    detail: str = ""
 
 
 @dataclass(frozen=True)
@@ -295,3 +346,5 @@ class SkeletonAssessment:
     not_yet_checked: list
     test_patterns: TestFilePatterns
     deleted_accounts: bool = False  # a deleted account authored or reviewed a counted PR
+    agent_config: AgentConfigReading | None = None
+    agent_config_patterns: AgentConfigPatterns | None = None

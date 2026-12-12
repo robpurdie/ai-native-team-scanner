@@ -10,3 +10,8 @@ machine_accounts = []
 # Test files the built-in patterns miss, for signal 6 (changes arrive with tests). Gitignore-style.
 # The report lists every pattern it used. See SIGNALS.md, "6. Changes arrive with tests".
 # test_patterns = []
+
+# Agent instructions and settings the built-in paths miss, for signal 4 (agent configuration
+# maintained). Gitignore-style. The report lists every path it looked for.
+# See SIGNALS.md, "4. Agent configuration maintained".
+# agent_config_patterns = []
