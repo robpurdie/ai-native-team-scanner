@@ -296,6 +296,16 @@ your SSH key.
 To check it worked, ask the agent to run `gh api user --jq .login`. It should print the agent's
 account name.
 
+**Install the Claude Code command-line tool:** the script runs `claude`, so the command-line
+tool must be installed and on your `PATH`. The VS Code extension carries its own copy, which
+isn't on `PATH`, so having the extension isn't enough. To check, run `claude --version` in a
+terminal. If the command isn't found, the usual fix is to add `~/.local/bin`, where the
+installer puts it, to your `PATH` in `~/.zshrc`:
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
+source ~/.zshrc
+```
+
 **Set up the token:** keep the token in your password manager as the record, then copy it into
 the token file yourself:
 ```bash
