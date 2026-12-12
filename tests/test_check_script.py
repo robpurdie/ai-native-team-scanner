@@ -1,12 +1,18 @@
-"""Tests for scripts/check.sh's virtualenv guard.
+"""Tests for scripts/check.sh.
 
-Run outside a virtualenv, check.sh would audit and test whatever Python is on the PATH, not the
-project's environment. So it stops early with a clear message, except in CI, which sets CI=true
-and installs dependencies into its own Python.
+Virtualenv guard: run outside a virtualenv, check.sh would audit and test whatever Python is on
+the PATH, not the project's environment. So it stops early with a clear message, except in CI,
+which sets CI=true and installs dependencies into its own Python.
+
+Test integrity, local vs CI: the pre-push hook calls check.sh --local, which only warns about
+weakened tests, because the label that approves them can only go on a pushed PR. Without --local,
+and always in CI, the check blocks.
 """
 
 import os
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -73,3 +79,133 @@ def test_label_approval_runs_first_and_fails_closed_without_a_pr(tmp_path):
 def test_label_approval_is_skipped_without_the_label(tmp_path):
     result = run_check(tmp_path, CI="true")
     assert "==> label approval" not in result.stdout
+
+
+# --- Test integrity: warns before a push with --local, blocks without it and always in CI ---
+
+TOOLS = ("black", "isort", "flake8", "mypy", "bandit", "pip-audit", "pytest")
+GIT_CONFIG = ("user.name=test", "user.email=test@example.com", "commit.gpgsign=false")
+GIT = ("git", *(arg for setting in GIT_CONFIG for arg in ("-c", setting)))
+
+
+def _git(repo, *args):
+    subprocess.run([*GIT, *args], cwd=repo, check=True, capture_output=True, text=True)
+
+
+def weakened_repo(tmp_path):
+    """A throwaway repo with check.sh, whose last commit removes a test function."""
+    repo = tmp_path / "repo"
+    (repo / "scripts").mkdir(parents=True)
+    for name in ("check.sh", "check_test_integrity.py", "check_label_approval.py"):
+        shutil.copy2(REPO / "scripts" / name, repo / "scripts" / name)
+    (repo / "tests").mkdir()
+    test_file = repo / "tests" / "test_x.py"
+    test_file.write_text(
+        "def test_kept():\n    assert True\n\n\ndef test_old():\n    assert True\n"
+    )
+    _git(repo, "init", "-q")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "base")
+    _git(repo, "tag", "base")
+    test_file.write_text("def test_kept():\n    assert True\n")
+    _git(repo, "commit", "-q", "-am", "remove a test")
+    return repo
+
+
+def run_check_in(repo, tmp_path, *args, failing=None, **env_overrides):
+    """Run check.sh in `repo` with every tool stubbed to pass, except `failing`, which exits 3.
+
+    The real check_test_integrity.py runs, on the stub `python` that points at this Python.
+    """
+    stub_dir = tmp_path / "bin"
+    stub_dir.mkdir()
+    for tool in TOOLS:
+        stub = stub_dir / tool
+        code = STUB_EXIT if tool == failing else 0
+        stub.write_text(f"#!/usr/bin/env bash\nexit {code}\n")
+        stub.chmod(0o755)
+    (stub_dir / "python").symlink_to(sys.executable)
+
+    dropped = (
+        "VIRTUAL_ENV",
+        "CI",
+        "GITHUB_ACTIONS",
+        "TEST_CHANGES_APPROVED",
+        "PR_NUMBER",
+        "GITHUB_EVENT_PATH",
+        "GITHUB_REPOSITORY",
+    )
+    env = {k: v for k, v in os.environ.items() if k not in dropped}
+    env["PATH"] = f"{stub_dir}{os.pathsep}{env['PATH']}"
+    env["BASE_REF"] = "base"
+    env.update(env_overrides)
+    return subprocess.run(
+        ["bash", str(repo / "scripts" / "check.sh"), *args],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+def test_local_flag_warns_about_weakened_tests_and_passes(tmp_path):
+    repo = weakened_repo(tmp_path)
+    result = run_check_in(repo, tmp_path, "--local", VIRTUAL_ENV="venv")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "test removed: test_old" in result.stdout
+    assert "CI will block" in result.stdout
+    assert "==> pytest" in result.stdout
+
+
+def test_without_local_flag_weakened_tests_block(tmp_path):
+    repo = weakened_repo(tmp_path)
+    result = run_check_in(repo, tmp_path, VIRTUAL_ENV="venv")
+    assert result.returncode != 0
+    assert "test removed: test_old" in result.stdout
+    assert "==> pytest" not in result.stdout
+
+
+def test_ci_blocks_weakened_tests(tmp_path):
+    repo = weakened_repo(tmp_path)
+    result = run_check_in(repo, tmp_path, CI="true")
+    assert result.returncode != 0
+    assert "test removed: test_old" in result.stdout
+    assert "==> pytest" not in result.stdout
+
+
+def test_ci_blocks_weakened_tests_even_with_local_flag(tmp_path):
+    repo = weakened_repo(tmp_path)
+    result = run_check_in(repo, tmp_path, "--local", CI="true")
+    assert result.returncode != 0
+    assert "ignored in CI" in result.stdout
+    assert "==> pytest" not in result.stdout
+
+
+def test_github_actions_blocks_weakened_tests_even_with_local_flag(tmp_path):
+    repo = weakened_repo(tmp_path)
+    result = run_check_in(repo, tmp_path, "--local", VIRTUAL_ENV="venv", GITHUB_ACTIONS="true")
+    assert result.returncode != 0
+    assert "ignored in CI" in result.stdout
+    assert "==> pytest" not in result.stdout
+
+
+def test_local_flag_still_fails_on_another_check_before_integrity(tmp_path):
+    repo = weakened_repo(tmp_path)
+    result = run_check_in(repo, tmp_path, "--local", failing="flake8", VIRTUAL_ENV="venv")
+    assert result.returncode == STUB_EXIT
+
+
+def test_local_flag_still_fails_on_a_check_after_integrity(tmp_path):
+    repo = weakened_repo(tmp_path)
+    result = run_check_in(repo, tmp_path, "--local", failing="pytest", VIRTUAL_ENV="venv")
+    assert "CI will block" in result.stdout
+    assert result.returncode == STUB_EXIT
+
+
+def test_unknown_argument_fails_before_any_check(tmp_path):
+    repo = weakened_repo(tmp_path)
+    result = run_check_in(repo, tmp_path, "--warn", VIRTUAL_ENV="venv")
+    assert result.returncode != 0
+    assert result.returncode != STUB_EXIT
+    assert "==> black" not in result.stdout
