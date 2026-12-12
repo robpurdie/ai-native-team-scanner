@@ -3,7 +3,8 @@
 # Run it from the repository root, in the project's virtual environment.
 #
 # BASE_REF: the branch to compare with for the test-integrity check (default: origin/main).
-# TEST_CHANGES_APPROVED=true: a human has applied the 'approved: test changes' PR label.
+# TEST_CHANGES_APPROVED=true: the 'approved: test changes' PR label is on the PR. Before anything
+#   else, scripts/check_label_approval.py confirms a human applied it, not the agent or a bot.
 set -euo pipefail
 
 # Outside a virtualenv these checks would audit and test whatever Python is on the PATH, not the
@@ -16,7 +17,10 @@ fi
 
 BASE_REF="${BASE_REF:-origin/main}"
 APPROVED_FLAG=""
-if [ "${TEST_CHANGES_APPROVED:-false}" = "true" ]; then APPROVED_FLAG="--approved"; fi
+if [ "${TEST_CHANGES_APPROVED:-false}" = "true" ]; then
+  echo "==> label approval"; python scripts/check_label_approval.py
+  APPROVED_FLAG="--approved"
+fi
 
 echo "==> black";          black --check src tests scripts
 echo "==> isort";          isort --check-only src tests scripts
