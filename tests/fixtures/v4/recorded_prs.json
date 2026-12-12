@@ -1,0 +1,58 @@
+{
+  "_note": "Fake PR data in the shape the GitHub REST API returns (pulls, their commits and files). Made up for tests; never fetched.",
+  "repository": "example-org/example-repo",
+  "codeowners": {
+    "path": ".github/CODEOWNERS",
+    "text": "# Owners\n* @example-org/platform\n/payments/ @example-org/payments\n"
+  },
+  "pulls": [
+    {
+      "number": 103,
+      "user": {"login": "dependabot[bot]", "type": "Bot"},
+      "merged_at": "2026-12-01T10:00:00Z",
+      "updated_at": "2026-12-01T10:00:00Z",
+      "commits": [{"commit": {"message": "Bump requests from 2.31.0 to 2.32.0"}}],
+      "files": [{"filename": "requirements.txt"}]
+    },
+    {
+      "number": 102,
+      "user": {"login": "agent-example", "type": "User"},
+      "merged_at": "2026-11-20T09:00:00Z",
+      "updated_at": "2026-11-20T09:00:00Z",
+      "commits": [{"commit": {"message": "Add refund endpoint\n\nCo-Authored-By: Claude <noreply@anthropic.com>"}}],
+      "files": [{"filename": "payments/refunds.py"}, {"filename": "tests/test_refunds.py"}]
+    },
+    {
+      "number": 101,
+      "user": {"login": "alice", "type": "User"},
+      "merged_at": "2026-11-10T09:00:00Z",
+      "updated_at": "2026-11-10T09:00:00Z",
+      "commits": [{"commit": {"message": "Fix rounding with Copilot help"}}],
+      "files": [{"filename": "payments/rounding.py"}]
+    },
+    {
+      "number": 100,
+      "user": {"login": "bob", "type": "User"},
+      "merged_at": null,
+      "updated_at": "2026-11-05T09:00:00Z",
+      "commits": [{"commit": {"message": "Closed without merging"}}],
+      "files": [{"filename": "README.md"}]
+    },
+    {
+      "number": 99,
+      "user": {"login": "bob", "type": "User"},
+      "merged_at": "2026-10-01T09:00:00Z",
+      "updated_at": "2026-10-01T09:00:00Z",
+      "commits": [{"commit": {"message": "Update docs\n\n- Clarify setup\n- Add examples\n- Explain configuration in detail"}}],
+      "files": [{"filename": "docs/setup.md"}]
+    },
+    {
+      "number": 50,
+      "user": {"login": "carol", "type": "User"},
+      "merged_at": "2026-08-01T09:00:00Z",
+      "updated_at": "2026-08-01T09:00:00Z",
+      "commits": [{"commit": {"message": "Old change, outside the window"}}],
+      "files": [{"filename": "app.py"}]
+    }
+  ]
+}

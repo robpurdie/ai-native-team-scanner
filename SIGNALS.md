@@ -1,7 +1,8 @@
 # Signals: What Aints Looks For, and Why
 
-> **Status:** This is the v4 design. It's documented, not yet built: the scanner still runs the
-> v3 signals. The reasoning behind each choice is in [DECISIONS.md](DECISIONS.md), cited below
+> **Status:** This is the v4 design. Only "Before any signal" is built so far, in the v4 preview
+> (`python -m scanner.v4`); the numbered signals aren't built yet, and the main scanner still runs
+> the v3 signals. The reasoning behind each choice is in [DECISIONS.md](DECISIONS.md), cited below
 > by number (for example, "decision 9").
 
 Aints reads the evidence teams leave in their GitHub repositories. This document lists every
@@ -96,6 +97,12 @@ Exploring on it.
 - **Starting threshold:** none; this is a definition.
 - **Can read access see it?** *Yes* for accounts GitHub marks as bots. Machine accounts that look
   like people need the organization's list.
+- **Agents and other automation:** the organization's list names two kinds of machine account.
+  **Agent accounts** are accounts AI agents work under: never people, and their PRs are
+  agent-involved. **Other machine accounts** are automation such as release tools: never people,
+  and not agent work. Aints also recognizes a short built-in list of known agent accounts, such as
+  GitHub's Copilot coding agent. An agent account missing from both lists is counted as a person,
+  so every report lists who it counted as people, by name.
 
 ### Enough data
 
@@ -109,6 +116,11 @@ Exploring on it.
 - **Question for the conversation:** "Not much of your work shows up here. Where does it happen?"
 - **Starting threshold:** at least **10 merged PRs** in the window. Fewer, and the team is
   reported as "not enough data", with no level.
+- **Open question: pull requests from bots.** PRs opened by bots that aren't agents, such as
+  dependency updates, are left out of the 10-PR minimum and out of every signal's rates, and the
+  report gives their number separately. The docs didn't settle this; it's the starting choice,
+  to be tested. It would be wrong if teams review and shape their bot PRs as closely as their own
+  work, so that leaving them out hides real practice.
 - **Can read access see it?** *Yes.*
 
 ### Declared AI involvement
