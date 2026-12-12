@@ -8,6 +8,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 
 
@@ -162,3 +164,46 @@ class TestCoverageRatchet:
         head.write_text('{"totals": {"percent_covered": 75.0}}')
         assert ratchet.main([str(base), str(head)]) == 1
         assert ratchet.main([str(base), str(head), "--approved"]) == 0
+
+
+class TestWarnMode:
+    """The pre-push hook warns instead of blocking; CI always blocks.
+
+    A label can only go on a PR, and a PR needs a pushed branch, so blocking before the push
+    would stop every legitimate test change. CI and the human label are the real control, so
+    --warn is refused wherever CI or GITHUB_ACTIONS is true.
+    """
+
+    WEAKENING = diff_for("tests/test_x.py", removed=["def test_old():"])
+
+    @pytest.fixture(autouse=True)
+    def _outside_ci(self, monkeypatch):
+        monkeypatch.delenv("CI", raising=False)
+        monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+
+    def test_warn_lists_violations_and_passes(self, capsys):
+        assert integrity.main(["--diff-text", self.WEAKENING, "--warn"]) == 0
+        out = capsys.readouterr().out
+        assert "test removed: test_old" in out
+        assert "CI will block" in out
+        assert "until a human applies the 'approved: test changes' label" in out
+
+    def test_warn_without_violations_passes_quietly(self, capsys):
+        diff = diff_for("tests/test_x.py", added=["def test_new():"])
+        assert integrity.main(["--diff-text", diff, "--warn"]) == 0
+        out = capsys.readouterr().out
+        assert "no weakened tests" in out
+        assert "CI will block" not in out
+
+    def test_warn_is_refused_when_ci_is_true(self, monkeypatch, capsys):
+        monkeypatch.setenv("CI", "true")
+        assert integrity.main(["--diff-text", self.WEAKENING, "--warn"]) == 1
+        assert "ignored in CI" in capsys.readouterr().out
+
+    def test_warn_is_refused_when_github_actions_is_true(self, monkeypatch, capsys):
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+        assert integrity.main(["--diff-text", self.WEAKENING, "--warn"]) == 1
+        assert "ignored in CI" in capsys.readouterr().out
+
+    def test_without_warn_still_blocks_outside_ci(self):
+        assert integrity.main(["--diff-text", self.WEAKENING]) == 1
