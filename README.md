@@ -74,19 +74,19 @@ Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice 
 
 | Practice | Status | Notes |
 |----------|--------|-------|
-| Discipline built into tooling | Met | `main` is protected: changes need a PR and passing CI. Pre-commit and pre-push hooks run the same checks as CI (`scripts/check.sh`). |
-| Agents can't silently weaken tests | Met, with a known gap | CI blocks deleted or skipped tests, removed assertions, lowered thresholds and coverage drops. A human must approve exceptions with a PR label. Agents act under the owner's GitHub identity, so they could technically apply that label. |
-| Agent output reviewed | Unknown to Aints | All changes are agent work, merged through PRs the owner reads before merging. But agents act under the owner's GitHub identity, so those reviews aren't recorded as reviews, and Aints can't tell agent work from human approval. By its own [signals](SIGNALS.md#1-human-review-of-agent-work), this is unknown. |
+| Discipline built into tooling | Met | `main` is protected: changes need a PR, passing CI and an approval from someone other than whoever pushed last. Pre-commit and pre-push hooks run the same checks as CI (`scripts/check.sh`). |
+| Agents can't silently weaken tests | Met, with known gaps | CI blocks deleted or skipped tests, removed assertions, lowered thresholds and coverage drops. A human must approve exceptions with a PR label, and CI fails unless a human, not the agent account or a bot, applied it most recently. Gaps: the owner can bypass the rules, and agent work started outside `scripts/agent.sh` goes up as the owner. See [DEVELOPMENT.md](DEVELOPMENT.md#protecting-tests). |
+| Agent output reviewed | Met from #24 on | From PR #24 on, agent PRs are authored by the agent's own account (`agent-robpurdie`) and approved by the owner before merging, and the "Protect main" ruleset requires that approval. Earlier agent work went up under the owner's identity, so by its own [signals](SIGNALS.md#1-human-review-of-agent-work) Aints can't tell it from human work: unknown. Gaps: the owner can bypass the ruleset, and agent work started outside `scripts/agent.sh` still goes up as the owner. |
 | Small, reviewable changes | Met | Trunk-based development with short-lived branches. |
 | Context kept current | Met | [AGENTS.md](AGENTS.md) is the working agreement for every agent; [DECISIONS.md](DECISIONS.md) records what was decided and why. |
-| Declared AI involvement | Met | Commits carry co-author trailers naming the agent. |
+| Declared AI involvement | Met | Commits carry co-author trailers naming the agent. From #24 on, agent PRs are also authored by the agent's own account. |
 | Agent configuration enforced, not just written | Partly met | For Claude Code only: [`.claude/settings.json`](.claude/settings.json) makes it ask before editing tests, CI, scripts or `pyproject.toml`, keeps it from reading `.env`, and keeps links to AI tools out of its commits and PRs. The ask rule is tested and holds in default and Auto modes. A test fails CI if the rules are removed. Other agents still follow AGENTS.md as written rules only, and the rules cover Claude Code's file tools, not shell commands it runs. |
 | Every interpretation labeled as a hypothesis | Met | Every signal in [SIGNALS.md](SIGNALS.md) is labeled as a hypothesis, with what would prove it wrong, and [METHODOLOGY.md](METHODOLOGY.md) treats every level as provisional until the conversation. |
 | More than one human owns each area | Not met | This is a solo project, so the bus factor is one. That can't be fixed alone, and it's the clearest example of "one builder is fine; one owner isn't." For the same reason there's no CODEOWNERS file: naming one owner for tests and CI adds no second approval. |
 | Intent written down | Partly met | [DECISIONS.md](DECISIONS.md) records the reasoning behind v4, but most PRs so far haven't been linked to an issue. |
 | Adapting as tools change | Partly met | A monthly review of these docs against new developments is scheduled from January 2027, but it hasn't run yet. It runs from the owner's account, so the bus-factor note below applies. See [DEVELOPMENT.md](DEVELOPMENT.md#keeping-aints-thinking-current). |
 
-**By its own model, this repo is Practicing.** Its discipline is largely built into tooling, agent configuration is enforced only for Claude Code, and ownership rests with one person. Comprehension can't be confirmed by a conversation with itself, so it's self-reported: the owner reviews every change.
+**By its own model, this repo is Practicing.** Its discipline is largely built into tooling, agent configuration is enforced only for Claude Code, and ownership rests with one person. Comprehension can't be confirmed by a conversation with itself, so it's self-reported: the owner reviews every change, and from #24 on, every agent PR carries the owner's recorded approval.
 
 ## What's changing in v4
 
