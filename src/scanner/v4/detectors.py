@@ -63,3 +63,13 @@ def changes_code(pr: PullRequest, patterns: TestFilePatterns) -> bool:
 def arrives_with_tests(pr: PullRequest, patterns: TestFilePatterns) -> bool:
     """Whether the PR adds or changes a test file."""
     return any(classify_file(path, patterns) is FileKind.TEST for path in pr.files)
+
+
+def ci_ran(pr: PullRequest) -> bool | None:
+    """Whether CI ran before the merge: a check run or status on the final commit, created at or
+    before the merge. None (unknown) when a source couldn't be read and the rest show nothing
+    before the merge. No checks at all is "didn't run", not unknown.
+    """
+    if any(when is not None and when <= pr.merged_at for when in pr.ci_times):
+        return True
+    return None if pr.ci_unread else False

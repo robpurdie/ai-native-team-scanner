@@ -64,9 +64,19 @@ class AccountLists:
     configured_agent_accounts: frozenset = frozenset()
 
 
+# The two places CI reports to GitHub, for signal 5a.
+CI_SOURCES = ("check runs", "commit statuses")
+
+
 @dataclass(frozen=True)
 class PullRequest:
-    """A merged pull request, the unit of analysis."""
+    """A merged pull request, the unit of analysis.
+
+    ci_times: when each check run started and each commit status was created, on the PR's final
+    commit, for every one the scan could read.
+    ci_unread: which of CI_SOURCES couldn't be read. A PR built without CI data has read neither,
+    so whether CI ran on it is unknown, not "didn't run".
+    """
 
     number: int
     author: str
@@ -74,6 +84,8 @@ class PullRequest:
     merged_at: datetime
     commit_messages: tuple
     files: tuple
+    ci_times: tuple = ()
+    ci_unread: tuple = CI_SOURCES
 
 
 @dataclass(frozen=True)
