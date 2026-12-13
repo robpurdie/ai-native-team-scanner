@@ -17,6 +17,8 @@ from scanner.v4.thresholds import (
     COMPREHENSION_LAYERS,
     COMPREHENSION_LEVELS,
     COMPREHENSION_OPENING,
+    MAX_UNOWNED_FILE_SHARE,
+    NO_CODEOWNERS_QUESTION,
     PLAIN_NAMES,
     SPOTLIGHT_QUESTION,
     VERIFICATION,
@@ -148,6 +150,15 @@ class TestComprehensionWording:
         texts += list(COMPREHENSION_LEVELS.values())
         for text in texts:
             assert not re.search(r"\b(hold|holds|held)\b", text), text
+
+
+class TestOwnershipQuestions:
+    @pytest.mark.parametrize("question", [MAX_UNOWNED_FILE_SHARE.question, NO_CODEOWNERS_QUESTION])
+    def test_quoted_from_team_grouping_with_n_for_the_window(self, question):
+        start = SIGNALS.index("\n### Team grouping")
+        section = SIGNALS[start : SIGNALS.index("\n### ", start + 1)]
+        assert "{days}" in question
+        assert question.format(days="N") in flat(section)
 
 
 class TestWhereToStart:
