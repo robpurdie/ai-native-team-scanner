@@ -121,9 +121,15 @@ class TestTheComprehensionText:
     def test_source_is_methodology(self):
         assert COMPREHENSION.source == "METHODOLOGY.md, Comprehension"
 
-    def test_question_asks_about_each_layer_and_who_holds_it(self):
+    def test_question_asks_about_each_layer_and_who_understands_it(self):
         question = COMPREHENSION.question
-        for words in ("Intent", "Behavior", "Implementation", "who holds it", "more than one"):
+        for words in (
+            "Intent",
+            "Behavior",
+            "Implementation",
+            "who understands it",
+            "more than one",
+        ):
             assert words in question
 
 

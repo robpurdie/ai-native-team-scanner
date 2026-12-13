@@ -62,6 +62,10 @@ CHANGES_WITH_TESTS = LevelThreshold(
         "don't actually test the change."
     ),
     question=("Here are changes that arrived without tests. How did you know they worked?"),
+    sharing_reading=(
+        "The team checks that new or changed behavior works, even when agents write the code."
+    ),
+    healthy_would_prove_wrong="Test changes that don't actually test the change.",
 )
 
 CI_RAN = LevelThreshold(
@@ -79,6 +83,10 @@ CI_RAN = LevelThreshold(
     question=(
         "Which of your team's rules would stop a change, and which rely on people remembering?"
     ),
+    sharing_reading="The team's rules are enforced by tooling, not left to memory.",
+    healthy_would_prove_wrong=(
+        "Checks that run but aren't required, so a change could merge without them."
+    ),
 )
 
 VERIFICATION = LevelThreshold(
@@ -95,6 +103,8 @@ VERIFICATION = LevelThreshold(
         "report back to the PR."
     ),
     question="These agent PRs merged without checks passing. What happened there?",
+    sharing_reading="Agent output is verified before it's merged.",
+    healthy_would_prove_wrong="Checks that pass without testing what matters.",
 )
 
 # A Comprehension question, not a counting signal (decision 32): it raises its question when fewer
@@ -129,6 +139,29 @@ AGENT_CONFIG_MAINTAINED = LevelThreshold(
         "Configuration that is stable because it's still right, confirmed by the team."
     ),
     question=("When did your agent instructions last change, and who decides what goes in them?"),
+    sharing_reading=(
+        "The team keeps its agent instructions current, together, as part of how it works."
+    ),
+    healthy_would_prove_wrong=(
+        "Changes that touch the files in passing, while the instructions that matter go stale."
+    ),
+)
+
+# Signal 4 when the configuration changed in the window, but one person wrote or approved every
+# change: the reading, and what would prove it wrong, for that case.
+AGENT_CONFIG_ONE_PERSON = Threshold(
+    value=AGENT_CONFIG_MAINTAINED.sharing,
+    name="Agent configuration maintained, by one person",
+    source="SIGNALS.md, 4. Agent configuration maintained (when one person keeps it)",
+    hypothesis=(
+        "Instructions the team keeps changing, together, are part of how it works. Kept by one "
+        "person, they reflect one person's view of how the team works."
+    ),
+    would_prove_wrong=(
+        "Others shape the instructions in ways GitHub doesn't record, such as agreeing changes "
+        "before one person makes them."
+    ),
+    question=AGENT_CONFIG_MAINTAINED.question,
 )
 
 AGENT_CONFIG_OUTSIDE = Threshold(
@@ -157,20 +190,74 @@ COMPREHENSION = Threshold(
     source="METHODOLOGY.md, Comprehension",
     hypothesis=(
         "A repository can't show understanding, only the conditions for it. Where agents write "
-        "the code, a layer of a change (intent, behavior or implementation) may rest on one "
-        "person, or on an AI alone."
+        "the code, part of a change may be understood by only one person, or only by an AI."
     ),
     would_prove_wrong=(
-        "For a recent agent-written change, more than one person can say why it exists and what "
-        "it does, when it fails and what its tests prove; and people, or an AI whose work is "
-        "checked independently, hold how the code does it."
+        "More than one person understands why the change was made, what it does and when it "
+        "fails. And people, or an AI whose work someone checks, understand how the code works."
     ),
     question=(
-        "For each layer, who holds it (people, agents, written artifacts), and is it more than "
-        "one person? Intent: why does it exist? Behavior: what does it do, when does it fail, and "
-        "what do its tests prove? Implementation: how does the code do it?"
+        "For each layer, who understands it (people, agents, written artifacts), and is it more "
+        "than one person? Intent: why was the change made? Behavior: what does it do, when does "
+        "it fail, and what do its tests prove? Implementation: how does the code do it?"
     ),
 )
+
+# The Comprehension question as the report asks it: one row per layer, and a column for the
+# coach to fill in (METHODOLOGY.md, Comprehension).
+COMPREHENSION_LAYERS = (
+    ("Intent", "Why was the change made?"),
+    ("Behavior", "What does it do, when does it fail, and what do its tests prove?"),
+    ("Implementation", "How does the code do it?"),
+)
+COMPREHENSION_ANSWER_COLUMN = "Who understands it? More than one person?"
+
+# What Comprehension needs at each level, set in conversation (METHODOLOGY.md, Comprehension).
+COMPREHENSION_LEVELS = {
+    "Exploring": "At least one layer isn't understood by anyone the team can point to",
+    "Practicing": (
+        "Every layer is understood, but at least one only by a single person, or only by an AI"
+    ),
+    "Sharing": (
+        "Intent and behavior are each understood by more than one person, and implementation "
+        "by people, or by an AI whose work is checked independently"
+    ),
+}
+
+# Where to start the conversation (METHODOLOGY.md): Comprehension's opening question, and the
+# one question asked of every practice that meets its Sharing value (decision 2).
+COMPREHENSION_OPENING = (
+    "Who understands why the change was made, what it does and when it fails, and how the code "
+    "does it? Does more than one person understand each of those?"
+)
+SPOTLIGHT_QUESTION = (
+    "How does this practice help your team, and what advice would you give a team just starting "
+    "out with it?"
+)
+
+# What the report calls each signal (SIGNALS.md, each signal's plain name). The headings keep the
+# original names, which `source` cites.
+PLAIN_NAMES = {
+    "1": "Human review of agent work",
+    "2": "Agent changes pass their checks",
+    "3": "Controls that stop agents weakening checks",
+    "4": "Agent instructions kept up to date",
+    "5a": "Checks run on every change",
+    "5b": "Checks required before merging",
+    "5c": "Changes arrive through pull requests",
+    "6": "Changes arrive with tests",
+    "7": "Tests weakened alongside code",
+    "8": "People per area",
+    "9": "Changes small enough to understand",
+    "10": "Review depth relative to size",
+    "11": "Context kept current",
+    "12": "Rework of agent changes",
+    "13": "Intent written down",
+    "S1": "Private by default",
+    "S2": "Shared release windows and change freezes",
+    "S3": "Where decisions sit",
+    "S4": "Agent capabilities switched on and off centrally",
+}
 
 PEOPLE_AND_BOTS = Threshold(
     value=0,
