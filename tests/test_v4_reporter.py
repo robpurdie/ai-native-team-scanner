@@ -703,4 +703,28 @@ def flat(text):
     return re.sub(r"\s+", " ", text).strip()
 
 
+REPORT_DESIGN = (Path(__file__).parent.parent / "REPORT_DESIGN.md").read_text(encoding="utf-8")
+CANT_SEE_HEADING = "## 🌫️ What this scan can't see"
+
+
+def bullets(section):
+    """A section's top-level bullets, each with its wrapped lines folded into one."""
+    return [flat(item) for item in re.split(r"\n- ", "\n" + section.strip())[1:]]
+
+
+class TestWhatThisScanCantSee:
+    def test_first_item_says_figures_count_only_declared_agent_work(self):
+        section = part(report(checked_prs(10, reviews=())), CANT_SEE_HEADING)
+        assert bullets(section.split("Unknown, never absent.")[1])[0] == (
+            "Agent work under a person's own account, when nothing in the commit says an agent "
+            "helped. Figures about agent work count only the work that's declared."
+        )
+
+    def test_report_design_and_the_report_agree(self):
+        designed = part(REPORT_DESIGN, CANT_SEE_HEADING).split("Unknown, never absent.")[1]
+        section = part(report(checked_prs(10, reviews=())), CANT_SEE_HEADING)
+        reported = section.split("Unknown, never absent.")[1]
+        assert bullets(reported) == bullets(designed)
+
+
 METHODOLOGY = (Path(__file__).parent.parent / "METHODOLOGY.md").read_text(encoding="utf-8")
