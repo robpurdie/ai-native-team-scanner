@@ -62,6 +62,7 @@ from scanner.v4.thresholds import (
     MIN_AGENT_INVOLVED_PRS,
     MIN_MERGED_PRS,
     MIN_PEOPLE_PER_AREA,
+    NO_CODEOWNERS_QUESTION,
     OWNERSHIP_SPREAD,
     PEOPLE_AND_BOTS,
     PLAIN_NAMES,
@@ -381,7 +382,7 @@ def assess(
                 BOT_PULL_REQUESTS,
             )
         )
-    findings.extend(_ownership_findings(source, errors, changed, unowned))
+    findings.extend(_ownership_findings(source, errors, changed, unowned, window.duration_days))
     reading = _agent_config_reading(counted, config_patterns, lists, agent_config or NOT_READ)
     config_signal = _config_signal(reading)
     findings.extend(_agent_config_findings(reading, config_signal))
@@ -623,7 +624,9 @@ def _agent_config_findings(reading: AgentConfigReading, signal: SignalResult) ->
     ]
 
 
-def _ownership_findings(source: CodeownersSource, errors: list, changed: set, unowned: set) -> list:
+def _ownership_findings(
+    source: CodeownersSource, errors: list, changed: set, unowned: set, days: int
+) -> list:
     findings = []
     if source.status == "missing":
         findings.append(
@@ -632,6 +635,7 @@ def _ownership_findings(source: CodeownersSource, errors: list, changed: set, un
                 "The repository has no CODEOWNERS file, so none of the code changed in the "
                 "window has a declared owner. Its work is read as one group.",
                 MAX_UNOWNED_FILE_SHARE,
+                question=NO_CODEOWNERS_QUESTION.format(days=days),
             )
         )
     if errors:
@@ -655,6 +659,7 @@ def _ownership_findings(source: CodeownersSource, errors: list, changed: set, un
                     f"CODEOWNERS rule ({share:.0%}; the question is raised above "
                     f"{MAX_UNOWNED_FILE_SHARE.value:.0%}).",
                     MAX_UNOWNED_FILE_SHARE,
+                    question=MAX_UNOWNED_FILE_SHARE.question.format(days=days),
                 )
             )
     return findings

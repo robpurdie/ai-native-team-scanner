@@ -3,6 +3,9 @@
 The level rules are tested in test_v4_levels.py, and signal 6 in test_v4_signal6.py.
 """
 
+from datetime import timedelta
+
+from scanner.models import ObservationWindow
 from scanner.v4.assessment import NO_DECLARED_OWNER, OWNERSHIP_UNKNOWN, assess
 from scanner.v4.models import AccountLists, CodeownersSource
 from scanner.v4.thresholds import MIN_AGENT_INVOLVED_PRS, MIN_MERGED_PRS
@@ -16,6 +19,13 @@ TRAILER = "Change\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
 
 def run(pulls, source=NO_CODEOWNERS, lists=NO_LISTS):
     return assess("example-org/example-repo", WINDOW, pulls, source, lists)
+
+
+def window_of(days):
+    """A window of this many days, ending where the shared WINDOW ends."""
+    return ObservationWindow(
+        start_date=WINDOW.end_date - timedelta(days=days), end_date=WINDOW.end_date
+    )
 
 
 def group(result, name):
@@ -126,7 +136,22 @@ class TestTeamGrouping:
         result = run(prs(10))
         assert [g.name for g in result.groups] == [NO_DECLARED_OWNER]
         finding = next(f for f in result.findings if f.title == "No declared ownership")
-        assert "no named owner" in finding.question.lower()
+        assert finding.question == "Who looks after the code changed in the 90 days?"
+
+    def test_no_codeowners_question_uses_the_windows_length(self):
+        result = assess("example-org/example-repo", window_of(30), prs(10), NO_CODEOWNERS, NO_LISTS)
+        finding = next(f for f in result.findings if f.title == "No declared ownership")
+        assert finding.question == "Who looks after the code changed in the 30 days?"
+
+    def test_unmatched_files_question_uses_the_windows_length(self):
+        source = codeowners("/payments/ @org/payments\n")
+        for days in (90, 30):
+            result = assess("example-org/example-repo", window_of(days), prs(10), source, NO_LISTS)
+            finding = next(f for f in result.findings if f.title == "Code with no declared owner")
+            assert finding.question == (
+                f"Some of the code changed in the {days} days has no named owner. "
+                "Who looks after it?"
+            )
 
     def test_prs_grouped_by_codeowners(self):
         source = codeowners("* @org/platform\n/payments/ @org/payments\n")

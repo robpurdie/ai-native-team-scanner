@@ -45,8 +45,13 @@ MAX_UNOWNED_FILE_SHARE = Threshold(
         "nobody is clearly responsible for it."
     ),
     would_prove_wrong="Ownership is clear and agreed, and recorded somewhere other than GitHub.",
-    question="Some of the code changed this quarter has no named owner. Who looks after it?",
+    # {days} is the scan's window length, filled in by the assessment.
+    question="Some of the code changed in the {days} days has no named owner. Who looks after it?",
 )
+
+# Team grouping's question when the repository has no CODEOWNERS file, so none of the code has a
+# named owner (#37). {days} is the scan's window length.
+NO_CODEOWNERS_QUESTION = "Who looks after the code changed in the {days} days?"
 
 CHANGES_WITH_TESTS = LevelThreshold(
     practicing=0.50,
