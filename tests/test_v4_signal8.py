@@ -1,11 +1,12 @@
 """v4: signal 8, ownership spread. Review data, areas, assessment and report."""
 
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from github import GithubException
 
+from scanner.models import ObservationWindow
 from scanner.v4.areas import ROOT_AREA, area_of
 from scanner.v4.assessment import NO_DECLARED_OWNER, NOT_YET_CHECKED, assess
 from scanner.v4.codeowners import parse_codeowners, rule_for
@@ -25,6 +26,13 @@ OWNERS = "* @org/platform\n/payments/ @org/payments\n"
 
 def run(pulls, source=NO_CODEOWNERS, lists=LISTS):
     return assess("example-org/example-repo", WINDOW, pulls, source, lists)
+
+
+def window_of(days):
+    """A window of this many days, ending where the shared WINDOW ends."""
+    return ObservationWindow(
+        start_date=WINDOW.end_date - timedelta(days=days), end_date=WINDOW.end_date
+    )
 
 
 def team(result, name=NO_DECLARED_OWNER):
@@ -233,10 +241,20 @@ class TestSignal8:
     def test_finding_asks_its_question_only_below_80_percent(self):
         below = run(spread(79, 100))
         at = run(spread(80, 100))
-        assert spread_finding(below).question == OWNERSHIP_SPREAD.question
+        assert spread_finding(below).question == OWNERSHIP_SPREAD.question.format(days=90)
         assert spread_finding(at).question.startswith("None raised")
         assert "80%" in spread_finding(at).question
         assert "no level" in spread_finding(at).observation
+
+    @pytest.mark.parametrize("days", [90, 30])
+    def test_question_uses_the_windows_length(self, days):
+        result = assess(
+            "example-org/example-repo", window_of(days), spread(0, 10), NO_CODEOWNERS, LISTS
+        )
+        assert spread_finding(result).question == (
+            f"If the one person who's worked on this area in the {days} days were away, "
+            "who would pick it up?"
+        )
 
 
 class TestUnreadableReviews:
@@ -266,6 +284,13 @@ class TestUnreadableReviews:
         finding = next(f for f in result.findings if f.title.startswith("Ownership spread"))
         assert finding.title == f"Ownership spread, unknown: {NO_DECLARED_OWNER}"
         assert "unknown, not one person" in finding.observation
+
+    def test_unknown_finding_asks_with_the_windows_length(self):
+        pulls = [pr(1, "alice", files=("src/a.py",))]
+        result = assess("example-org/example-repo", window_of(30), pulls, NO_CODEOWNERS, LISTS)
+        question = spread_finding(result).question
+        assert "in the 30 days" in question
+        assert "{days}" not in question
 
 
 class TestDeletedAccounts:

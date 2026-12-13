@@ -1,5 +1,8 @@
 # Quick Start Guide
 
+> **This guide covers the v3 scanner.** To try v4, see
+> [Running the v4 preview](README.md#running-the-v4-preview) in the README.
+
 Get the AI-Native Team Scanner running in 5 minutes.
 
 ## Prerequisites

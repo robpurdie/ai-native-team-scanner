@@ -126,8 +126,10 @@ OWNERSHIP_SPREAD = Threshold(
         "Others understand the area through work GitHub doesn't record, such as pairing, "
         "walkthroughs or shared design sessions."
     ),
+    # {days} is the scan's window length, filled in by the assessment.
     question=(
-        "If the one person who's worked on this area this quarter were away, who would pick it up?"
+        "If the one person who's worked on this area in the {days} days were away, who would "
+        "pick it up?"
     ),
 )
 
