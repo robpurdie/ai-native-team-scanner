@@ -38,7 +38,10 @@ COUNTING_SIGNALS = (
 _COUNTING_KEYS = frozenset(key for key, _, _ in COUNTING_SIGNALS)
 
 # Signals built so far that only raise questions, and never count toward a level.
-QUESTION_SIGNALS = (("8", "Ownership spread", COMPREHENSION),)
+QUESTION_SIGNALS = (
+    ("8", "Ownership spread", COMPREHENSION),
+    ("10", "Review depth relative to size", COMPREHENSION),
+)
 _SIGNALS = {key: (name, dimension) for key, name, dimension in COUNTING_SIGNALS + QUESTION_SIGNALS}
 
 
@@ -84,9 +87,12 @@ def rate_signal(
     )
 
 
-def question_signal(key: str, met: int, total: int, threshold: Threshold) -> SignalResult:
+def question_signal(
+    key: str, met: int, total: int, threshold: Threshold, raises_above: bool = False
+) -> SignalResult:
     """A question-only signal read as a share: it has no level, and raises its question below the
-    threshold's value. With nothing to read it from, it's unknown, not low.
+    threshold's value, or above it with raises_above (signal 10). At the value exactly, it raises
+    none. With nothing to read it from, it's unknown, not low.
     """
     name, dimension = _SIGNALS[key]
     if total == 0:
@@ -100,7 +106,9 @@ def question_signal(key: str, met: int, total: int, threshold: Threshold) -> Sig
         SignalStatus.ASSESSED,
         met=met,
         total=total,
-        raises_question=met / total < threshold.value,
+        raises_question=(
+            met / total > threshold.value if raises_above else met / total < threshold.value
+        ),
     )
 
 

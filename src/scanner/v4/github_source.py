@@ -11,16 +11,21 @@ from scanner.v4.models import (
     AgentConfigSource,
     CiResult,
     CodeownersSource,
+    Comment,
     PullRequest,
     Review,
 )
 from scanner.v4.paths import path_matches
+from scanner.v4.thresholds import QUICK_APPROVAL_MIN_LINES
 
 # The status GitHub returns when a token isn't allowed to read something.
 FORBIDDEN = 403
 
 # What GitHub returns for the file list of a repository with no commits, or no default branch.
 NO_FILES = (404, 409)
+
+# GitHub lists at most this many files of a PR. A list this long may have been cut short.
+FILE_LIST_LIMIT = 3000
 
 # Where GitHub looks for CODEOWNERS, in the order it looks.
 CODEOWNERS_PATHS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
@@ -36,8 +41,16 @@ def fetch_merged_prs(repo: Any, window: ObservationWindow) -> list:
         if merged is None or not window.start_date <= merged <= window.end_date:
             continue
         commits = list(pull.get_commits())
-        ci_times, ci_unread, ci_results = _fetch_ci(repo, pull, commits)
+        head = _head(repo, pull, commits)
+        ci_times, ci_unread, ci_results = _fetch_ci(head)
         reviews, reviews_unread = _fetch_reviews(pull)
+        files = list(pull.get_files())
+        file_lines = tuple((f.filename, f.additions, f.deletions) for f in files)
+        comments, comments_unread = (), True
+        if sum(added + removed for _, added, removed in file_lines) >= QUICK_APPROVAL_MIN_LINES:
+            # Leaving files out of the count only lowers it: a smaller PR can't be a quick
+            # approval (signal 10), so its comments aren't needed.
+            comments, comments_unread = _fetch_comments(pull)
         pulls.append(
             PullRequest(
                 number=pull.number,
@@ -45,25 +58,42 @@ def fetch_merged_prs(repo: Any, window: ObservationWindow) -> list:
                 author_is_bot=pull.user.type == "Bot",
                 merged_at=merged,
                 commit_messages=tuple(c.commit.message for c in commits),
-                files=tuple(f.filename for f in pull.get_files()),
+                files=tuple(f.filename for f in files),
                 ci_times=ci_times,
                 ci_unread=ci_unread,
                 ci_results=ci_results,
                 reviews=reviews,
                 reviews_unread=reviews_unread,
                 title=pull.title or "",
+                file_lines=file_lines,
+                lines_unread=False,
+                files_complete=len(files) < FILE_LIST_LIMIT,
+                head_committed_at=_committed_at(head),
+                comments=comments,
+                comments_unread=comments_unread,
+                head_sha=pull.head.sha or "",
             )
         )
     return pulls
 
 
-def _fetch_ci(repo: Any, pull: Any, commits: list) -> tuple:
+def _head(repo: Any, pull: Any, commits: list) -> Any:
+    """The PR's final commit, from its commits if it's there."""
+    sha = pull.head.sha
+    return next((c for c in commits if c.sha == sha), None) or repo.get_commit(sha)
+
+
+def _committed_at(head: Any) -> Any:
+    """The final commit's committer date, which a rebase rewrites; None if it has none."""
+    committer = head.commit.committer
+    return committer.date if committer is not None else None
+
+
+def _fetch_ci(head: Any) -> tuple:
     """When each check run started and each status was created on the PR's final commit, which of
     the two couldn't be read, and each one as a CiResult. Every check run, not only the latest of
     each name, so a run repeated after the merge doesn't hide the one before it.
     """
-    sha = pull.head.sha
-    head = next((c for c in commits if c.sha == sha), None) or repo.get_commit(sha)
     results: list = []
     unread: list = []
     sources = (
@@ -90,6 +120,36 @@ def _fetch_reviews(pull: Any) -> tuple:
         return (), True
 
 
+def _fetch_comments(pull: Any) -> tuple:
+    """The PR's line comments and conversation comments, and whether either couldn't be read. One
+    call per page of each.
+    """
+    comments: list = []
+    unread = False
+    for kind, fetch in (
+        ("line", pull.get_review_comments),
+        ("conversation", pull.get_issue_comments),
+    ):
+        try:
+            comments.extend(_comment(item, kind) for item in fetch())
+        except GithubException as error:
+            if error.status != FORBIDDEN:
+                raise
+            unread = True
+    return tuple(comments), unread
+
+
+def _comment(item: Any, kind: str) -> Comment:
+    """A comment as GitHub returned it. With no user, the account was deleted."""
+    user = item.user
+    return Comment(
+        author=user.login if user is not None else DELETED_ACCOUNT,
+        author_is_bot=user is not None and user.type == "Bot",
+        created_at=item.created_at,
+        kind=kind,
+    )
+
+
 def _review(review: Any) -> Review:
     """A review as GitHub returned it. With no user, the account was deleted."""
     user = review.user
@@ -98,6 +158,7 @@ def _review(review: Any) -> Review:
         reviewer_is_bot=user is not None and user.type == "Bot",
         state=review.state,
         submitted_at=review.submitted_at,
+        commit_id=review.commit_id or None,
     )
 
 

@@ -223,7 +223,11 @@ class TestSignal8AsContext:
 
 
 class TestOtherComprehensionSignalsStayNotYetChecked:
-    def test_signals_9_10_12_and_13(self):
+    def test_signals_9_12_and_13(self):
         result = run(prs(10))
-        for key in ("9", "10", "12", "13"):
+        for key in ("9", "12", "13"):
             assert any(item.startswith(f"Signal {key}:") for item in result.not_yet_checked)
+
+    def test_signal_10_is_built_so_no_longer_listed(self):
+        result = run(prs(10))
+        assert not any(item.startswith("Signal 10:") for item in result.not_yet_checked)

@@ -5,7 +5,12 @@ agent configuration paths.
 import tomllib
 from pathlib import Path
 
-from scanner.v4.models import AccountLists, AgentConfigPatterns, TestFilePatterns
+from scanner.v4.models import (
+    AccountLists,
+    AgentConfigPatterns,
+    SizeExcludedPatterns,
+    TestFilePatterns,
+)
 
 # Known agent accounts, recognized without configuration. Logins are compared ignoring case.
 # Kept short on purpose: an account missing from here shows up in the report's list of people,
@@ -88,6 +93,33 @@ BUILTIN_AGENT_CONFIG_PATTERNS = (
     ".goosehints",
 )
 
+# Gitignore-style patterns for files left out of a PR's line count (signals 9 and 10): changes
+# nobody writes or reviews line by line. A team whose generated or copied code lives elsewhere
+# reads as making larger changes, so the report shows these, and size_excluded_patterns in the
+# configuration adds more.
+BUILTIN_SIZE_EXCLUDED_PATTERNS = (
+    # Dependency lock files.
+    "*.lock",
+    "package-lock.json",
+    "npm-shrinkwrap.json",
+    "pnpm-lock.yaml",
+    "go.sum",
+    # Copied third-party code.
+    "vendor/",
+    "third_party/",
+    "node_modules/",
+    # Generated files: minified assets, source maps, protocol buffers, snapshots.
+    "*.min.js",
+    "*.min.css",
+    "*.map",
+    "*_pb2.py",
+    "*_pb2_grpc.py",
+    "*.pb.go",
+    "*.generated.*",
+    "__snapshots__/",
+    "*.snap",
+)
+
 # Changes that aren't code, for signal 6: a PR that changes only these (and tests) isn't counted.
 DOCS_PATTERNS = ("*.md", "*.markdown", "*.rst", "*.adoc", "*.txt", "docs/", "doc/", "LICENSE")
 CONFIG_PATTERNS = (
@@ -152,4 +184,14 @@ def load_agent_config_patterns(path: str | Path | None) -> AgentConfigPatterns:
     return AgentConfigPatterns(
         builtin=BUILTIN_AGENT_CONFIG_PATTERNS,
         configured=_patterns(path, "agent_config_patterns"),
+    )
+
+
+def load_size_excluded_patterns(path: str | Path | None) -> SizeExcludedPatterns:
+    """Patterns for files left out of a PR's line count: the built-in ones, plus
+    size_excluded_patterns from a TOML file.
+    """
+    return SizeExcludedPatterns(
+        builtin=BUILTIN_SIZE_EXCLUDED_PATTERNS,
+        configured=_patterns(path, "size_excluded_patterns"),
     )

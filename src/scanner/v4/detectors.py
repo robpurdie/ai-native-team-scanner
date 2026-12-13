@@ -1,10 +1,11 @@
-"""v4 detection only: who an account is, declared AI involvement, test files and agent
-configuration. No scoring.
+"""v4 detection only: who an account is, declared AI involvement, test files, agent
+configuration, and how closely a large change was reviewed. No scoring.
 
 Only declarations count. Aints never infers AI use from writing style (DECISIONS.md, decision 8).
 """
 
 from collections.abc import Iterable
+from datetime import datetime
 
 from scanner.detectors import CoAuthorDetector, CommitPatternDetector
 from scanner.v4.config import CONFIG_PATTERNS, DOCS_PATTERNS
@@ -14,7 +15,11 @@ from scanner.v4.models import (
     AgentConfigPatterns,
     FileKind,
     Involvement,
+    PrReviewDepth,
     PullRequest,
+    Review,
+    ReviewDepthKind,
+    SizeExcludedPatterns,
     TestFilePatterns,
 )
 from scanner.v4.paths import path_matches
@@ -154,3 +159,155 @@ def checks_passed(pr: PullRequest) -> bool | None:
     if pr.ci_unread:
         return None
     return any(o in PASSING_OUTCOMES for o in outcomes)
+
+
+# ---------------------------------------------------------------------------- signal 10
+
+
+# Which time stood for a PR's last change: GitHub's own clock on the final commit, or the
+# commit's date when GitHub recorded nothing there.
+CI_CLOCK = "the first check on the final commit"
+COMMIT_CLOCK = "the final commit's date"
+
+# Reviews that count as a comment from a person. An approval is the sign-off, not a comment, and
+# a dismissed review no longer shows whether it approved or asked for changes.
+COMMENTING_REVIEWS = frozenset({"COMMENTED", "CHANGES_REQUESTED"})
+APPROVED_REVIEW = "APPROVED"
+
+
+def counted_lines(pr: PullRequest, patterns: SizeExcludedPatterns) -> tuple:
+    """(lines, complete): lines added plus lines removed, leaving out files that match `patterns`.
+    lines is None when the line counts weren't read. complete is False when GitHub cut the file
+    list short, so there may be more.
+    """
+    if pr.lines_unread:
+        return None, False
+    lines = sum(
+        additions + deletions
+        for path, additions, deletions in pr.file_lines
+        if not _any_match(patterns.all, path)
+    )
+    return lines, pr.files_complete
+
+
+def last_change(pr: PullRequest) -> tuple:
+    """(when, clock): when the PR's final version was made. The first check run started or status
+    created on the final commit, at or before the merge, by GitHub's clock; without one, the final
+    commit's date, which the machine or agent that made it sets. (None, "") if neither is known.
+    """
+    times = [when for when in pr.ci_times if when is not None and when <= pr.merged_at]
+    if times:
+        return min(times), CI_CLOCK
+    if pr.head_committed_at is not None:
+        return pr.head_committed_at, COMMIT_CLOCK
+    return None, ""
+
+
+def _is_person(login: str, is_bot: bool, lists: AccountLists) -> bool:
+    return (
+        not is_deleted_account(login)
+        and classify_account(login, is_bot, lists) is AccountKind.PERSON
+    )
+
+
+def _before_merge(pr: PullRequest, when: datetime | None) -> bool:
+    return when is not None and when <= pr.merged_at
+
+
+def latest_human_approval(pr: PullRequest, lists: AccountLists) -> Review | None:
+    """The latest approval by a person, submitted at or before the merge."""
+    approvals = [
+        r
+        for r in pr.reviews
+        if r.state == APPROVED_REVIEW
+        and _before_merge(pr, r.submitted_at)
+        and _is_person(r.reviewer, r.reviewer_is_bot, lists)
+    ]
+    return max(approvals, key=lambda r: r.submitted_at, default=None)
+
+
+def approved_final_commit(pr: PullRequest, approval: Review) -> bool | None:
+    """Whether the approval was made on the PR's final commit, as GitHub records it. None when the
+    review's commit or the final commit isn't known: then only the times can be compared.
+    """
+    if not approval.commit_id or not pr.head_sha:
+        return None
+    return approval.commit_id == pr.head_sha
+
+
+def human_comment(pr: PullRequest, lists: AccountLists) -> bool | None:
+    """Whether a person other than the PR's author commented before the merge: on a line of code,
+    in the conversation, or in a review that commented or asked for changes. None (unknown) when
+    the comments or reviews couldn't be read and what could be read shows none.
+    """
+    author = pr.author.lower()
+
+    def counts(login: str, is_bot: bool, when: datetime | None) -> bool:
+        return (
+            login.lower() != author and _before_merge(pr, when) and _is_person(login, is_bot, lists)
+        )
+
+    if any(
+        r.state in COMMENTING_REVIEWS and counts(r.reviewer, r.reviewer_is_bot, r.submitted_at)
+        for r in pr.reviews
+    ):
+        return True
+    if any(counts(c.author, c.author_is_bot, c.created_at) for c in pr.comments):
+        return True
+    if pr.comments_unread or pr.reviews_unread:
+        return None
+    return False
+
+
+def review_depth(
+    pr: PullRequest,
+    lists: AccountLists,
+    patterns: SizeExcludedPatterns,
+    min_lines: int,
+    max_minutes: float,
+) -> PrReviewDepth:
+    """Signal 10's reading of one merged PR. A quick approval changed `min_lines` lines or more,
+    had its latest approval by a person within `max_minutes` of its last change, and no comment
+    from a person other than its author. Approved only before its last change, it's neither a
+    quick approval nor reviewed. Whether an approval came before the last change is read from
+    the commit it was made on: an approval of the final commit is fresh, even if it came before
+    the first check started (its minutes are then 0), and one of an earlier commit isn't. Only
+    when the commit isn't known are the times compared. Whatever couldn't be read makes it
+    unknown, never "no comments".
+    """
+    if pr.reviews_unread:
+        return PrReviewDepth(pr.number, ReviewDepthKind.UNKNOWN, unread="reviews")
+    approval = latest_human_approval(pr, lists)
+    if approval is None:
+        return PrReviewDepth(pr.number, ReviewDepthKind.NOT_REVIEWED)
+    lines, complete = counted_lines(pr, patterns)
+    fresh = approved_final_commit(pr, approval)
+    if fresh is False:
+        # It approved an earlier commit: the final version had no fresh approval.
+        return PrReviewDepth(pr.number, ReviewDepthKind.BEFORE_LAST_CHANGE, lines, basis="commit")
+    changed, clock = last_change(pr)
+    if changed is None:
+        return PrReviewDepth(pr.number, ReviewDepthKind.UNKNOWN, unread="the last change")
+    minutes = (approval.submitted_at - changed).total_seconds() / 60
+    basis = "time" if fresh is None else "commit"
+    before_checks = fresh is True and minutes < 0
+    if before_checks:
+        minutes = 0.0  # it approved the final version before CI started: as quick as it gets
+
+    def reading(kind: ReviewDepthKind, unread: str = "") -> PrReviewDepth:
+        return PrReviewDepth(pr.number, kind, lines, minutes, clock, unread, basis, before_checks)
+
+    if minutes < 0:
+        return reading(ReviewDepthKind.BEFORE_LAST_CHANGE)
+    if lines is None:
+        return reading(ReviewDepthKind.UNKNOWN, "line counts")
+    if lines < min_lines:
+        if complete:
+            return reading(ReviewDepthKind.NOT_QUICK)
+        return reading(ReviewDepthKind.UNKNOWN, "the file list")
+    if minutes > max_minutes:
+        return reading(ReviewDepthKind.NOT_QUICK)
+    commented = human_comment(pr, lists)
+    if commented is None:
+        return reading(ReviewDepthKind.UNKNOWN, "comments")
+    return reading(ReviewDepthKind.NOT_QUICK if commented else ReviewDepthKind.QUICK)
