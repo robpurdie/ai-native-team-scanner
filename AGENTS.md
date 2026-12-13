@@ -30,12 +30,13 @@ teams, and decide where to focus their coaching. See README.md and VISION.md.
 
 DECISIONS.md is the source of truth. The ones most often relevant when writing code:
 
-- **Lower-of-two rule:** overall level = the lower of AI Delegation & Governance and
-  Engineering Practices.
+- **Lowest-of-three rule:** overall level = the lowest of AI Delegation & Governance,
+  Engineering Practices and Comprehension (decision 32).
 - **Declared signals only:** never infer AI use from writing style.
 - **Missing AI signals mean unknown, not low.** Don't penalize a team for which tool it uses.
-- **Comprehension is a gate, confirmed in conversation:** repo signals raise the question;
-  they don't answer it.
+- **Comprehension is a third dimension, set only in conversation:** the scan never sets a
+  Comprehension level. Its signals raise questions about who holds each layer (intent,
+  behavior, implementation); they don't answer them.
 - **Teams, not repositories:** group work by CODEOWNERS and GitHub team membership.
 - **Bot accounts are not human contributors.**
 - **A minimum number of PRs per team, not contributors:** a human working with agents is a

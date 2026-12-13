@@ -2,7 +2,7 @@
 
 This log records the decisions behind Aints v4: what was decided, why, and what was considered and rejected. It exists so that people and agents reviewing Aints later can understand the reasoning, not just the result.
 
-Decision numbers never change. A new decision takes the next unused number, even when it sits in a section out of numeric order, and a removed decision's number isn't reused. That way a number always means the same decision, wherever it's cited.
+Decision numbers never change. A new decision takes the next unused number, even when it sits in a section out of numeric order, and a removed decision's number isn't reused. That way a number always means the same decision, wherever it's cited. A decision that is replaced or refined keeps its number and text, with a note pointing to the newer decision.
 
 **For anyone proposing changes:** a proposal that reopens a rejected option should bring new evidence, not just restate the option. "Nothing here changes a decision" is a valid outcome of any review.
 
@@ -41,6 +41,8 @@ Decisions were made in December 2026 unless noted.
 ## Assessment model
 
 ### 5. Two dimensions, and the lower one sets the level
+*Replaced by decision 32: three dimensions, and the lowest sets the level.*
+
 **Decision:** Teams are assessed on AI Delegation & Governance and on Engineering Practices. The overall level is the lower of the two.
 **Why:** AI amplifies whatever it lands on (DORA 2025). Strong delegation on weak engineering is a red flag. The lower-of-two rule is a design choice, not an empirical finding.
 **Rejected:** "AI Adoption" as a dimension (v3).
@@ -69,9 +71,44 @@ Decisions were made in December 2026 unless noted.
 **Why:** The same reasoning as missing AI signals: what Aints can't see isn't evidence that a practice is missing. The docs promise only what Aints can observe.
 
 ### 11. Comprehension is a gate, passed in conversation
+*Refined by decision 32: comprehension is now its own dimension, still set only in
+conversation. The reasoning here stands.*
+
 **Decision:** No team reaches Sharing without comprehension. Repo signals raise the question: human ownership of each area of the code, review depth relative to change size, rework of agent changes, and intent artifacts (specs, plans, decision records, PRs linked to an issue). The team's ability to explain its own recent changes answers it.
 **Why:** A repository can't show understanding, only the conditions for it and the warning signs that it's missing. As a weighted score, high test and CI scores could offset low comprehension. An agent can write a spec as easily as code, so an intent artifact shows that intent was written down, not that the team understands it; like the other signals, it only raises the question.
 **Rejected:** Comprehension as a weighted signal. Treating repo proxies as proof of understanding.
+
+### 32. Comprehension is a third dimension, set only in conversation
+**Decision:** Teams are assessed on three dimensions: AI Delegation & Governance, Engineering
+Practices, and Comprehension. The overall level is the lowest of the three. Comprehension has
+three layers:
+- **Intent:** why a change exists: its goals, constraints and rationale.
+- **Behavior:** what a change does, when it fails, and what its tests prove.
+- **Implementation:** how the code does it.
+
+The scan never sets a Comprehension level. Its signals (ownership spread, changes small
+enough to understand, review depth relative to size, rework of agent changes, and intent
+written down) only raise questions, and Comprehension stays unknown until the conversation.
+For each layer, the conversation asks who holds it (people, agents, written artifacts) and
+whether more than one person holds it. Signal 8 moves from Engineering Practices to
+Comprehension, where it raises a question instead of setting a Sharing condition.
+**Why:** The definition (decision 4) has three parts, but the model had two dimensions, and
+comprehension folded into Engineering Practices disappeared from reports. We believe the part
+of the definition that matters most should be the most visible. The layers exist because
+understanding code is no longer one thing: people can hold intent and behavior while an AI
+holds implementation. So the question is no longer whether every person understands every
+line, but where each layer lives and whether that holds up. Understanding held by an AI is
+real, but we assume it is fragile in three ways: it isn't kept between sessions, it may share
+blind spots with the agent that wrote the code, and someone has to check it. Signal 12 (rework
+of agent changes) tests this over time: if changes approved on review of behavior alone are
+reworked no more often than changes whose code was reviewed, that weakens the case for
+implementation-level comprehension. This repository is the worked example: intent is written
+down (DECISIONS.md, AGENTS.md), the owner reviews behavior, an AI holds the implementation,
+and no second human reads the code. By this decision, its Comprehension is not confirmed.
+**Rejected:** Scoring Comprehension from repository signals (decision 11's reasoning stands:
+a repository shows the conditions for understanding, not understanding). Requiring every
+person to understand every line, a standard few teams met before AI. Treating understanding
+held by an AI as either equal to a person's or worthless.
 
 ### 12. One builder is fine; one owner isn't
 **Decision:** Every part of the system needs more than one human who understands it, however many agents a team runs.

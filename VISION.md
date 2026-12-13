@@ -58,13 +58,21 @@ A repository is not a team. In large organizations one repo can hold dozens of t
 
 AI adoption and engineering discipline are inseparable. AI makes strong practices stronger and weak practices more dangerous. [DORA's 2025 research](https://research.google/pubs/dora-2025-state-of-ai-assisted-software-development-report/) reached the same conclusion: AI's primary role in software development is that of an amplifier.
 
-This is why a team's level is the **lower** of its two dimensions. Strong delegation on a weak foundation is a red flag, not a strength.
+This is why a team's level is the **lowest** of its three dimensions. Strong delegation on a weak foundation, or on understanding nobody holds, is a red flag, not a strength.
 
-### Good discipline includes comprehension
+### Comprehension matters most, so it should be most visible
 
 Good engineering discipline has always assumed the team understands what it is building. AI makes that assumption worth stating. Agents produce code faster than people can understand it, and the code looks clean while understanding quietly drains away. This is *comprehension debt*: the gap between the code that exists and the code any human understands ([Osmani](https://addyosmani.com/blog/comprehension-debt/), drawing on an Anthropic study in which developers using AI scored 17% lower on comprehension).
 
-Tests and CI make AI-generated code safer to ship. They don't make anyone understand it. So comprehension is a **gate** inside engineering practice, not one more weighted score: no team reaches Sharing without it, however green its builds.
+Tests and CI make AI-generated code safer to ship. They don't make anyone understand it. We believe the part of the definition that matters most should be the most visible, so comprehension is its own **dimension**, alongside delegation and engineering practice, not folded into either. Like the others, it can hold a team's level down, however green its builds.
+
+Understanding code is no longer one thing. People can hold why a change exists and what it does while an AI holds how the code does it. So Aints looks at comprehension in three layers:
+
+- **Intent:** why a change exists: its goals, constraints and rationale
+- **Behavior:** what a change does, when it fails, and what its tests prove
+- **Implementation:** how the code does it
+
+The question is no longer whether every person understands every line, a standard few teams met before AI. It's where each layer lives, and whether that holds up. Understanding held by an AI is real, but we assume it's fragile in three ways: it isn't kept between sessions, it may share blind spots with the agent that wrote the code, and someone has to check it. Aints treats it as neither equal to a person's understanding nor worthless.
 
 A repository can't show understanding; that lives in people. It can show the conditions that make understanding likely, and the warning signs that it's missing:
 
@@ -73,7 +81,7 @@ A repository can't show understanding; that lives in people. It can show the con
 - **Aftermath:** agent changes reverted or substantially rewritten soon after merging
 - **Intent:** specs, plans, decision records and PRs linked to an issue. An agent can write a spec as easily as code, so a spec shows that intent was written down, not that the team understands it
 
-All of these are proxies, and all can mislead. So the gate is passed in conversation, not by the scanner. The repo signals raise the question; the answer comes from the team. The simplest test: pick a recent agent-written change and ask the team to explain why it works the way it does.
+All of these are proxies, and all can mislead. So comprehension is set in conversation, never by the scanner. The repo signals raise the questions; the answers come from the team. The coach takes a recent agent-written change and, for each layer, asks who holds it (people, agents, written artifacts) and whether more than one person holds it.
 
 ### Discipline is becoming infrastructure
 
@@ -95,10 +103,11 @@ Code has become cheap; knowing whether it is right has not. Review is becoming t
 
 ## The approach
 
-Aints reads the evidence teams leave in their GitHub repositories and assesses each team on two dimensions:
+Aints reads the evidence teams leave in their GitHub repositories and assesses each team on three dimensions:
 
 1. **AI Delegation & Governance:** how the team governs the work it delegates to agents: review, verification, maintained configuration
-2. **Engineering Practices:** the discipline that makes delegation safe, including comprehension and ownership
+2. **Engineering Practices:** the discipline that makes delegation safe: tooling, tests and the context agents work from
+3. **Comprehension:** whether the team still understands and owns what it ships, layer by layer. The repository raises the questions; the conversation sets the level
 
 ### Observe, interpret, discuss
 
