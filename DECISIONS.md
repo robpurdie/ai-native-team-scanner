@@ -79,6 +79,11 @@ conversation. The reasoning here stands.*
 **Rejected:** Comprehension as a weighted signal. Treating repo proxies as proof of understanding.
 
 ### 32. Comprehension is a third dimension, set only in conversation
+*Wording updated in the other docs (#45): people and agents "understand" a layer rather than
+"hold" it; intent is "why the change was made"; and Exploring is "at least one layer isn't
+understood by anyone the team can point to". The decision is unchanged, and its text below
+stands as written.*
+
 **Decision:** Teams are assessed on three dimensions: AI Delegation & Governance, Engineering
 Practices, and Comprehension. The overall level is the lowest of the three. Comprehension has
 three layers:

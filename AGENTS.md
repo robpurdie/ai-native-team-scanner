@@ -53,6 +53,9 @@ A proposal that reopens a rejected option in DECISIONS.md must bring new evidenc
 - **Practice what Aints assesses.** This repo should meet the standard its own docs describe
   for Sharing. When a change to the docs names a good practice, either the repo adopts it in
   the same piece of work, or the gap is recorded openly. No "do as I say, not as I do."
+- When the docs don't settle a choice that changes what users see or how Aints judges a team,
+  ask the owner rather than deciding. Lay out the options and their tradeoffs, with a
+  recommendation.
 - TDD always: write tests before implementation, no exceptions
 - Done means working software, not design artifacts or documentation
 - Never lower coverage thresholds to make tests pass; write proper tests
