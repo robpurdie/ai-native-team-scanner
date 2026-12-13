@@ -1,10 +1,10 @@
 # Aints: an AI-Native Team Scanner
 
-**Aints is a coaching tool that scans GitHub repos for signals of AI-native team behavior by assessing team-level delegation patterns and engineering discipline.**
+**Aints is a coaching tool that scans GitHub repos for signals of AI-native team behavior by assessing team-level delegation patterns, engineering discipline and comprehension.**
 
 Aints helps a coach in a large organization read the system through the work of its teams, and decide where to focus their coaching. People commit to greatness once they've seen it. Aints is designed to shine a spotlight on the teams that are already showing what good looks like with AI: delegating work to agents, building their engineering discipline into their tooling, and still understanding and owning what they ship. Those teams can be helped to become great, and then help others do the same.
 
-> **Status:** v4 is in progress. The thinking in these docs has been revised for how teams work with AI agents in late 2026. The main scanner still implements the v3 signals. A v4 preview runs alongside it: it groups work by team, separates people from bots, checks there's enough data, counts declared AI involvement, and reports a provisional level from the counting signals built so far (signal 2, verification of agent work; signal 4, agent configuration maintained; signal 5a, CI ran on merged PRs; signal 6, changes arrive with tests; signal 8, ownership spread). See [What's changing in v4](#whats-changing-in-v4).
+> **Status:** v4 is in progress. The thinking in these docs has been revised for how teams work with AI agents in late 2026. The main scanner still implements the v3 signals. A v4 preview runs alongside it: it groups work by team, separates people from bots, checks there's enough data, counts declared AI involvement, and reports a provisional level from the counting signals built so far (signal 2, verification of agent work; signal 4, agent configuration maintained; signal 5a, CI ran on merged PRs; signal 6, changes arrive with tests; signal 8, ownership spread). The preview still counts signal 8 toward a level and assesses two dimensions; adding Comprehension as the third, and making signal 8 a Comprehension question, is pending (#49). See [What's changing in v4](#whats-changing-in-v4).
 
 ## What we mean by AI-native
 
@@ -20,16 +20,17 @@ The conversation is the point. **Aints informs the coach's decision; it doesn't 
 
 ## What it looks at
 
-Aints assesses each team on two dimensions:
+Aints assesses each team on three dimensions:
 
 1. **AI Delegation & Governance:** how a team governs the work it delegates to agents. Is agent output reviewed, and by whom? Is it verified? Is agent configuration maintained? These look the same however a team works with agents, in an editor or on their own.
-2. **Engineering Practices:** the discipline that makes delegation safe. Is it built into the tooling (hooks, required checks, CI on every agent PR)? Does the team maintain the context agents work from? And does the team still **comprehend** what it ships?
+2. **Engineering Practices:** the discipline that makes delegation safe. Is it built into the tooling (hooks, required checks, CI on every agent PR)? Do changes arrive with tests? Does the team maintain the context agents work from?
+3. **Comprehension:** does the team still understand and own what it ships? Aints looks at three layers: **intent** (why a change exists), **behavior** (what it does, when it fails, and what its tests prove) and **implementation** (how the code does it). For each, who holds it (people, agents, written artifacts), and does more than one person hold it?
 
-A team's overall level is the **lower** of the two. AI amplifies whatever it lands on: strong delegation on weak engineering is a red flag, not a strength.
+A team's overall level is the **lowest** of the three. AI amplifies whatever it lands on: strong delegation on weak engineering, or on understanding nobody holds, is a red flag, not a strength.
 
 Where Aints sees no declared AI involvement, it reports delegation as **unknown**, not low. A team working with agents in their editors may leave few traces, and which agents a team can use is often not its choice. The level then rests on engineering practices alone, is marked provisional, and the gap is raised in the conversation.
 
-Comprehension is a **gate**, not a weighted score. Green tests and CI can't make up for a team that no longer understands its own code. No team reaches Sharing without it (see Three levels, below). A repository can't show understanding, only the conditions for it and the warning signs that it's missing, so the gate is passed in conversation: the repo signals raise the question, and the team's ability to explain its own recent changes answers it.
+Comprehension is **set only in conversation**. Green tests and CI can't make up for a team that no longer understands its own code. A repository can't show understanding, only the conditions for it and the warning signs that it's missing, so the scanner never sets a Comprehension level: its signals raise questions, and Comprehension stays unknown until the team answers them.
 
 ## Two kinds of findings
 
@@ -45,7 +46,7 @@ Aints groups work by owning team, using declared ownership (CODEOWNERS files and
 | Level | What it means |
 |-------|---------------|
 | **Exploring** | The team is laying its foundations. Coaching here is about support. |
-| **Practicing** | The team is putting delegation and discipline into practice on both dimensions. |
+| **Practicing** | The team is putting delegation, discipline and understanding into practice on every dimension. |
 | **Sharing** | The team delegates to agents with strong verification, and still understands and owns what it ships. A candidate to share its practices with others. |
 
 Every team is learning; the levels describe where a coach's help fits, not a team's worth. Aints doesn't rank teams against each other. Its reports suggest where to start and which teams could share practices with which, with the evidence for each.
@@ -77,17 +78,17 @@ Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice 
 | Discipline built into tooling | Met | `main` is protected: changes need a PR, passing CI and an approval from someone other than whoever pushed last. Pre-commit and pre-push hooks run the same checks as CI (`scripts/check.sh`). On weakened tests the pre-push hook only warns, and CI blocks until a human approves. |
 | Agents can't silently weaken tests | Met, with known gaps | CI blocks deleted or skipped tests, removed assertions, lowered thresholds and coverage drops. A human must approve exceptions with a PR label, and CI fails unless a human, not the agent account or a bot, applied it most recently. Gaps: the owner can bypass the rules, and agent work started outside `scripts/agent.sh` goes up as the owner. See [DEVELOPMENT.md](DEVELOPMENT.md#protecting-tests). |
 | Agent output reviewed | Met from #24 on | From PR #24 on, agent PRs are authored by the agent's own account (`agent-robpurdie`) and approved by the owner before merging, and the "Protect main" ruleset requires that approval. Earlier agent work went up under the owner's identity, so by its own [signals](SIGNALS.md#1-human-review-of-agent-work) Aints can't tell it from human work: unknown. Gaps: the owner can bypass the ruleset, and agent work started outside `scripts/agent.sh` still goes up as the owner. The owner's approval reviews what a change does, not its code: see the next row. |
-| Comprehension of the code | Not confirmed | The owner understands the behavior and intent of each change: what it does, when it fails, and what the tests prove. The owner doesn't understand its implementation, so comprehension of the code itself is unconfirmed, and no human who reads code has reviewed it. The remedy is a second human who reads code. |
+| Comprehension | Not confirmed | By layer: **intent** is written down ([DECISIONS.md](DECISIONS.md), [AGENTS.md](AGENTS.md)) and held by the owner. **Behavior** is held by the owner, who reviews what each change does, when it fails and what the tests prove. **Implementation** is held by an AI, and no second human reads the code. Each layer rests on one person or on an AI alone. Comprehension is set only in conversation, and this repo can't hold one with itself, so it's not confirmed ([decision 32](DECISIONS.md)). The remedy is a second human who reads code. |
 | Small, reviewable changes | Met | Trunk-based development with short-lived branches. |
 | Context kept current | Met | [AGENTS.md](AGENTS.md) is the working agreement for every agent; [DECISIONS.md](DECISIONS.md) records what was decided and why. |
 | Declared AI involvement | Met | Commits carry co-author trailers naming the agent. From #24 on, agent PRs are also authored by the agent's own account. |
 | Agent configuration enforced, not just written | Partly met | For Claude Code only: [`.claude/settings.json`](.claude/settings.json) makes it ask before editing tests, CI, scripts, `pyproject.toml` or the pre-commit hooks, keeps it from reading `.env`, and keeps links to AI tools out of its commits and PRs. The ask rule is tested and holds in default and Auto modes. A test fails CI if the rules are removed. Other agents still follow AGENTS.md as written rules only. The rules cover Claude Code's file tools, not shell commands it runs: Auto mode's own classifier has caught two shell writes to test files, but it isn't on in every session, so CI and the human-applied label remain the gate. We didn't add a hook to inspect shell commands, because a heuristic would prompt on every `pytest tests/` and give false comfort. |
 | Every interpretation labeled as a hypothesis | Met | Every signal in [SIGNALS.md](SIGNALS.md) is labeled as a hypothesis, with what would prove it wrong, and [METHODOLOGY.md](METHODOLOGY.md) treats every level as provisional until the conversation. |
-| More than one human owns each area | Not met | This is a solo project, so the bus factor is one. That can't be fixed alone, and it's the clearest example of "one builder is fine; one owner isn't." For the same reason there's no CODEOWNERS file: naming one owner for tests and CI adds no second approval. |
+| More than one human owns each area | Not met | Now a Comprehension question (signal 8), not a condition. This is a solo project, so the bus factor is one. That can't be fixed alone, and it's the clearest example of "one builder is fine; one owner isn't." For the same reason there's no CODEOWNERS file: naming one owner for tests and CI adds no second approval. |
 | Intent written down | Partly met | [DECISIONS.md](DECISIONS.md) records the reasoning behind v4, but most PRs so far haven't been linked to an issue. |
 | Adapting as tools change | Partly met | A monthly review of these docs against new developments is scheduled from January 2027, but it hasn't run yet. It runs from the owner's account, so the bus-factor note below applies. See [DEVELOPMENT.md](DEVELOPMENT.md#keeping-aints-thinking-current). |
 
-**By its own model, this repo is Practicing.** Its discipline is largely built into tooling, agent configuration is enforced only for Claude Code, and ownership rests with one person. Comprehension can't be confirmed by a conversation with itself, so it's self-reported, and it's partial. The owner understands the behavior and intent of every change, what it does, when it fails and what the tests prove, and from #24 on, every agent PR carries the owner's recorded approval. But the owner doesn't understand the implementation, so comprehension of the code is unconfirmed, and no human who reads code has reviewed it. That takes a second human who reads code.
+**By its own model, this repo is Practicing on AI Delegation & Governance and Engineering Practices, and its Comprehension is not confirmed.** Its discipline is largely built into tooling, and agent configuration is enforced only for Claude Code. Comprehension is set only in conversation, which this repo can't hold with itself, so it gives no Comprehension level, and its overall level stays provisional. By layer: intent is written down and held by the owner; the owner holds behavior, what each change does, when it fails and what the tests prove, and from #24 on, every agent PR carries the owner's recorded approval; an AI holds the implementation, and no second human reads the code. Every layer rests on one person or on an AI alone. Changing that takes a second human, one who reads code.
 
 ## What's changing in v4
 
@@ -108,7 +109,8 @@ Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice 
 | *(new)* | Signals that read access can't see reported as unknown, not absent | Designed |
 | Two consecutive 90-day windows to reach the highest level | A 90-day window recomputed monthly, showing the trend | Designed |
 | Not Yet / Integrating / AI-Native | Exploring / Practicing / Sharing | Built |
-| *(new)* | Comprehension gate: repo signals (human ownership of each area of the code, review depth relative to change size, rework of agent changes, intent artifacts) raise the question; the conversation answers it | Designed |
+| Two dimensions; the lower one sets the level | Three dimensions: AI Delegation & Governance, Engineering Practices and Comprehension; the lowest sets the level | Designed |
+| *(new)* | Comprehension as a dimension, in three layers (intent, behavior, implementation), set only in conversation. Repo signals (ownership spread, changes small enough to understand, review depth relative to size, rework of agent changes, intent written down) raise questions; they never set its level | Designed |
 | *(new)* | Bot accounts separated from human contributors | Built |
 | One repository = one team | Work grouped by owning team, from CODEOWNERS and GitHub team membership | Designed |
 | *(new)* | System findings reported separately from team findings | Designed |
@@ -146,7 +148,7 @@ See [QUICKSTART.md](QUICKSTART.md) for details.
 
 ## Running the v4 preview
 
-The v4 preview runs alongside v3. It reports who and what it counted, the questions that raises, and a provisional level for each team. The level rests on the counting signals built so far, and the report says which: "assessed on N of 10 counting signals". While any counting signal isn't built, the highest level shown is Practicing, and a level above Exploring is an upper limit that signals not yet built could lower.
+The v4 preview runs alongside v3. It reports who and what it counted, the questions that raises, and a provisional level for each team. The level rests on the counting signals built so far, and the report says which: "assessed on N of 10 counting signals". That becomes 9 when signal 8 moves to Comprehension as a question (#49). While any counting signal isn't built, the highest level shown is Practicing, and a level above Exploring is an upper limit that signals not yet built could lower.
 
 ```bash
 export GITHUB_TOKEN=your_token_here   # or GH_TOKEN; v4 never reads .env
