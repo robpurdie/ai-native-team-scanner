@@ -229,7 +229,10 @@ its last change, and no person other than its author commented: on lines of code
 conversation, or in a review that commented or asked for changes. The text of an approval
 doesn't count as a comment. The last change is when the first check started on the final
 commit, or, with no checks, the final commit's date. Agents, bots and deleted accounts never
-count. A pull request approved only before its last change is in neither count.
+count. An approval of the final commit made before its first check started counts as 0
+minutes. A pull request whose latest approval by a person was of an earlier commit is in
+neither count; where GitHub doesn't record which commit was approved, one approved before its
+last change is in neither count.
 
 - Quick approvals (9):
   - #51 (Comprehension as a third dimension): 732 lines, approved 2 minutes after the last
