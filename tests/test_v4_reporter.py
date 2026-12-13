@@ -6,7 +6,7 @@ from scanner.v4.assessment import assess
 from scanner.v4.config import BUILTIN_TEST_PATTERNS
 from scanner.v4.models import AccountLists, Level, TeamLevel, TestFilePatterns
 from scanner.v4.reporter import render
-from tests.v4_helpers import NO_CODEOWNERS, WINDOW, codeowners, pr, prs
+from tests.v4_helpers import NO_CODEOWNERS, WINDOW, codeowners, pr, prs, review
 
 LISTS = AccountLists(
     agent_accounts=frozenset({"agent-robpurdie", "copilot-swe-agent[bot]"}),
@@ -145,9 +145,9 @@ class TestLevelsAreOnlyEverProvisional:
 
 
 class TestCountingSignalsInTheReport:
-    def test_says_assessed_on_n_of_10_and_names_the_rest(self):
+    def test_says_assessed_on_n_of_9_and_names_the_rest(self):
         text = report(prs(10, files=WITH_TESTS))
-        assert "assessed on 1 of 10 counting signals" in text.lower()
+        assert "assessed on 1 of 9 counting signals" in text.lower()
         section = text.split("## Levels")[1].split("\n## ")[0]
         for name in (
             "1. Human review of agent work",
@@ -158,13 +158,12 @@ class TestCountingSignalsInTheReport:
             "5b. Checks required before merging",
             "5c. Changes arrive through PRs",
             "7. Tests weakened alongside code",
-            "8. Ownership spread",
         ):
             assert name in section
 
     def test_unknown_signal_6_is_assessed_on_none_and_listed_as_a_question(self):
         text = report(prs(10, files=("README.md",)))
-        assert "assessed on 0 of 10 counting signals" in text.lower()
+        assert "assessed on 0 of 9 counting signals" in text.lower()
         assert "Unknown, to ask about in the conversation" in text
 
     def test_says_the_level_rests_on_engineering_practices(self):
@@ -224,3 +223,112 @@ class TestLevelSectionBranchesSetByHand:
         section = text.split("## Levels")[1].split("\n## ")[0]
         assert "### " not in section
         assert level_places(text) == [" no level"]
+
+    def _sharing(self, unknown):
+        result = self._result()
+        result.groups[0].level = TeamLevel(
+            level=Level.SHARING,
+            upper_limit=False,
+            delegation=Level.SHARING,
+            engineering=Level.SHARING,
+            assessed=("1", "6"),
+            unknown=unknown,
+            not_built=(),
+        )
+        return render(result)
+
+    def test_provisional_sharing_lists_comprehension_then_each_unknown(self):
+        text = self._sharing(unknown=("5b", "7"))
+        line = next(line for line in text.splitlines() if "Before Sharing can be confirmed" in line)
+        assert line == (
+            "- **Before Sharing can be confirmed:** Comprehension, then: "
+            "5b. Checks required before merging; 7. Tests weakened alongside code."
+        )
+        assert "Sharing (provisional)" in text
+
+    def test_provisional_sharing_with_no_unknowns_still_needs_comprehension(self):
+        text = self._sharing(unknown=())
+        assert "- **Before Sharing can be confirmed:** Comprehension." in text
+
+    def test_no_confirmation_line_below_sharing(self):
+        assert "Before Sharing can be confirmed" not in report(prs(10, files=WITH_TESTS))
+
+
+def table_rows(text):
+    lines = text.split("## Teams")[1].split("\n## ")[0].splitlines()
+    return [line for line in lines if line.startswith("| ")]
+
+
+def cells(row):
+    return [cell.strip() for cell in row.strip().strip("|").split("|")]
+
+
+class TestComprehensionInTheReport:
+    """Decision 32: Comprehension sits beside the other two dimensions, always as to be
+    confirmed in conversation, never as a level."""
+
+    def test_table_has_a_comprehension_column_before_the_level(self):
+        header = cells(table_rows(mixed_report())[0])
+        assert header[-3:] == ["AI Delegation & Governance", "Comprehension", "Level"]
+
+    def test_every_team_row_shows_comprehension_to_be_confirmed(self):
+        rows = table_rows(mixed_report())[1:]
+        teams = [row for row in rows if not row.startswith("|---")]
+        assert len(teams) >= 3
+        for row in teams:
+            assert cells(row)[-2] == "to be confirmed in conversation"
+
+    def test_no_comprehension_level_anywhere(self):
+        for text in (mixed_report(), report(prs(10, files=WITH_TESTS)), report(prs(3))):
+            assert not re.search(r"Comprehension\W{0,8}(Exploring|Practicing|Sharing)", text)
+
+    def test_levels_intro_says_lowest_of_three(self):
+        intro = report(prs(10)).split("## Levels")[1].split("\n### ")[0]
+        assert (
+            "the team's level is the lowest of AI Delegation & Governance, Engineering "
+            "Practices and Comprehension" in intro
+        )
+        assert "Comprehension is set only in conversation" in intro
+        assert "lower of" not in intro
+
+    def test_each_team_block_has_a_comprehension_line(self):
+        text = mixed_report()
+        section = text.split("## Levels")[1].split("\n## ")[0]
+        lines = [line for line in section.splitlines() if line.startswith("- **Comprehension:**")]
+        teams = [line for line in section.splitlines() if line.startswith("### ")]
+        assert len(teams) >= 3
+        assert len(lines) == len(teams)
+        for line in lines:
+            assert line.startswith(
+                "- **Comprehension:** to be confirmed in conversation; it counts neither way."
+            )
+
+    def test_comprehension_line_names_signal_8s_question(self):
+        pulls = [pr(i, "alice", files=(f"a{i}/x.py",), reviews=()) for i in range(1, 11)]
+        line = next(
+            line for line in report(pulls).splitlines() if line.startswith("- **Comprehension:**")
+        )
+        assert line.endswith("Questions its signals raised: 8. Ownership spread (0 of 10, 0%).")
+
+    def test_comprehension_line_says_none_when_no_question_was_raised(self):
+        pulls = [
+            pr(i, "alice", files=(f"a{i}/x.py",), reviews=(review("bob"),)) for i in range(1, 11)
+        ]
+        line = next(
+            line for line in report(pulls).splitlines() if line.startswith("- **Comprehension:**")
+        )
+        assert line.endswith("Questions its signals raised: none.")
+
+    def test_comprehension_line_says_when_signal_8_is_unknown(self):
+        line = next(
+            line for line in report(prs(10)).splitlines() if line.startswith("- **Comprehension:**")
+        )
+        assert "Questions its signals raised: none." in line
+        assert "Unknown: 8. Ownership spread (couldn't read reviews" in line
+
+    def test_signal_8_is_not_among_the_assessed_signals(self):
+        pulls = [pr(i, "alice", files=(f"a{i}/x.py",), reviews=()) for i in range(1, 11)]
+        line = next(
+            line for line in report(pulls).splitlines() if line.startswith("- **Assessed on")
+        )
+        assert "Ownership spread" not in line

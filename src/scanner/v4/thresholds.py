@@ -97,9 +97,10 @@ VERIFICATION = LevelThreshold(
     question="These agent PRs merged without checks passing. What happened there?",
 )
 
-OWNERSHIP_SPREAD = LevelThreshold(
-    practicing=0.0,  # no condition: reported only
-    sharing=0.80,
+# A Comprehension question, not a counting signal (decision 32): it raises its question when fewer
+# than this share of areas changed in the window have MIN_PEOPLE_PER_AREA people.
+OWNERSHIP_SPREAD = Threshold(
+    value=0.80,
     name="Ownership spread",
     source="SIGNALS.md, 8. Ownership spread",
     hypothesis=(
@@ -145,10 +146,31 @@ AGENT_CONFIG_OUTSIDE = Threshold(
     question="Where does your team keep the instructions and settings its agents work from?",
 )
 
-# Part of signal 8's Sharing condition: an area needs this many people.
+# Part of signal 8's question: an area needs this many people.
 MIN_PEOPLE_PER_AREA = 2
 
 # Definitions, not thresholds: they carry hypothesis text too, so it lives here as well.
+
+COMPREHENSION = Threshold(
+    value=0,
+    name="Comprehension",
+    source="METHODOLOGY.md, Comprehension",
+    hypothesis=(
+        "A repository can't show understanding, only the conditions for it. Where agents write "
+        "the code, a layer of a change (intent, behavior or implementation) may rest on one "
+        "person, or on an AI alone."
+    ),
+    would_prove_wrong=(
+        "For a recent agent-written change, more than one person can say why it exists and what "
+        "it does, when it fails and what its tests prove; and people, or an AI whose work is "
+        "checked independently, hold how the code does it."
+    ),
+    question=(
+        "For each layer, who holds it (people, agents, written artifacts), and is it more than "
+        "one person? Intent: why does it exist? Behavior: what does it do, when does it fail, and "
+        "what do its tests prove? Implementation: how does the code do it?"
+    ),
+)
 
 PEOPLE_AND_BOTS = Threshold(
     value=0,
