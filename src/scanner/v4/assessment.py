@@ -1,5 +1,7 @@
-"""Builds the v4 assessment: teams, enough data, declared involvement, signals 2, 4, 5a, 6 and 8,
-findings, and each team's provisional level. Thresholds come from thresholds.py only.
+"""Builds the v4 assessment: teams, enough data, declared involvement, signals 2, 4, 5a and 6,
+signal 8 as a Comprehension question, findings, and each team's provisional level. Comprehension
+is never given a level here: it's set only in conversation (decision 32). Thresholds come from
+thresholds.py only.
 """
 
 from collections.abc import Iterable
@@ -21,8 +23,10 @@ from scanner.v4.detectors import (
 )
 from scanner.v4.levels import (
     COUNTING_SIGNALS,
+    QUESTION_SIGNALS,
     assessed_signal,
     not_built,
+    question_signal,
     rate_signal,
     team_level,
     unknown_signal,
@@ -52,6 +56,7 @@ from scanner.v4.thresholds import (
     BOT_PULL_REQUESTS,
     CHANGES_WITH_TESTS,
     CI_RAN,
+    COMPREHENSION,
     MAX_UNOWNED_FILE_SHARE,
     MIN_AGENT_INVOLVED_PRS,
     MIN_MERGED_PRS,
@@ -355,7 +360,11 @@ def assess(
             config_signal,
         )
         group.level = team_level(group.signals, group.enough_data, group.agent_involved_count)
-        findings.extend(_group_findings(group))
+        findings.extend(
+            _group_findings(
+                group, group_prs.get(group.name, []), group_agent_prs.get(group.name, [])
+            )
+        )
 
     cant_see = list(CANT_SEE)
     ci_unread = [pr for pr in counted if pr.ci_unread]
@@ -417,8 +426,9 @@ def _signals(
     areas: list,
     config_signal: SignalResult,
 ) -> list:
-    """Every counting signal for one team: 2, 4, 5a, 6 and 8 are read, the rest aren't built yet.
-    Signal 4 is the repository's reading, the same for every team.
+    """Every signal for one team: the counting signals (2, 4, 5a and 6 are read, the rest aren't
+    built yet), then the question-only signals (8). Signal 4 is the repository's reading, the same
+    for every team.
     """
     code = [pr for pr in pulls if changes_code(pr, patterns)]
     without = tuple(pr.number for pr in code if not arrives_with_tests(pr, patterns))
@@ -429,7 +439,8 @@ def _signals(
         "6": rate_signal("6", len(code) - len(without), len(code), CHANGES_WITH_TESTS, without),
         "8": _ownership_signal(pulls, areas),
     }
-    return [built.get(key) or not_built(key) for key, _, _ in COUNTING_SIGNALS]
+    counting = [built.get(key) or not_built(key) for key, _, _ in COUNTING_SIGNALS]
+    return counting + [built[key] for key, _, _ in QUESTION_SIGNALS]
 
 
 def _ci_signal(pulls: list) -> SignalResult:
@@ -447,8 +458,9 @@ def _ci_signal(pulls: list) -> SignalResult:
 
 
 def _ownership_signal(pulls: list, areas: list) -> SignalResult:
-    """Signal 8. An area below two people whose reviews couldn't all be read makes the signal
-    unknown: never "one person". An area with two or more people is met either way.
+    """Signal 8, a Comprehension question with no level. An area below two people whose reviews
+    couldn't all be read makes the signal unknown: never "one person". An area with two or more
+    people is met either way.
     """
     met = [a for a in areas if len(a.people) >= MIN_PEOPLE_PER_AREA]
     if any(not a.complete for a in areas if a not in met):
@@ -456,7 +468,7 @@ def _ownership_signal(pulls: list, areas: list) -> SignalResult:
         return unknown_signal(
             "8", f"couldn't read reviews on {len(unread)} of {len(pulls)} merged PRs"
         )
-    return rate_signal("8", len(met), len(areas), OWNERSHIP_SPREAD)
+    return question_signal("8", len(met), len(areas), OWNERSHIP_SPREAD)
 
 
 def _verification_signal(agent_pulls: list) -> SignalResult:
@@ -603,7 +615,7 @@ def _ownership_findings(source: CodeownersSource, errors: list, changed: set, un
     return findings
 
 
-def _group_findings(group: TeamGroup) -> list:
+def _group_findings(group: TeamGroup, pulls: list, agent_pulls: list) -> list:
     findings = []
     if not group.enough_data:
         findings.append(
@@ -616,7 +628,6 @@ def _group_findings(group: TeamGroup) -> list:
         )
     findings.extend(_verification_findings(group))
     findings.extend(_ci_findings(group))
-    findings.extend(_ownership_spread_findings(group))
     tests = next(s for s in group.signals if s.key == "6")
     if tests.status is SignalStatus.ASSESSED:
         observation = (
@@ -641,7 +652,63 @@ def _group_findings(group: TeamGroup) -> list:
                 MIN_AGENT_INVOLVED_PRS,
             )
         )
+    findings.append(_comprehension_finding(group, pulls, agent_pulls))
+    findings.extend(_ownership_spread_findings(group))
     return findings
+
+
+def _latest(pulls: list) -> PullRequest | None:
+    """The most recently merged PR; the higher number wins a tie."""
+    return max(pulls, key=lambda pr: (pr.merged_at, pr.number), default=None)
+
+
+def _spread_context(group: TeamGroup) -> str:
+    """Signal 8's result, as context for the Comprehension finding."""
+    signal = next(s for s in group.signals if s.key == "8")
+    if not group.areas:
+        return "Signal 8, ownership spread: no areas changed in the window."
+    if signal.status is not SignalStatus.ASSESSED:
+        return f"Signal 8, ownership spread: unknown ({signal.reason})."
+    share = (
+        f"Signal 8, ownership spread: {signal.met} of {signal.total} areas changed in the window "
+        f"had two or more people ({signal.met / signal.total:.0%}), "
+    )
+    if signal.raises_question:
+        return (
+            share + f"below the starting value of {OWNERSHIP_SPREAD.value:.0%}, so it raises its "
+            "question (see Ownership spread)."
+        )
+    return (
+        share + f"at or above the starting value of {OWNERSHIP_SPREAD.value:.0%}, so it raises no "
+        "question."
+    )
+
+
+def _comprehension_finding(group: TeamGroup, pulls: list, agent_pulls: list) -> Finding:
+    """One per team: the layer questions, anchored on a recent agent-involved PR, with signal 8's
+    result as context. It never gives Comprehension a level (decision 32).
+    """
+    observation = (
+        "Comprehension is to be confirmed in conversation: the scan never sets its level, and it "
+        "counts neither for nor against the team."
+    )
+    anchor = _latest(agent_pulls)
+    if anchor is not None:
+        observation += f" A recent agent-involved PR to anchor the conversation: #{anchor.number}."
+    else:
+        anchor = _latest(pulls)
+        if anchor is not None:
+            observation += (
+                " The team's merged PRs in the window show no declared AI involvement, so the "
+                f"most recent one anchors the conversation: #{anchor.number}."
+            )
+        else:
+            observation += " No merged PR in the window to anchor the conversation."
+    observation += " " + _spread_context(group)
+    question = COMPREHENSION.question
+    if anchor is not None:
+        question = f"Take #{anchor.number}. {question}"
+    return _finding(f"Comprehension: {group.name}", observation, COMPREHENSION, question)
 
 
 def _verification_findings(group: TeamGroup) -> list:
@@ -718,7 +785,9 @@ def area_people(area: AreaPeople) -> str:
 
 
 def _ownership_spread_findings(group: TeamGroup) -> list:
-    """Signal 8's finding, for a team that changed at least one area."""
+    """Signal 8's finding, for a team that changed at least one area. It asks its question only
+    below the starting value, and never sets a level.
+    """
     if not group.areas:
         return []
     signal = next(s for s in group.signals if s.key == "8")
@@ -726,14 +795,22 @@ def _ownership_spread_findings(group: TeamGroup) -> list:
         observation = (
             f"{signal.met} of {signal.total} areas changed in the window had two or more people "
             f"({signal.met / signal.total:.0%}), counting the authors and reviewers of merged "
-            f"PRs. The starting value for Sharing is {OWNERSHIP_SPREAD.sharing:.0%}; Practicing "
-            "has no condition."
+            f"PRs. It's a Comprehension question and counts toward no level: it raises its "
+            f"question below {OWNERSHIP_SPREAD.value:.0%}."
         )
         below = [a for a in group.areas if len(a.people) < MIN_PEOPLE_PER_AREA]
         if below:
             listed = "; ".join(f"{area_label(a)} ({area_people(a)})" for a in below)
             observation += f" Areas with fewer than two people: {listed}."
-        return [_finding(f"Ownership spread: {group.name}", observation, OWNERSHIP_SPREAD)]
+        question = OWNERSHIP_SPREAD.question
+        if not signal.raises_question:
+            question = (
+                f"None raised: at least {OWNERSHIP_SPREAD.value:.0%} of areas changed in the "
+                "window had two or more people."
+            )
+        return [
+            _finding(f"Ownership spread: {group.name}", observation, OWNERSHIP_SPREAD, question)
+        ]
     return [
         _finding(
             f"Ownership spread, unknown: {group.name}",

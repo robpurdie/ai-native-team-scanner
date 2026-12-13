@@ -48,6 +48,7 @@ class FileKind(Enum):
 
 DELEGATION = "AI Delegation & Governance"
 ENGINEERING = "Engineering Practices"
+COMPREHENSION = "Comprehension"  # set only in conversation: the scan never gives it a level
 
 
 @dataclass(frozen=True)
@@ -245,8 +246,9 @@ class AgentConfigReading:
 
 @dataclass(frozen=True)
 class SignalResult:
-    """One counting signal for one team. `without` lists the PRs that didn't meet it. `detail`
-    describes an assessed signal that isn't read as a share of PRs.
+    """One signal for one team. `without` lists the PRs that didn't meet it. `detail` describes an
+    assessed signal that isn't read as a share of PRs. `raises_question` is set only on a
+    question-only signal (signal 8), which never has a level.
     """
 
     key: str
@@ -259,6 +261,7 @@ class SignalResult:
     without: tuple = ()
     reason: str = ""
     detail: str = ""
+    raises_question: bool = False
 
 
 @dataclass(frozen=True)

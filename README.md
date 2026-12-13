@@ -4,7 +4,7 @@
 
 Aints helps a coach in a large organization read the system through the work of its teams, and decide where to focus their coaching. People commit to greatness once they've seen it. Aints is designed to shine a spotlight on the teams that are already showing what good looks like with AI: delegating work to agents, building their engineering discipline into their tooling, and still understanding and owning what they ship. Those teams can be helped to become great, and then help others do the same.
 
-> **Status:** v4 is in progress. The thinking in these docs has been revised for how teams work with AI agents in late 2026. The main scanner still implements the v3 signals. A v4 preview runs alongside it: it groups work by team, separates people from bots, checks there's enough data, counts declared AI involvement, and reports a provisional level from the counting signals built so far (signal 2, verification of agent work; signal 4, agent configuration maintained; signal 5a, CI ran on merged PRs; signal 6, changes arrive with tests; signal 8, ownership spread). The preview still counts signal 8 toward a level and assesses two dimensions; adding Comprehension as the third, and making signal 8 a Comprehension question, is pending (#49). See [What's changing in v4](#whats-changing-in-v4).
+> **Status:** v4 is in progress. The thinking in these docs has been revised for how teams work with AI agents in late 2026. The main scanner still implements the v3 signals. A v4 preview runs alongside it: it groups work by team, separates people from bots, checks there's enough data, counts declared AI involvement, and reports a provisional level from the counting signals built so far (signal 2, verification of agent work; signal 4, agent configuration maintained; signal 5a, CI ran on merged PRs; signal 6, changes arrive with tests). It shows Comprehension beside the other two dimensions, always as to be confirmed in conversation, with one Comprehension finding per team; signal 8, ownership spread, raises a Comprehension question and counts toward no level. See [What's changing in v4](#whats-changing-in-v4).
 
 ## What we mean by AI-native
 
@@ -109,8 +109,8 @@ Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice 
 | *(new)* | Signals that read access can't see reported as unknown, not absent | Designed |
 | Two consecutive 90-day windows to reach the highest level | A 90-day window recomputed monthly, showing the trend | Designed |
 | Not Yet / Integrating / AI-Native | Exploring / Practicing / Sharing | Built |
-| Two dimensions; the lower one sets the level | Three dimensions: AI Delegation & Governance, Engineering Practices and Comprehension; the lowest sets the level | Designed |
-| *(new)* | Comprehension as a dimension, in three layers (intent, behavior, implementation), set only in conversation. Repo signals (ownership spread, changes small enough to understand, review depth relative to size, rework of agent changes, intent written down) raise questions; they never set its level | Designed |
+| Two dimensions; the lower one sets the level | Three dimensions: AI Delegation & Governance, Engineering Practices and Comprehension; the lowest sets the level | Built |
+| *(new)* | Comprehension as a dimension, in three layers (intent, behavior, implementation), set only in conversation. Repo signals (ownership spread, changes small enough to understand, review depth relative to size, rework of agent changes, intent written down) raise questions; they never set its level | Designed (the preview shows Comprehension as to be confirmed in conversation, with signal 8 as a question; signals 9, 10, 12 and 13 aren't built yet) |
 | *(new)* | Bot accounts separated from human contributors | Built |
 | One repository = one team | Work grouped by owning team, from CODEOWNERS and GitHub team membership | Designed |
 | *(new)* | System findings reported separately from team findings | Designed |
@@ -148,7 +148,7 @@ See [QUICKSTART.md](QUICKSTART.md) for details.
 
 ## Running the v4 preview
 
-The v4 preview runs alongside v3. It reports who and what it counted, the questions that raises, and a provisional level for each team. The level rests on the counting signals built so far, and the report says which: "assessed on N of 10 counting signals". That becomes 9 when signal 8 moves to Comprehension as a question (#49). While any counting signal isn't built, the highest level shown is Practicing, and a level above Exploring is an upper limit that signals not yet built could lower.
+The v4 preview runs alongside v3. It reports who and what it counted, the questions that raises, and a provisional level for each team. The level rests on the counting signals built so far, and the report says which: "assessed on N of 9 counting signals". Comprehension appears beside the other two dimensions, always as to be confirmed in conversation, never as a level. While any counting signal isn't built, the highest level shown is Practicing, and a level above Exploring is an upper limit that signals not yet built could lower.
 
 ```bash
 export GITHUB_TOKEN=your_token_here   # or GH_TOKEN; v4 never reads .env

@@ -11,7 +11,7 @@ from scanner.v4.assessment import NO_DECLARED_OWNER, NOT_YET_CHECKED, assess
 from scanner.v4.codeowners import parse_codeowners, rule_for
 from scanner.v4.detectors import is_deleted_account, pr_people
 from scanner.v4.github_source import fetch_merged_prs
-from scanner.v4.models import AccountLists, Level, Review, SignalStatus
+from scanner.v4.models import COMPREHENSION, AccountLists, Level, Review, SignalStatus
 from scanner.v4.reporter import render
 from scanner.v4.thresholds import MIN_PEOPLE_PER_AREA, OWNERSHIP_SPREAD
 from tests.v4_helpers import NO_CODEOWNERS, WINDOW, codeowners, load_recorded, mock_repo, pr, review
@@ -33,6 +33,10 @@ def team(result, name=NO_DECLARED_OWNER):
 
 def signal8(result, name=NO_DECLARED_OWNER):
     return next(s for s in team(result, name).signals if s.key == "8")
+
+
+def spread_finding(result):
+    return next(f for f in result.findings if f.title.startswith("Ownership spread"))
 
 
 def areas(result, name=NO_DECLARED_OWNER):
@@ -172,30 +176,63 @@ class TestAreasInTheAssessment:
 
 class TestSignal8:
     def test_threshold(self):
-        assert OWNERSHIP_SPREAD.practicing == 0.0 and OWNERSHIP_SPREAD.sharing == 0.80
+        assert OWNERSHIP_SPREAD.value == 0.80
         assert MIN_PEOPLE_PER_AREA == 2
         assert "8. Ownership spread" in OWNERSHIP_SPREAD.source
 
-    def test_80_percent_is_sharing(self):
+    def test_80_percent_raises_no_question(self):
         result = signal8(run(spread(80, 100)))
-        assert (result.met, result.total, result.level) == (80, 100, Level.SHARING)
+        assert (result.met, result.total, result.raises_question) == (80, 100, False)
+        assert result.level is None
 
-    def test_79_percent_is_practicing(self):
+    def test_79_percent_raises_the_question(self):
         result = signal8(run(spread(79, 100)))
-        assert (result.met, result.total, result.level) == (79, 100, Level.PRACTICING)
+        assert (result.met, result.total, result.raises_question) == (79, 100, True)
 
-    def test_practicing_has_no_condition(self):
-        assert signal8(run(spread(0, 10))).level is Level.PRACTICING
+    def test_has_no_level(self):
+        result = signal8(run(spread(0, 10)))
+        assert result.raises_question is True
+        assert result.level is None
 
     def test_area_with_no_people_is_below_two(self):
         pulls = [pr(1, "agent-robpurdie", files=("src/a.py",), reviews=())]
         assert signal8(run(pulls)).met == 0
 
-    def test_is_built_and_counts_toward_engineering(self):
+    def test_is_built_and_counts_toward_no_level(self):
         result = run(spread(10, 10))
-        assert "8" in team(result).level.assessed
+        assert signal8(result).status is SignalStatus.ASSESSED
+        assert signal8(result).dimension == COMPREHENSION
+        assert "8" not in team(result).level.assessed
         assert not any("Signal 8" in item for item in NOT_YET_CHECKED)
         assert not any("Signal 8" in item for item in result.not_yet_checked)
+
+    def test_same_team_at_0_and_100_percent_gets_the_same_level(self):
+        """Decisions 11 and 32: signal 8 raises a question; it can't lower a team's level."""
+
+        def team_at(met):
+            pulls = [
+                pr(
+                    i,
+                    "alice",
+                    files=(f"a{i}/x.py", f"a{i}/test_x.py"),
+                    reviews=(review("bob"),) if i <= met else (),
+                )
+                for i in range(1, 11)
+            ]
+            return team(run(pulls)).level
+
+        low, high = team_at(0), team_at(10)
+        assert signal8(run(spread(0, 10))).raises_question is True
+        assert low == high
+        assert low.level is Level.PRACTICING
+
+    def test_finding_asks_its_question_only_below_80_percent(self):
+        below = run(spread(79, 100))
+        at = run(spread(80, 100))
+        assert spread_finding(below).question == OWNERSHIP_SPREAD.question
+        assert spread_finding(at).question.startswith("None raised")
+        assert "80%" in spread_finding(at).question
+        assert "no level" in spread_finding(at).observation
 
 
 class TestUnreadableReviews:
