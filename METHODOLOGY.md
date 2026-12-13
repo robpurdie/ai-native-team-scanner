@@ -33,8 +33,8 @@ or changes, only after the conversation with the team (decision 23).
   fewer, it's reported as "not enough data", with no level (decision 18).
 - **Any number of people.** One person working with agents is a legitimate team, so the number of
   people on a team isn't used (decision 18). Agents can't be accountable for what they ship,
-  though, so understanding and ownership stay with people: one builder is fine; one owner isn't
-  (decisions 12 and 30).
+  though, so ownership stays with people, and whether understanding held by agents holds up is a
+  question for the conversation: one builder is fine; one owner isn't (decisions 12, 30 and 32).
 - **A 90-day window,** recomputed every month (decision 20).
 
 ## From signals to a level
@@ -45,14 +45,15 @@ makes up for a weakness in another (decision 6). Three rules turn signals into a
 1. **Within a dimension, the lowest signal sets the level.** Each signal that counts toward a level
    has a starting value for Practicing and for Sharing. A team that doesn't meet a signal's
    Practicing value is Exploring on that signal, and so Exploring on that dimension.
-2. **Across dimensions, the lower one sets the level.** The team's level is the lower of AI
-   Delegation & Governance and Engineering Practices (decision 5). AI amplifies whatever it lands
-   on, so strong delegation on weak engineering practices is a warning sign about the practices,
-   not a strength.
-3. **Sharing is always provisional until the conversation.** The scanner never reports Sharing as
-   confirmed. It's confirmed only when the team passes the
-   [comprehension gate](#the-comprehension-gate) **and** every unknown signal has been answered in
-   conversation (see [Unknowns and Sharing](#unknowns-and-sharing)).
+2. **Across dimensions, the lowest one sets the level.** The team's level is the lowest of AI
+   Delegation & Governance, Engineering Practices and Comprehension (decision 32). AI amplifies
+   whatever it lands on, so strong delegation on weak engineering practices, or on understanding
+   nobody holds, is a warning sign, not a strength.
+3. **Comprehension is set only in conversation.** The scanner never sets it, so in every scan it's
+   unknown, and the level the scanner reports rests on the other two dimensions (see
+   [Comprehension](#comprehension)). The scanner never reports any level as confirmed, and Sharing
+   is confirmed only when the conversation has set Comprehension at Sharing **and** answered every
+   unknown signal (see [Unknowns and Sharing](#unknowns-and-sharing)).
 
 ### The conditions
 
@@ -72,21 +73,24 @@ what would prove it wrong.
 | | 5c. Changes arrive through PRs | No condition | At least 95% of changes on the default branch |
 | | 6. Changes arrive with tests | At least 50% of PRs that change code | At least 75% |
 | | 7. Tests weakened alongside code | No condition; each one raises a question | None merged without a person approving it |
-| | 8. Ownership spread | No condition; reported only | At least 80% of areas of code have two or more people |
+
+These are the 9 counting signals. Comprehension has no counting signals: its level is set in
+conversation (see [Comprehension](#comprehension)).
 
 So, for each team:
 
-- **Exploring:** the team doesn't meet one or more Practicing conditions, on either dimension.
-- **Practicing:** the team meets every Practicing condition on both dimensions, but not every
-  Sharing condition.
-- **Sharing (provisional):** the team meets every Sharing condition that Aints can see, on both
-  dimensions. It becomes confirmed only after the conversation. If the team can't explain a recent
-  agent-written change, the level is recorded as Practicing. There's no separate "candidate"
-  state: every level is provisional until the conversation (decision 23).
+- **Exploring:** the team doesn't meet one or more Practicing conditions, on either AI Delegation
+  & Governance or Engineering Practices.
+- **Practicing:** the team meets every Practicing condition on both, but not every Sharing
+  condition.
+- **Sharing (provisional):** the team meets every Sharing condition that Aints can see, on both.
+  It becomes confirmed only after the conversation. If the conversation sets Comprehension lower,
+  the level is recorded as that lower level. There's no separate "candidate" state: every level is
+  provisional until the conversation (decision 23).
 
-Some signals never count toward a level: signals 9 to 13, team grouping, and the system signals
-S1 to S4. They only put questions into the conversation. Signals 8, 10, 12 and 13 also raise the
-comprehension question.
+Some signals never count toward a level: signals 8 to 13, team grouping, and the system signals
+S1 to S4. They only put questions into the conversation. Signals 8, 9, 10, 12 and 13 raise the
+Comprehension questions.
 
 ## When Aints can't see something
 
@@ -100,7 +104,8 @@ read access can't see.
 | **AI Delegation & Governance is unknown:** fewer than 5 agent-involved PRs in the window, or neither signal 1 nor signal 2 can be seen | The level rests on Engineering Practices alone and is marked provisional. The gap is raised in conversation: how does the team review and verify agent work? Signals 3 and 4 are still reported, but don't set a level. |
 | **One signal is unknown,** for example signal 1 when agents work under people's own accounts, signal 5b without admin access, or signals 2 and 5a without permission to read checks | The signal counts neither for nor against the team. The dimension's level comes from the signals Aints can see, is marked provisional, and every unknown signal is listed as a question for the conversation. |
 | **Engineering Practices is unknown,** because none of its signals can be seen | No level. Reported as "not enough data", with what's missing. |
-| **Both dimensions are unknown** | No level. |
+| **Both AI Delegation & Governance and Engineering Practices are unknown** | No level. |
+| **Comprehension is unknown,** as it is in every scan | It counts neither for nor against the team. The report shows it as "to be confirmed in conversation", with the questions its signals raised. It's the first thing to answer before any level is confirmed. |
 
 ### Unknowns and Sharing
 
@@ -109,31 +114,50 @@ anything is still unknown.**
 
 - An unknown signal, or an unknown AI Delegation & Governance dimension, doesn't stop a team
   being reported as provisional Sharing. Unknown is not absent.
-- Sharing can't be confirmed until every unknown has been answered in conversation, as well as the
-  comprehension gate. That includes AI Delegation & Governance when it's unknown: the coach asks
+- Sharing can't be confirmed until Comprehension has been set in conversation, and every unknown
+  has been answered there. That includes AI Delegation & Governance when it's unknown: the coach asks
   how the team reviews and verifies agent work.
 - Each answer is recorded like any other finding (see
   [Closing the loop](#closing-the-loop-the-conversation-record)). If an answer shows that a Sharing
   condition isn't met, the level is recorded as the level the conditions support.
 - Every provisional Sharing in a report lists what's still to be answered before it can be
-  confirmed: the comprehension gate, then each unknown.
+  confirmed: Comprehension, then each unknown.
 
 **What would prove this rule wrong:** teams reported as provisional Sharing on few visible signals
 whose unknowns, once answered, regularly show conditions not met. If that happens, a provisional
 Sharing that rests on unknowns isn't telling the coach much, and the rule should change.
 
-## The comprehension gate
+## Comprehension
 
-No team reaches Sharing without **comprehension**: the team still understands what it ships
-(decision 11). A repository can't show understanding; that lives in people. It can show the
-conditions for it, and warning signs that it's missing: ownership spread (signal 8), review depth
-relative to size (signal 10), rework of agent changes (signal 12) and intent written down
-(signal 13).
+Comprehension is the third dimension: whether the team still understands and owns what it ships
+(decision 32). It has three layers:
 
-So those signals raise the question, and the conversation answers it. The coach picks a recent
-agent-written change and asks the team to explain why it works the way it does. A team that can,
-passes, whatever the signals say. A team that can't doesn't reach Sharing, however green its
-builds.
+- **Intent:** why a change exists: its goals, constraints and rationale.
+- **Behavior:** what a change does, when it fails, and what its tests prove.
+- **Implementation:** how the code does it.
+
+A repository can't show understanding; that lives in people (decision 11). It can show the
+conditions for it, and warning signs that it's missing: ownership spread (signal 8), changes
+small enough to understand (signal 9), review depth relative to size (signal 10), rework of agent
+changes (signal 12) and intent written down (signal 13). So those signals only raise questions,
+and **the scanner never sets a Comprehension level.** It stays unknown until the conversation.
+
+In the conversation, the coach takes a recent agent-written change and, for each layer, asks who
+holds it (people, agents, written artifacts) and whether more than one person holds it. The coach
+then records Comprehension's level against these conditions, which, like every threshold, start
+as hypotheses (decision 21):
+
+| Level | Comprehension |
+|---|---|
+| Exploring | Some layer isn't held by anyone the team can point to |
+| Practicing | Every layer is held, but at least one rests on a single person, or on an AI alone |
+| Sharing | Intent and behavior are each held by more than one person, and implementation is held by people, or by an AI whose work is checked independently |
+
+**Comprehension can cap a team's level, and that's intended.** Once the conversation sets it, it
+counts like the other dimensions: a team whose Comprehension is Practicing is recorded as
+Practicing, however strong its delegation and engineering practices. Under the earlier design,
+comprehension was a pass/fail gate that only blocked Sharing. As a dimension, it carries as much
+weight as the other two, because it's the part of the definition that matters most (decision 32).
 
 ## Provisional levels and trend
 
@@ -157,20 +181,25 @@ by an agent account, linked to an issue assigned to an agent, or carried an AI c
 or tool name, so AI Delegation & Governance is **unknown**. On Engineering Practices, CI ran on
 92% of merged PRs and 60% of code-changing PRs arrived with tests: every Practicing condition is
 met, but not every Sharing condition. The team is reported as **Practicing, provisional**, with
-the delegation gap as the first question: "How does your team work with agents day to day, and
-how much of that shows up in the repository?" The team may use agents heavily in their editors; the
+Comprehension to be confirmed in conversation, as in every scan, and the delegation gap as a
+question: "How does your team work with agents day to day, and how much of that shows up in the
+repository?" The team may use agents heavily in their editors; the
 report doesn't assume either way.
 
-**A team reported as provisional Sharing.** A team meets every Sharing condition Aints can see.
-Aints can't read the team's branch protection settings, so signal 5b is **unknown**. The team is
-reported as **Sharing, provisional**, with two things to answer: the comprehension gate, and
-whether checks are required before merging. The report also raises a question from signal 10:
-most large PRs were approved within minutes, without comments.
+**A team reported as provisional Sharing.** A team meets every Sharing condition Aints can see on
+AI Delegation & Governance and Engineering Practices. Aints can't read the team's branch
+protection settings, so signal 5b is **unknown**. The team is reported as **Sharing,
+provisional**, with two things to answer: Comprehension, and whether checks are required before
+merging. The report also raises a question from signal 10: most large PRs were approved within
+minutes, without comments.
 
-In conversation, the team walks the coach through a recent agent-written change and explains why
-it works the way it does, and shows that checks are required on its default branch. The coach
-records the comprehension gate as passed, the unknown as answered, and the level as **Sharing,
-confirmed**. On the quick approvals, the team explains that it pairs on large changes, so the
+In conversation, the coach takes a recent agent-written change and asks about each layer. Its
+intent is in the linked issue, and two people can say why the change exists. Two people can say
+what it does, when it fails and what its tests prove. The agent wrote the code, and a second
+person read it before approving. The team also shows that checks are required on its default
+branch. The coach records Comprehension as Sharing, the unknown as answered, and the level as
+**Sharing, confirmed**. Had the implementation rested on the agent alone, Comprehension would be
+Practicing, and so would the team. On the quick approvals, the team explains that it pairs on large changes, so the
 review happens while the code is written. The coach records that hypothesis as **revised**, with
 the team's explanation, which the next report shows alongside the finding.
 
@@ -218,6 +247,11 @@ that's how a provisional Sharing becomes confirmed.
 Across teams, the records calibrate Aints itself. When a signal's hypothesis is disproved again and
 again, the signal is wrong, not the teams: its threshold or the signal itself changes
 (decision 21).
+
+For Comprehension, each record also says which layers the team's reviews covered: intent,
+behavior, implementation. That's what lets signal 12 test decision 32's assumption: whether
+changes approved on review of behavior alone are reworked more often than changes whose code was
+reviewed. GitHub can't tell which layer a review covered; the conversation can.
 
 ## System findings and team findings
 
