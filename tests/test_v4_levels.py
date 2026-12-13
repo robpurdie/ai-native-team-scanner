@@ -69,7 +69,10 @@ class TestCountingSignals:
 
     def test_signal_8_is_a_comprehension_question_not_a_counting_signal(self):
         assert "8" not in KEYS
-        assert QUESTION_SIGNALS == (("8", "Ownership spread", COMPREHENSION),)
+        assert QUESTION_SIGNALS == (
+            ("8", "Ownership spread", COMPREHENSION),
+            ("10", "Review depth relative to size", COMPREHENSION),
+        )
         assert not any(dimension == COMPREHENSION for _, _, dimension in COUNTING_SIGNALS)
 
 

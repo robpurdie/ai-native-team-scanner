@@ -1,7 +1,7 @@
 """Builds the v4 assessment: teams, enough data, declared involvement, signals 2, 4, 5a and 6,
-signal 8 as a Comprehension question, findings, and each team's provisional level. Comprehension
-is never given a level here: it's set only in conversation (decision 32). Thresholds come from
-thresholds.py only.
+signals 8 and 10 as Comprehension questions, findings, and each team's provisional level.
+Comprehension is never given a level here: it's set only in conversation (decision 32).
+Thresholds come from thresholds.py only.
 """
 
 from collections.abc import Iterable
@@ -9,7 +9,11 @@ from collections.abc import Iterable
 from scanner.models import ObservationWindow
 from scanner.v4.areas import ROOT_AREA, area_of
 from scanner.v4.codeowners import parse_codeowners, rule_for
-from scanner.v4.config import BUILTIN_AGENT_CONFIG_PATTERNS, BUILTIN_TEST_PATTERNS
+from scanner.v4.config import (
+    BUILTIN_AGENT_CONFIG_PATTERNS,
+    BUILTIN_SIZE_EXCLUDED_PATTERNS,
+    BUILTIN_TEST_PATTERNS,
+)
 from scanner.v4.detectors import (
     agent_involvement,
     arrives_with_tests,
@@ -21,6 +25,7 @@ from scanner.v4.detectors import (
     classify_account,
     is_deleted_account,
     pr_people,
+    review_depth,
 )
 from scanner.v4.levels import (
     COUNTING_SIGNALS,
@@ -44,8 +49,11 @@ from scanner.v4.models import (
     Level,
     LevelThreshold,
     PullRequest,
+    ReviewDepth,
+    ReviewDepthKind,
     SignalResult,
     SignalStatus,
+    SizeExcludedPatterns,
     SkeletonAssessment,
     TeamGroup,
     TestFilePatterns,
@@ -66,6 +74,9 @@ from scanner.v4.thresholds import (
     OWNERSHIP_SPREAD,
     PEOPLE_AND_BOTS,
     PLAIN_NAMES,
+    QUICK_APPROVAL_MIN_LINES,
+    QUICK_APPROVAL_MINUTES,
+    REVIEW_DEPTH,
     VERIFICATION,
 )
 
@@ -93,7 +104,6 @@ NOT_YET_CHECKED = [
     "Signal 5c: Changes arrive through PRs",
     "Signal 7: Tests weakened alongside code",
     "Signal 9: Changes small enough to understand",
-    "Signal 10: Review depth relative to size",
     "Signal 11: Context kept current",
     "Signal 12: Rework of agent changes",
     "Signal 13: Intent written down",
@@ -115,7 +125,7 @@ NOT_YET_CHECKED_GROUPS = (
     ("Signals that count toward a level", tuple(_named(k) for k in NOT_BUILT_COUNTING)),
     (
         "Signals that raise Comprehension questions",
-        tuple(_named(k) for k in ("9", "10", "12", "13")),
+        tuple(_named(k) for k in ("9", "12", "13")),
     ),
     ("Other questions", (_named("11"), "Patterns across many teams (system signals S1 to S4)")),
     (
@@ -149,6 +159,10 @@ APPROVED = frozenset({"APPROVED"})
 
 # Agent configuration the scan didn't look for in the repository's files.
 NOT_READ = AgentConfigSource(status="not read")
+
+# Why signal 10 has nothing to read, when no merged PR is reviewed.
+NO_APPROVAL = "no merged PR was approved by a person"
+NO_APPROVAL_AFTER = "no merged PR was approved by a person after its last change"
 
 # Signal 4 is read once for the repository, and every team gets the same reading.
 SHARED_READING = (
@@ -318,15 +332,18 @@ def assess(
     test_patterns: TestFilePatterns | None = None,
     agent_config_patterns: AgentConfigPatterns | None = None,
     agent_config: AgentConfigSource | None = None,
+    size_patterns: SizeExcludedPatterns | None = None,
 ) -> SkeletonAssessment:
     """Assess one repository's merged PRs in the window, with each team's provisional level.
     agent_config is what the repository's files hold now; without it, signal 4 can only be read
-    from PRs that changed agent configuration.
+    from PRs that changed agent configuration. size_patterns are the files left out of a PR's line
+    count (signal 10).
     """
     patterns = test_patterns or TestFilePatterns(builtin=BUILTIN_TEST_PATTERNS)
     config_patterns = agent_config_patterns or AgentConfigPatterns(
         builtin=BUILTIN_AGENT_CONFIG_PATTERNS
     )
+    excluded = size_patterns or SizeExcludedPatterns(builtin=BUILTIN_SIZE_EXCLUDED_PATTERNS)
     kinds = {pr.author: classify_account(pr.author, pr.author_is_bot, lists) for pr in pulls}
     counted = [pr for pr in pulls if kinds[pr.author] is not AccountKind.BOT]
     bot_prs = [pr for pr in pulls if kinds[pr.author] is AccountKind.BOT]
@@ -393,12 +410,18 @@ def assess(
         group.enough_data = group.pr_count >= MIN_MERGED_PRS.value
         group.delegation_unknown = group.agent_involved_count < MIN_AGENT_INVOLVED_PRS.value
         group.areas = _areas(group.name, group_prs.get(group.name, []), source, rules, lists)
+        readings = [
+            review_depth(pr, lists, excluded, QUICK_APPROVAL_MIN_LINES, QUICK_APPROVAL_MINUTES)
+            for pr in group_prs.get(group.name, [])
+        ]
+        group.review_depth = _review_depth(readings)
         group.signals = _signals(
             group_prs.get(group.name, []),
             group_agent_prs.get(group.name, []),
             patterns,
             group.areas,
             config_signal,
+            _review_depth_signal(readings),
         )
         group.level = team_level(group.signals, group.enough_data, group.agent_involved_count)
         agent_anchor = _latest(group_agent_prs.get(group.name, []))
@@ -429,6 +452,19 @@ def assess(
             f"Reviews (for signal 8): they couldn't be read on {len(reviews_unread)} merged PRs. "
             "Where an area shows fewer than two people, how many worked on it is unknown, not "
             "one person."
+        )
+    unread_comments = {
+        r.number
+        for group in ordered
+        if group.review_depth is not None
+        for r in group.review_depth.unknown
+        if r.unread == "comments"
+    }
+    if unread_comments:
+        cant_see.append(
+            f"Comments (for signal 10): they couldn't be read on {len(unread_comments)} merged "
+            "PRs. Where a large change was approved within minutes, whether anyone commented on "
+            'it is unknown, not "no comments".'
         )
     if reading.unread:
         cant_see.append(
@@ -463,6 +499,7 @@ def assess(
         deleted_accounts=deleted,
         agent_config=reading,
         agent_config_patterns=config_patterns,
+        size_patterns=excluded,
         pr_titles={pr.number: pr.title for pr in counted},
         merged_pr_count=len(counted),
         agent_involved_pr_count=sum(1 for pr in counted if agent_involvement(pr, kinds[pr.author])),
@@ -475,10 +512,11 @@ def _signals(
     patterns: TestFilePatterns,
     areas: list,
     config_signal: SignalResult,
+    depth_signal: SignalResult,
 ) -> list:
     """Every signal for one team: the counting signals (2, 4, 5a and 6 are read, the rest aren't
-    built yet), then the question-only signals (8). Signal 4 is the repository's reading, the same
-    for every team.
+    built yet), then the question-only signals (8 and 10). Signal 4 is the repository's reading,
+    the same for every team.
     """
     code = [pr for pr in pulls if changes_code(pr, patterns)]
     without = tuple(pr.number for pr in code if not arrives_with_tests(pr, patterns))
@@ -488,6 +526,7 @@ def _signals(
         "5a": _ci_signal(pulls),
         "6": rate_signal("6", len(code) - len(without), len(code), CHANGES_WITH_TESTS, without),
         "8": _ownership_signal(pulls, areas),
+        "10": depth_signal,
     }
     counting = [built.get(key) or not_built(key) for key, _, _ in COUNTING_SIGNALS]
     return counting + [built[key] for key, _, _ in QUESTION_SIGNALS]
@@ -519,6 +558,39 @@ def _ownership_signal(pulls: list, areas: list) -> SignalResult:
             "8", f"couldn't read reviews on {len(unread)} of {len(pulls)} merged PRs"
         )
     return question_signal("8", len(met), len(areas), OWNERSHIP_SPREAD)
+
+
+def _review_depth(readings: list) -> ReviewDepth:
+    """Signal 10's readings for one team, kept for the report."""
+
+    def of(kind: ReviewDepthKind) -> tuple:
+        return tuple(r for r in readings if r.kind is kind)
+
+    return ReviewDepth(
+        quick=of(ReviewDepthKind.QUICK),
+        before_last_change=of(ReviewDepthKind.BEFORE_LAST_CHANGE),
+        reviewed=len(of(ReviewDepthKind.QUICK)) + len(of(ReviewDepthKind.NOT_QUICK)),
+        unknown=of(ReviewDepthKind.UNKNOWN),
+    )
+
+
+def _review_depth_signal(readings: list) -> SignalResult:
+    """Signal 10, a Comprehension question with no level. Reviewed PRs are those with an approval
+    by a person after their last change; a PR approved only before it is in neither count. Any PR
+    whose reading is unknown makes the signal unknown: never "no comments".
+    """
+    unknown = [r for r in readings if r.kind is ReviewDepthKind.UNKNOWN]
+    if unknown:
+        counts: dict = {}
+        for r in unknown:
+            counts[r.unread] = counts.get(r.unread, 0) + 1
+        parts = [f"{what} on {count}" for what, count in counts.items()]
+        listed = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+        return unknown_signal("10", f"couldn't read {listed} of {len(readings)} merged PRs")
+    depth = _review_depth(readings)
+    if not depth.reviewed:
+        return unknown_signal("10", NO_APPROVAL_AFTER if depth.before_last_change else NO_APPROVAL)
+    return question_signal("10", len(depth.quick), depth.reviewed, REVIEW_DEPTH, raises_above=True)
 
 
 def _verification_signal(agent_pulls: list) -> SignalResult:
@@ -708,6 +780,7 @@ def _group_findings(group: TeamGroup, pulls: list, agent_pulls: list, days: int)
         )
     findings.append(_comprehension_finding(group, pulls, agent_pulls))
     findings.extend(_ownership_spread_findings(group, days))
+    findings.extend(_review_depth_findings(group))
     return findings
 
 
@@ -738,6 +811,82 @@ def _spread_context(group: TeamGroup) -> str:
     )
 
 
+def _quick_share(signal: SignalResult) -> str:
+    return (
+        f"{signal.met} of {signal.total} merged PRs a person approved were quick approvals "
+        f"({signal.met / signal.total:.0%})"
+    )
+
+
+def _depth_context(group: TeamGroup) -> str:
+    """Signal 10's result, as context for the Comprehension finding."""
+    signal = next(s for s in group.signals if s.key == "10")
+    if signal.status is not SignalStatus.ASSESSED:
+        return f"Signal 10, review depth: unknown ({signal.reason})."
+    side = "above" if signal.raises_question else "at or below"
+    raised = "raises its question (see Review depth)" if signal.raises_question else "raises none"
+    return (
+        f"Signal 10, review depth: {_quick_share(signal)}, {side} the starting value of "
+        f"{REVIEW_DEPTH.value:.0%}, so it {raised}."
+    )
+
+
+def _review_depth_findings(group: TeamGroup) -> list:
+    """Signal 10's finding, for a team with merged PRs. It asks its question only above the
+    starting value, and never sets a level.
+    """
+    if not group.pr_count:
+        return []
+    signal = next(s for s in group.signals if s.key == "10")
+    depth = group.review_depth or ReviewDepth()
+    definition = (
+        f"A quick approval changed {QUICK_APPROVAL_MIN_LINES} lines or more, was approved by a "
+        f"person within {QUICK_APPROVAL_MINUTES} minutes of its last change, and had no comments "
+        "from people other than its author."
+    )
+    before = ""
+    if depth.before_last_change:
+        numbers = tuple(r.number for r in depth.before_last_change)
+        before = (
+            f" Approved only before their last change, and left out of both counts: "
+            f"{_pr_list(numbers)}."
+        )
+    if signal.status is SignalStatus.ASSESSED:
+        observation = (
+            f"{_quick_share(signal)}. {definition} It's a Comprehension question and counts "
+            f"toward no level: it raises its question above {REVIEW_DEPTH.value:.0%}."
+        )
+        if depth.quick:
+            observation += f" Quick approvals: {_pr_list(tuple(r.number for r in depth.quick))}."
+        question = REVIEW_DEPTH.question
+        if not signal.raises_question:
+            question = (
+                f"None raised: no more than {REVIEW_DEPTH.value:.0%} of reviewed PRs were quick "
+                "approvals."
+            )
+        return [
+            _finding(f"Review depth: {group.name}", observation + before, REVIEW_DEPTH, question)
+        ]
+    if signal.reason in (NO_APPROVAL, NO_APPROVAL_AFTER):
+        observation = (
+            f"There's nothing to read: {signal.reason}. The signal counts neither for nor "
+            "against the team."
+        )
+    else:
+        observation = (
+            f"Some of what's needed couldn't be read ({signal.reason}), so how many large "
+            "changes were approved without comment is unknown, not none. The signal counts "
+            "neither for nor against the team."
+        )
+    return [
+        _finding(
+            f"Review depth, unknown: {group.name}",
+            observation + before,
+            REVIEW_DEPTH,
+        )
+    ]
+
+
 def _comprehension_finding(group: TeamGroup, pulls: list, agent_pulls: list) -> Finding:
     """One per team: the layer questions, anchored on a recent agent-involved PR, with signal 8's
     result as context. It never gives Comprehension a level (decision 32).
@@ -758,7 +907,7 @@ def _comprehension_finding(group: TeamGroup, pulls: list, agent_pulls: list) -> 
             )
         else:
             observation += " No merged PR in the window to anchor the conversation."
-    observation += " " + _spread_context(group)
+    observation += " " + _spread_context(group) + " " + _depth_context(group)
     question = COMPREHENSION.question
     if anchor is not None:
         question = f"Take #{anchor.number}. {question}"

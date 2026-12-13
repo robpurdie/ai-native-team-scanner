@@ -1,10 +1,10 @@
 # Signals: What Aints Looks For, and Why
 
 > **Status:** This is the v4 design. The v4 preview (`python -m scanner.v4`) builds "Before any
-> signal" and signals 2, 4, 5a, 6 and 8, with signal 8 raising a Comprehension question only;
-> the other signals aren't built yet, and the main scanner still runs the v3 signals. The
-> reasoning behind each choice is in
-> [DECISIONS.md](DECISIONS.md), cited below by number (for example, "decision 9").
+> signal" and signals 2, 4, 5a, 6, 8 and 10, with signals 8 and 10 raising Comprehension
+> questions only; the other signals aren't built yet, and the main scanner still runs the v3
+> signals. The reasoning behind each choice is in [DECISIONS.md](DECISIONS.md), cited below by
+> number (for example, "decision 9").
 
 Aints reads the evidence teams leave in their GitHub repositories. This document lists every
 signal it looks for, what each one might mean, and how that reading could be wrong.
@@ -459,8 +459,38 @@ in [METHODOLOGY.md](METHODOLOGY.md#comprehension).
 ### 10. Review depth relative to size
 
 - **Plain name:** Review depth relative to size
-- **What Aints observes:** "quick approvals": PRs of 200 lines or more, approved within 10 minutes
-  of their last change, with no review comments.
+- **What Aints observes:** "quick approvals": merged PRs of 200 lines or more, approved by a
+  person within 10 minutes of their last change, with no comments from people. In detail:
+  - **Reviewed PRs:** merged PRs with at least one approval from a person before the merge.
+    Approvals from bots, agent accounts or deleted accounts don't count. The share of quick
+    approvals is out of these.
+  - **Approved before the last change:** a PR whose latest approval from a person came before
+    its last change is neither a quick approval nor a reviewed PR, and is left out of both
+    counts. Its final version had no fresh approval, which is signal 1's question. The report
+    lists these PRs separately. GitHub records which commit each review was made on, and that
+    decides it: an approval of an earlier commit came before the last change, and an approval
+    of the PR's final commit is fresh. Only when GitHub doesn't record the review's commit are
+    the approval's time and the last change compared.
+  - **Which approval:** the latest approval from a person before the merge. Exactly 10 minutes
+    after the last change still counts as within 10 minutes.
+  - **Comments:** a comment counts only if a person other than the PR's author wrote it before
+    the merge, never a bot or an agent account. It counts wherever it is: on a line of code
+    (even one submitted with the approval), in the PR's conversation, or as a review that
+    comments or asks for changes. The text attached to an approving review doesn't count: the
+    approval is the sign-off, not the review. A dismissed review doesn't count either, because
+    GitHub no longer shows what it was.
+  - **The last change:** when the first check started on the PR's final commit, by GitHub's
+    own clock. With no checks, the final commit's date, which the machine or agent that made
+    it sets. The minutes to an approval are counted from there. An approval of the final
+    commit made before its first check started (because the check waited in a queue, or the
+    approval was very fast) counts as 0 minutes. A check that waited in a queue can still make
+    a later approval look quicker than it was, and a commit made long before it was pushed
+    makes it look slower. Updating a PR from the main line of code restarts the clock.
+  - **Lines:** lines added plus lines removed, leaving out generated files, dependency lock
+    files and copied third-party code (the report lists the patterns, and a team can add its
+    own). Signal 9 counts lines the same way.
+  - **Unknown, never "no comments":** a PR whose reviews, comments, line counts or last change
+    couldn't be read, where it matters, makes the signal unknown.
 - **Hypothesis:** a large change approved within minutes, without comment, may not have been
   read closely.
 - **Evidence:** v3 took well-formed commit messages as a sign that people were reviewing the work.
@@ -469,11 +499,12 @@ in [METHODOLOGY.md](METHODOLOGY.md#comprehension).
 - **What would prove it wrong:** the change was reviewed another way. **Teams that pair or mob
   (work on a change together, live) often leave no review comments at all**, because the review
   happened while the code was written. That's why this signal is a question, never a condition.
-- **Question for the conversation:** "Most of your large PRs merge within minutes of the last
-  change. What's going on there?"
+- **Question for the conversation:** "Many of your large changes were approved within minutes
+  of their last change, without comment. How were they reviewed?"
 - **Starting threshold:** raises a question when more than **30%** of reviewed PRs are quick
   approvals.
-- **Can read access see it?** *Yes.*
+- **Can read access see it?** *Partly.* Approvals, comments and line counts: yes. Review that
+  happens live, such as pairing, mobbing or a walkthrough, leaves no trace.
 
 ### 12. Rework of agent changes
 
@@ -608,6 +639,7 @@ Anything here is reported as **unknown**, never as absent (decision 10).
 | GitHub team membership, without permission to read members | Separate permission | Team grouping |
 | Whether tests cover a change | Needs the tests to be run, unless a coverage report is posted | Signal 6 |
 | Loosened assertions | Not reliably detectable | Signal 7 |
+| Review that happens live, such as pairing, mobbing or a walkthrough | It leaves no comments or timestamps | Signal 10 |
 | Documentation, decisions and deployments kept outside GitHub | Not in the repository | Signals 11, 13; S2 |
 | Organization-wide AI tool policies | Need organization admin access | S4 |
 

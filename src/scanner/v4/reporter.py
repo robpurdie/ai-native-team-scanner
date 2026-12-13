@@ -9,6 +9,8 @@ from collections.abc import Iterable
 from scanner.v4.areas import ROOT_AREA
 from scanner.v4.assessment import (
     MAX_LISTED_PRS,
+    NO_APPROVAL,
+    NO_APPROVAL_AFTER,
     NO_DECLARED_OWNER,
     NOT_BUILT_COUNTING,
     NOT_YET_CHECKED_GROUPS,
@@ -23,6 +25,7 @@ from scanner.v4.levels import COUNTING_SIGNALS
 from scanner.v4.models import (
     Level,
     LevelThreshold,
+    PrReviewDepth,
     SignalResult,
     SignalStatus,
     SkeletonAssessment,
@@ -43,6 +46,8 @@ from scanner.v4.thresholds import (
     MIN_AGENT_INVOLVED_PRS,
     MIN_MERGED_PRS,
     PLAIN_NAMES,
+    QUICK_APPROVAL_MIN_LINES,
+    QUICK_APPROVAL_MINUTES,
     SPOTLIGHT_QUESTION,
     VERIFICATION,
 )
@@ -494,6 +499,45 @@ def _spread(group: TeamGroup, report: _Report) -> str:
     )
 
 
+# A quick approval, as the report defines it after "quick approvals:" (signal 10).
+QUICK_APPROVAL = (
+    f"{QUICK_APPROVAL_MIN_LINES} lines or more, approved within {QUICK_APPROVAL_MINUTES} minutes "
+    "of the last change, with no comments from people"
+)
+
+
+def _depth(group: TeamGroup, report: _Report) -> str:
+    """Signal 10's reading, as part of what Comprehension saw."""
+    signal = next((s for s in group.signals if s.key == "10"), None)
+    if signal is None or not group.pr_count:
+        return ""
+    if signal.status is not SignalStatus.ASSESSED:
+        if signal.reason in (NO_APPROVAL, NO_APPROVAL_AFTER):
+            after = " after its last change" if signal.reason == NO_APPROVAL_AFTER else ""
+            return (
+                f" No pull request in the {report.days} days was approved by a person{after}, so "
+                "how closely large changes were read can't be seen."
+            )
+        return (
+            " Whether large changes were approved without comment is unknown " f"({signal.reason})."
+        )
+    met, total = signal.met, signal.total
+    if total == 1:
+        was = "was a quick approval" if met else "wasn't a quick approval"
+        return f" The one pull request a person approved {was}: {QUICK_APPROVAL}."
+    if met == 0:
+        return (
+            f" None of the {total} pull requests a person approved was a quick approval: "
+            f"{QUICK_APPROVAL}."
+        )
+    if met == total:
+        return (
+            f" All {total} pull requests a person approved were quick approvals: {QUICK_APPROVAL}."
+        )
+    were = "1 was a quick approval" if met == 1 else f"{met} were quick approvals"
+    return f" Of the {total} pull requests a person approved, {were}: {QUICK_APPROVAL}."
+
+
 def _comprehension(group: TeamGroup, report: _Report, h: str) -> list:
     anchor = group.anchor
     wrong = COMPREHENSION.would_prove_wrong
@@ -507,7 +551,8 @@ def _comprehension(group: TeamGroup, report: _Report, h: str) -> list:
         f"{TO_BE_CONFIRMED}. The scan never sets it, and until then it counts neither for nor "
         "against the team.",
         "",
-        f"**What we saw:** {_anchor(group, report)[1]}{_spread(group, report)}",
+        f"**What we saw:** {_anchor(group, report)[1]}{_spread(group, report)}"
+        f"{_depth(group, report)}",
         "",
         f"**What it might mean:** {_lower_first(COMPREHENSION.hypothesis)}",
         "",
@@ -782,6 +827,83 @@ def _people_per_area(report: _Report) -> list:
     return _details("People per area (signal 8)", body[:-1] if body[-1] == "" else body)
 
 
+def _duration(minutes: float) -> str:
+    """How long, in whole units: under a minute, minutes, hours past two hours, days past two."""
+    whole = int(abs(minutes))
+    if whole < 1:
+        return "under a minute"
+    if whole < 120:
+        return _plural(whole, "minute", "minutes")
+    if whole < 48 * 60:
+        return f"{whole // 60} hours"
+    return f"{whole // (24 * 60)} days"
+
+
+def _depth_line(reading: PrReviewDepth, report: _Report) -> str:
+    lines = "lines unknown" if reading.lines is None else _plural(reading.lines, "line", "lines")
+    start = f"  - {report.pr(reading.number)}: {lines}, "
+    if reading.basis == "commit" and reading.minutes is None:
+        return start + "approved an earlier commit, not the final one"
+    if reading.before_checks:
+        return start + (
+            "approved the final commit before its first check started, counted as 0 minutes"
+        )
+    minutes = reading.minutes or 0.0
+    when = "before" if minutes < 0 else "after"
+    approved = (
+        "approved under a minute after"
+        if minutes >= 0 and _duration(minutes) == "under a minute"
+        else f"approved {_duration(minutes)} {when}"
+    )
+    return start + f"{approved} the last change (clock: {reading.clock})"
+
+
+def _depth_list(title: str, readings: tuple, report: _Report) -> list:
+    if not readings:
+        return [f"- {title}: none"]
+    shown = [_depth_line(r, report) for r in readings[:MAX_LISTED_PRS]]
+    more = len(readings) - MAX_LISTED_PRS
+    if more > 0:
+        shown.append(f"  - and {more} more")
+    return [f"- {title} ({len(readings)}):"] + shown
+
+
+def _quick_approvals(report: _Report) -> list:
+    body = [
+        "A pull request counts here if a person approved it after its last change. It's a "
+        f"quick approval if it changed {QUICK_APPROVAL_MIN_LINES} lines or more (lines added "
+        'plus lines removed, leaving out the files under "File patterns used"), the latest '
+        f"approval by a person came within {QUICK_APPROVAL_MINUTES} minutes of its last change, "
+        "and no person other than its author commented: on lines of code, in the conversation, "
+        "or in a review that commented or asked for changes. The text of an approval doesn't "
+        "count as a comment. The last change is when the first check started on the final "
+        "commit, or, with no checks, the final commit's date. Agents, bots and deleted "
+        "accounts never count. An approval of the final commit made before its first check "
+        "started counts as 0 minutes. A pull request whose latest approval by a person was of "
+        "an earlier commit is in neither count; where GitHub doesn't record which commit was "
+        "approved, one approved before its last change is in neither count.",
+        "",
+    ]
+    groups = [g for g in report.result.groups if g.review_depth is not None and g.pr_count]
+    if not groups:
+        body.append(f"No merged pull requests in the {report.days} days.")
+    for group in groups:
+        depth = group.review_depth
+        if report.several:
+            body += [f"**{report.team_name(group)}:**", ""]
+        body += _depth_list("Quick approvals", depth.quick, report)
+        body += _depth_list(
+            "Approved before their last change, left out of both counts",
+            depth.before_last_change,
+            report,
+        )
+        signal = next((s for s in group.signals if s.key == "10"), None)
+        if signal is not None and signal.status is not SignalStatus.ASSESSED:
+            body.append(f"- Unknown: {signal.reason}")
+        body.append("")
+    return _details("Quick approvals (signal 10)", body[:-1] if body[-1] == "" else body)
+
+
 def _how_levels() -> list:
     return _details(
         "How levels are determined",
@@ -830,6 +952,26 @@ def _agent_config_part(result: SkeletonAssessment) -> list:
     ]
 
 
+def _size_part(result: SkeletonAssessment) -> list:
+    """The files left out of a pull request's line count (signal 10)."""
+    patterns = result.size_patterns
+    if patterns is None:
+        return []
+    return [
+        "",
+        "**Left out of the line count (signal 10)**",
+        "",
+        "Generated files, dependency lock files and copied third-party code: nobody writes or "
+        "reviews them line by line, so they don't count toward a pull request's size.",
+        "",
+        f"- **Built in:** {_patterns(patterns.builtin)}",
+        f"- **From the configuration:** {_patterns(patterns.configured)}",
+        "",
+        "If your generated or copied code is elsewhere, it counts toward size. Add patterns as "
+        "`size_excluded_patterns` in the configuration.",
+    ]
+
+
 def _file_patterns(result: SkeletonAssessment) -> list:
     patterns = result.test_patterns
     body = [
@@ -846,7 +988,7 @@ def _file_patterns(result: SkeletonAssessment) -> list:
         "If a language's test files don't match these, its changes read as arriving without "
         "tests. Add patterns as `test_patterns` in the configuration.",
     ]
-    return _details("File patterns used", body + _agent_config_part(result))
+    return _details("File patterns used", body + _agent_config_part(result) + _size_part(result))
 
 
 def render(result: SkeletonAssessment) -> str:
@@ -870,8 +1012,8 @@ def render(result: SkeletonAssessment) -> str:
         "it isn't for comparing teams.",
         "",
         f"**What it looked at:** the last {report.days} days of work in this repository "
-        f"({_window(report)}): merged pull requests, their reviews and automated checks, and the "
-        "repository's ownership and agent instruction files.",
+        f"({_window(report)}): merged pull requests, their reviews, comments and automated "
+        "checks, and the repository's ownership and agent instruction files.",
         "",
         callout + ".",
         "",
@@ -893,6 +1035,7 @@ def render(result: SkeletonAssessment) -> str:
     out += _who_was_counted(report)
     out += _teams_found(report)
     out += _people_per_area(report)
+    out += _quick_approvals(report)
     out += _how_levels()
     out += _file_patterns(result)
     return "\n".join(out)
