@@ -151,6 +151,7 @@ just starting out with it?
 Unknown, never absent.
 
 - Agent work under a person's own account, when nothing in the commit says an agent helped.
+  Figures about agent work count only the work that's declared.
 - Machine accounts that look like people, unless they're in the configuration.
 - Agent instructions and settings kept outside the repository.
 - Understanding itself: it lives in people, so Comprehension is set only in conversation.
