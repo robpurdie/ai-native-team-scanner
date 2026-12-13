@@ -379,6 +379,11 @@ Warn mode can't reach CI. `scripts/check.sh` blocks unless it's given `--local`,
   like human work, and the label check can't tell it apart.
 - If the owner pushes the last commit to an agent's PR, the agent account could give the
   approval the ruleset requires. AGENTS.md forbids that, but nothing technical stops it.
+- The test-integrity check counts assertions but doesn't read them. An assertion that's
+  loosened (`assert result == "x"` becoming `assert result`) or one that can't fail
+  (`assert True`) passes unflagged. It's caught only if the PR says so, or if a reviewer reads
+  the test diff, and the owner reviews behavior, not code. #56 evaluates mutation testing to
+  close it.
 
 **Claude Code settings:** `.claude/settings.json` makes Claude Code ask before editing `tests/`,
 the CI workflow, `scripts/`, `pyproject.toml`, `.env.agent`, `.claude/` or
