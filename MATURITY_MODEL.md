@@ -6,23 +6,25 @@
 ## Overview
 
 Aints describes where each team is on the way to AI-native working: **speed with control and
-comprehension**. It looks at two dimensions:
+comprehension**. It looks at three dimensions:
 
 1. **AI Delegation & Governance:** how a team governs the work it delegates to agents
-2. **Engineering Practices:** the discipline that makes delegation safe, including whether the
-   team still understands and owns what it ships
+2. **Engineering Practices:** the discipline that makes delegation safe
+3. **Comprehension:** whether the team still understands and owns what it ships: where its
+   intent, behavior and implementation are held, and whether that holds up
 
 Four rules decide a team's level:
 
-- **The lower dimension sets the level.** AI amplifies whatever it lands on, so strong
-  delegation on weak engineering is a red flag, not a strength.
-- **Comprehension is a gate.** No team reaches Sharing without it, and it's confirmed in
-  conversation, not by the scanner.
+- **The lowest dimension sets the level.** AI amplifies whatever it lands on, so strong
+  delegation on weak engineering, or on understanding nobody holds, is a red flag, not a
+  strength.
+- **Comprehension is set only in conversation.** The scanner never sets it. Its signals raise
+  questions, and Comprehension stays unknown until the conversation with the team.
 - **Missing AI signals mean unknown, not low.** Aints doesn't score a team on which tool it uses.
 - **Levels describe a direction, not a status.** Every team is learning. A level says where a
   coach's help fits, never what a team is worth.
 
-## The Two Dimensions
+## The Three Dimensions
 
 ### AI Delegation & Governance
 
@@ -54,23 +56,35 @@ The discipline that makes delegation safe:
   coverage thresholds in the same PR as a code change are warning signs
 - **Context:** the documentation, agent configuration and written intent that agents work from,
   kept current by the team
-- **Reviewable change:** changes small enough to understand
-- **Ownership:** more than one human who has changed or reviewed each area of the code
-- **Comprehension:** the team still understands what it ships (see the gate below)
 
-## The Comprehension Gate
+### Comprehension
 
-A repository can't show understanding; that lives in people. It can show the conditions for
-it, and the warning signs that it's missing: review depth relative to the size of a change,
-how ownership is spread among humans, agent changes reverted or rewritten soon after merging,
-and intent artifacts (specs, plans, decision records, PRs linked to an issue). An agent can
-write a spec as easily as code, so a spec shows that intent was written down, not that the
-team understands it.
+Whether the team still understands and owns what it ships. Understanding code is no longer one
+thing: people can hold why a change exists and what it does while an AI holds how the code does
+it. So Comprehension has three layers:
 
-So the gate works in two steps. Repo signals raise the question. The conversation answers it:
-pick a recent agent-written change and ask the team to explain why it works the way it does.
-A team that can, passes, whatever the proxies say. A team that can't doesn't reach Sharing,
-however green its builds.
+- **Intent:** why a change exists: its goals, constraints and rationale.
+- **Behavior:** what a change does, when it fails, and what its tests prove.
+- **Implementation:** how the code does it.
+
+The question is no longer whether every person understands every line, a standard few teams met
+before AI. It's where each layer lives, and whether that holds up. Understanding held by an AI
+is real, but we assume it's fragile in three ways: it isn't kept between sessions, it may share
+blind spots with the agent that wrote the code, and someone has to check it.
+
+A repository can't show understanding; that lives in people. It can show the conditions for it,
+and the warning signs that it's missing: how ownership is spread among people, changes small
+enough to understand, review depth relative to the size of a change, agent changes reverted or
+rewritten soon after merging, and intent written down (specs, plans, decision records, PRs
+linked to an issue). An agent can write a spec as easily as code, so a spec shows that intent
+was written down, not that the team understands it.
+
+So **the scanner never sets a Comprehension level.** Its signals raise questions, and
+Comprehension stays unknown until the conversation. The coach takes a recent agent-written
+change and, for each layer, asks:
+
+- **Who holds it?** People, agents, written artifacts, or some mix.
+- **Does more than one person hold it?**
 
 ## The Three Levels
 
@@ -85,18 +99,22 @@ numbered: numbers turn roles into a ladder and invite averaging.
   (reported as unknown, not low)
 - **Engineering:** discipline lives mostly in intentions and documents rather than tooling;
   tests and checks are partial or optional
+- **Comprehension:** some layer isn't held by anyone the team can point to
 - **Where a coach's help fits:** support. Check the system first: teams often explore because
   something around them, such as tooling access, admin settings or release rules, holds
   them back.
 
 ### Practicing
 
-**The team is putting delegation and discipline into practice on both dimensions.**
+**The team is putting delegation, discipline and understanding into practice on every
+dimension.**
 
 - **Delegation:** agent output is reviewed and verified, but not consistently across the team,
   over time, or across areas of the code
 - **Engineering:** some discipline is enforced by tooling; tests usually accompany changes;
-  context exists but isn't always kept current; ownership may sit with a few people
+  context exists but isn't always kept current
+- **Comprehension:** every layer is held, but at least one rests on a single person, or on an
+  AI alone
 - **Where a coach's help fits:** making good practice consistent, and spreading ownership and
   understanding across the team
 
@@ -108,9 +126,10 @@ it ships.**
 - **Delegation:** agent output is consistently reviewed and verified; tooling stops agents
   weakening tests or checks without human approval; agent configuration is maintained by the
   team
-- **Engineering:** discipline is enforced by tooling; context is kept current; ownership is
-  spread; changes are small enough to understand
-- **Comprehension:** confirmed in conversation
+- **Engineering:** discipline is enforced by tooling; context is kept current
+- **Comprehension:** intent and behavior are each held by more than one person, and
+  implementation is held by people, or by an AI whose work is checked independently. Confirmed
+  in conversation
 - **Where a coach's help fits:** helping the team share its practices with others, if it wants
   to. No team is showcased without its agreement.
 
@@ -118,10 +137,13 @@ it ships.**
 
 1. Each dimension is assessed separately against the descriptions above. A level is a set of
    conditions a team meets, not a score: there is no weighted or composite score.
-2. The team's level is the **lower** of the two.
-3. A team can't reach **Sharing** until the comprehension gate is passed in conversation.
-4. If Aints sees **no declared AI involvement**, delegation is reported as unknown. The level then
-   rests on engineering practices alone, and the gap is raised in conversation.
+2. The team's level is the **lowest** of the three.
+3. **Comprehension is set only in conversation.** Until then it's unknown, so the level the
+   scanner reports rests on the other two dimensions, and the team can't be confirmed at any
+   level. Once the conversation sets Comprehension, it counts like the other dimensions: a team
+   whose Comprehension is Practicing is Practicing, however strong the rest.
+4. If Aints sees **no declared AI involvement**, delegation is reported as unknown. The scanner's
+   level then rests on engineering practices alone, and the gap is raised in conversation.
 5. Any signal Aints **can't see with its read access**, such as branch protection the token can't
    read or hooks that run only on developers' machines, is reported as unknown, not absent.
 6. A team needs a minimum number of PRs in the window to be assessed. Contributor count isn't

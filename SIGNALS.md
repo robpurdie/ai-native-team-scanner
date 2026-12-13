@@ -1,9 +1,10 @@
 # Signals: What Aints Looks For, and Why
 
-> **Status:** This is the v4 design. Only "Before any signal" is built so far, in the v4 preview
-> (`python -m scanner.v4`); the numbered signals aren't built yet, and the main scanner still runs
-> the v3 signals. The reasoning behind each choice is in [DECISIONS.md](DECISIONS.md), cited below
-> by number (for example, "decision 9").
+> **Status:** This is the v4 design. The v4 preview (`python -m scanner.v4`) builds "Before any
+> signal" and signals 2, 4, 5a, 6 and 8; the other signals aren't built yet, and the main scanner
+> still runs the v3 signals. The preview still counts signal 8 toward a level; making it
+> question-only, as described here, is pending (#49). The reasoning behind each choice is in
+> [DECISIONS.md](DECISIONS.md), cited below by number (for example, "decision 9").
 
 Aints reads the evidence teams leave in their GitHub repositories. This document lists every
 signal it looks for, what each one might mean, and how that reading could be wrong.
@@ -249,8 +250,8 @@ When this dimension is unknown, Aints still reports the controls and configurati
 
 ## Engineering Practices
 
-The discipline that makes delegation safe, including whether the team still understands and owns
-what it ships. Signals 5 to 8 count toward a level. Signals 9 to 11 raise questions only.
+The discipline that makes delegation safe. Signals 5 to 7 count toward a level. Signal 11 raises
+questions only.
 
 ### 5. Discipline built into tooling
 
@@ -316,6 +317,47 @@ what it ships. Signals 5 to 8 count toward a level. Signals 9 to 11 raise questi
   thresholds. *Loosened* assertions, such as a check made less strict, mostly can't be detected,
   and Aints doesn't claim to.
 
+### A signal that raises questions only
+
+This one never counts toward a level. It puts a question into the conversation. The Sharing
+level describes context kept current; whether a team keeps it current is confirmed in
+conversation, not by this threshold.
+
+### 11. Context kept current
+
+- **What Aints observes:** changes in the window to the documentation people and agents work from:
+  README files, other docs, architecture notes and decision records.
+- **Hypothesis:** documentation nobody has updated while the code kept changing is likely out of
+  date, and agents working from it will be misled.
+- **Evidence:** agents start most sessions with no memory and work only from what they're given.
+  Whether the team keeps that context current matters more than whether it exists (decision 15).
+- **What would prove it wrong:** documentation that's still accurate, or context kept outside the
+  repository, such as in a wiki.
+- **Question for the conversation:** "Your code changed a lot this quarter and your docs didn't.
+  Where does the team keep what it knows?"
+- **Starting threshold:** raises a question when **no** documentation changed in the window while
+  code did.
+- **Can read access see it?** *Yes* for documentation in the repository. Wikis and documents
+  kept elsewhere: unknown.
+
+---
+
+## Comprehension
+
+Comprehension is the third dimension: whether the team still understands and owns what it ships
+(decision 32). It has three layers:
+
+- **Intent:** why a change exists: its goals, constraints and rationale.
+- **Behavior:** what a change does, when it fails, and what its tests prove.
+- **Implementation:** how the code does it.
+
+A repository can't show understanding; that lives in people. It can show the conditions for it,
+and warning signs that it's missing. So **these signals never count toward a level, and the
+scanner never sets a Comprehension level**: it stays unknown until the conversation. There, the
+coach takes a recent agent-written change and, for each layer, asks who holds it (people, agents,
+written artifacts) and whether more than one person holds it. How the coach records the level is
+in [METHODOLOGY.md](METHODOLOGY.md#comprehension).
+
 ### 8. Ownership spread
 
 - **What Aints observes:** for each area of code changed in the window, how many different people
@@ -329,15 +371,9 @@ what it ships. Signals 5 to 8 count toward a level. Signals 9 to 11 raise questi
   such as pairing, walkthroughs or shared design sessions.
 - **Question for the conversation:** "If the one person who's worked on this area this quarter
   were away, who would pick it up?"
-- **Starting threshold:** Practicing: no condition; reported only. Sharing: at least **80%** of
-  areas have **two or more people**.
+- **Starting threshold:** raises the question when fewer than **80%** of areas changed in the
+  window have **two or more people**.
 - **Can read access see it?** *Yes.*
-
-### Signals that raise questions only
-
-These three never count toward a level. They put a question into the conversation. The Sharing
-level describes changes small enough to understand and context kept current; whether a team does
-both is confirmed in conversation, not by these thresholds.
 
 ### 9. Changes small enough to understand
 
@@ -374,36 +410,6 @@ both is confirmed in conversation, not by these thresholds.
   approvals.
 - **Can read access see it?** *Yes.*
 
-### 11. Context kept current
-
-- **What Aints observes:** changes in the window to the documentation people and agents work from:
-  README files, other docs, architecture notes and decision records.
-- **Hypothesis:** documentation nobody has updated while the code kept changing is likely out of
-  date, and agents working from it will be misled.
-- **Evidence:** agents start most sessions with no memory and work only from what they're given.
-  Whether the team keeps that context current matters more than whether it exists (decision 15).
-- **What would prove it wrong:** documentation that's still accurate, or context kept outside the
-  repository, such as in a wiki.
-- **Question for the conversation:** "Your code changed a lot this quarter and your docs didn't.
-  Where does the team keep what it knows?"
-- **Starting threshold:** raises a question when **no** documentation changed in the window while
-  code did.
-- **Can read access see it?** *Yes* for documentation in the repository. Wikis and documents
-  kept elsewhere: unknown.
-
----
-
-## Comprehension: signals that raise the question
-
-No team reaches Sharing without **comprehension**: the team still understands what it ships. A
-repository can't show understanding; that lives in people. It can show the conditions for it, and
-warning signs that it's missing. So these signals only raise the question. The conversation
-answers it: pick a recent agent-written change and ask the team to explain why it works the way it
-does. A team that can, passes, whatever the signals say (decision 11).
-
-Two signals described above also raise this question: **review depth relative to size**
-(signal 10) and **ownership spread** (signal 8).
-
 ### 12. Rework of agent changes
 
 - **What Aints observes:** agent-involved PRs that were reverted (undone), or had more than half of
@@ -412,6 +418,11 @@ Two signals described above also raise this question: **review depth relative to
   when they were accepted.
 - **Evidence:** agents produce code faster than people can understand it, and the gap can grow
   unnoticed. This gap is sometimes called *comprehension debt* (see [VISION.md](VISION.md)).
+  Over time, this signal also tests an assumption in decision 32: if changes approved on review
+  of behavior alone are reworked no more often than changes whose code was reviewed, that
+  weakens the case for implementation-level comprehension. GitHub can't tell which layer a
+  review covered, so that comparison comes from the conversation records, which do (see
+  [METHODOLOGY.md](METHODOLOGY.md#calibrating-the-model)).
 - **What would prove it wrong:** rework that was planned, such as a quick first version replaced on
   purpose, or a change undone because what was needed changed.
 - **Question for the conversation:** "These agent changes were rewritten within a month. What
