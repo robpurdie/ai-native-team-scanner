@@ -6,8 +6,8 @@ conversation, and record what the team says. It isn't a score, and it isn't for 
 teams.
 
 **What it looked at:** the last 90 days of work in this repository (September 13 to
-December 12, 2026): merged pull requests, their reviews and automated checks, and the
-repository's ownership and agent instruction files.
+December 12, 2026): merged pull requests, their reviews, comments and automated checks, and
+the repository's ownership and agent instruction files.
 
 > ⏳ **Everything here is provisional.** Each level and finding is a hypothesis to test with
 > the team. The scan never confirms a level, and it never sets Comprehension: only the
@@ -49,7 +49,9 @@ for nor against the team.
 
 **What we saw:** the most recent change an agent helped write is #51 (Comprehension as a
 third dimension). Every area of the code changed in the 90 days had one person working on
-it: none of the 8 areas had two or more.
+it: none of the 8 areas had two or more. Of the 18 pull requests a person approved, 9 were
+quick approvals: 200 lines or more, approved within 10 minutes of the last change, with no
+comments from people.
 
 **What it might mean:** a repository can't show understanding, only the conditions for it.
 Where agents write the code, part of a change may be understood by only one person, or only
@@ -169,7 +171,6 @@ Signals that count toward a level:
 
 Signals that raise Comprehension questions:
 - Changes small enough to understand (signal 9)
-- Review depth relative to size (signal 10)
 - Rework of agent changes (signal 12)
 - Intent written down (signal 13)
 
@@ -219,6 +220,26 @@ root: `robpurdie` in each.
 </details>
 
 <details>
+<summary>Quick approvals (signal 10)</summary>
+
+A pull request counts here if a person approved it after its last change. It's a quick
+approval if it changed 200 lines or more (lines added plus lines removed, leaving out the
+files under "File patterns used"), the latest approval by a person came within 10 minutes of
+its last change, and no person other than its author commented: on lines of code, in the
+conversation, or in a review that commented or asked for changes. The text of an approval
+doesn't count as a comment. The last change is when the first check started on the final
+commit, or, with no checks, the final commit's date. Agents, bots and deleted accounts never
+count. A pull request approved only before its last change is in neither count.
+
+- Quick approvals (9):
+  - #51 (Comprehension as a third dimension): 732 lines, approved 2 minutes after the last
+    change (clock: the first check on the final commit)
+  - and the others, one line each
+- Approved before their last change, left out of both counts: none
+
+</details>
+
+<details>
 <summary>How levels are determined</summary>
 
 Within each dimension, the lowest signal sets the level. The team's overall level is the
@@ -234,7 +255,10 @@ level shown is Practicing.
 - Test files (signal 6): `test/`, `tests/`, `__tests__/`, `spec/`, `test_*.py`, and others
 - Agent instructions and settings (signal 4): `AGENTS.md`, `CLAUDE.md`, `.claude/`, and others
 - Not counted as code: documentation and configuration files
+- Left out of the line count (signal 10): generated files, dependency lock files and copied
+  third-party code, such as `*.lock`, `go.sum`, `vendor/` and `*.min.js`
 
-Add your own as `test_patterns` or `agent_config_patterns` in the configuration.
+Add your own as `test_patterns`, `agent_config_patterns` or `size_excluded_patterns` in the
+configuration.
 
 </details>

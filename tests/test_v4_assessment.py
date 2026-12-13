@@ -212,7 +212,7 @@ class TestFindingsAndLists:
         joined = " ".join(result.not_yet_checked)
         assert "Issues assigned to agents" in joined
         assert "GitHub team membership" in joined
-        for number in (1, 3, "5b", "5c", 7, 9, 10, 11, 12, 13):
+        for number in (1, 3, "5b", "5c", 7, 9, 11, 12, 13):
             assert f"Signal {number}:" in joined
 
     def test_not_yet_checked_leaves_out_what_is_built(self):
@@ -221,6 +221,7 @@ class TestFindingsAndLists:
         assert "Signal 5a" not in joined
         assert "Signal 6:" not in joined
         assert "Signal 8:" not in joined
+        assert "Signal 10:" not in joined
         assert "Levels" not in joined
 
     def test_cant_see_is_not_the_not_yet_checked_list(self):

@@ -99,6 +99,19 @@ class Review:
 
 
 @dataclass(frozen=True)
+class Comment:
+    """One comment on a PR, for signal 10. kind: "line" (on a line of code, including one submitted
+    with a review) or "conversation" (in the PR's conversation). The login is "ghost" for a deleted
+    account.
+    """
+
+    author: str
+    author_is_bot: bool
+    created_at: datetime | None
+    kind: str
+
+
+@dataclass(frozen=True)
 class PullRequest:
     """A merged pull request, the unit of analysis.
 
@@ -111,6 +124,13 @@ class PullRequest:
     reviews_unread: whether the reviews couldn't be read. A PR built without review data hasn't
     read them, so who reviewed it is unknown, not "nobody".
     title: the PR's title, so the report can name a PR as "#51 (title)"; "" if it has none.
+    file_lines: (path, additions, deletions) for each changed file, for signal 10 (and 9).
+    lines_unread: whether the line counts weren't read. A PR built without them hasn't read them.
+    files_complete: False when GitHub cut the file list short, so there may be more lines.
+    head_committed_at: the final commit's committer date, if it was read.
+    comments: the PR's line and conversation comments (Comment), for signal 10.
+    comments_unread: whether the comments couldn't be read, or weren't read. A PR built without
+    comment data hasn't read them, so whether anyone commented is unknown, not "nobody".
     """
 
     number: int
@@ -125,6 +145,12 @@ class PullRequest:
     reviews: tuple = ()
     reviews_unread: bool = True
     title: str = ""
+    file_lines: tuple = ()
+    lines_unread: bool = True
+    files_complete: bool = True
+    head_committed_at: datetime | None = None
+    comments: tuple = ()
+    comments_unread: bool = True
 
 
 @dataclass(frozen=True)
@@ -220,6 +246,62 @@ class AgentConfigPatterns:
 
 
 @dataclass(frozen=True)
+class SizeExcludedPatterns:
+    """Gitignore-style patterns for files left out of a PR's line count (signals 9 and 10):
+    generated files, dependency lock files and copied third-party code. Built in, plus any from
+    the configuration.
+    """
+
+    builtin: tuple
+    configured: tuple = ()
+
+    @property
+    def all(self) -> tuple:
+        """Every pattern used, built-in first."""
+        return self.builtin + self.configured
+
+
+class ReviewDepthKind(Enum):
+    """How signal 10 reads one merged PR."""
+
+    NOT_REVIEWED = "not reviewed"  # no approval from a person: not in either count
+    QUICK = "quick"  # a quick approval
+    NOT_QUICK = "not quick"  # reviewed, and not a quick approval
+    BEFORE_LAST_CHANGE = "before last change"  # approved only before its last change: in neither
+    UNKNOWN = "unknown"  # something needed couldn't be read
+
+
+@dataclass(frozen=True)
+class PrReviewDepth:
+    """Signal 10's reading of one merged PR.
+
+    lines: lines changed, leaving out excluded files; None if unknown.
+    minutes: from the last change to the latest approval by a person; negative when the approval
+    came first. clock: which time stood for the last change. unread: what couldn't be read, for
+    an unknown reading.
+    """
+
+    number: int
+    kind: ReviewDepthKind
+    lines: int | None = None
+    minutes: float | None = None
+    clock: str = ""
+    unread: str = ""
+
+
+@dataclass(frozen=True)
+class ReviewDepth:
+    """Signal 10 for one team: its quick approvals, its PRs approved only before their last change
+    (left out of both counts), how many PRs were reviewed, and the readings that are unknown.
+    """
+
+    quick: tuple = ()
+    before_last_change: tuple = ()
+    reviewed: int = 0
+    unknown: tuple = ()
+
+
+@dataclass(frozen=True)
 class AgentConfigSource:
     """Agent configuration on the default branch now.
 
@@ -257,7 +339,7 @@ class AgentConfigReading:
 class SignalResult:
     """One signal for one team. `without` lists the PRs that didn't meet it. `detail` describes an
     assessed signal that isn't read as a share of PRs. `raises_question` is set only on a
-    question-only signal (signal 8), which never has a level.
+    question-only signal (signals 8 and 10), which never has a level.
     """
 
     key: str
@@ -353,6 +435,7 @@ class TeamGroup:
     areas: list = field(default_factory=list)
     anchor: PullRequest | None = None  # the PR the Comprehension questions are asked about
     anchor_agent: bool = False  # whether the anchor shows declared AI involvement
+    review_depth: ReviewDepth | None = None  # signal 10's readings
 
     @property
     def pr_count(self) -> int:
@@ -381,6 +464,7 @@ class SkeletonAssessment:
     deleted_accounts: bool = False  # a deleted account authored or reviewed a counted PR
     agent_config: AgentConfigReading | None = None
     agent_config_patterns: AgentConfigPatterns | None = None
+    size_patterns: SizeExcludedPatterns | None = None
     pr_titles: dict = field(default_factory=dict)  # every counted PR's title, by number
     merged_pr_count: int = 0  # counted PRs, each once, whichever teams own it
     agent_involved_pr_count: int = 0  # of those, the ones with declared AI involvement
