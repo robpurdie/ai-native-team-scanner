@@ -320,23 +320,28 @@ class TestNotYetChecked:
 
 class TestReport:
     def row(self, text):
-        return next(line for line in text.splitlines() if line.startswith(f"| {NO_DECLARED_OWNER}"))
+        # The report names the group with no declared owner, in a repository with no
+        # CODEOWNERS file, as the whole repository.
+        return next(line for line in text.splitlines() if line.startswith("| Whole repository"))
+
+    def cell(self, text, index):
+        return [cell.strip() for cell in self.row(text).split("|")][index]
 
     def delegation_cell(self, text):
-        return [cell.strip() for cell in self.row(text).split("|")][5]
+        return self.cell(text, 3)
 
     def test_table_shows_the_provisional_delegation_level(self):
         text = render(run(mix(5, 10)))
-        assert self.delegation_cell(text) == "Exploring (provisional)"
-        assert "- **AI Delegation & Governance:** Exploring (provisional)." in text
+        assert self.delegation_cell(text) == "Exploring"
+        assert self.cell(text, 2) == "**Exploring** (provisional)"
 
     def test_table_shows_unknown_when_checks_cannot_be_read(self):
         text = render(run(agent_prs(10, results=(), unread=(CHECK_RUNS, STATUSES))))
-        assert self.delegation_cell(text) == "unknown, not low"
+        assert self.delegation_cell(text) == "Unknown, not low"
 
     def test_table_shows_unknown_below_the_minimum(self):
         text = render(run(prs(10)))
-        assert self.delegation_cell(text) == "unknown, not low"
+        assert self.delegation_cell(text) == "Unknown, not low"
 
     def test_no_longer_says_delegation_is_not_yet_checked(self):
         assert "enough to assess; not yet checked" not in render(run(mix(10, 10)))

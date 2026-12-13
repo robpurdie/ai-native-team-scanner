@@ -106,6 +106,11 @@ def changes_agent_config(pr: PullRequest, patterns: AgentConfigPatterns) -> bool
     return any(_any_match(patterns.all, path) for path in pr.files)
 
 
+def changes_only_agent_config(pr: PullRequest, patterns: AgentConfigPatterns) -> bool:
+    """Whether every file the PR changed is agent configuration (signal 4)."""
+    return bool(pr.files) and all(_any_match(patterns.all, path) for path in pr.files)
+
+
 def ci_ran(pr: PullRequest) -> bool | None:
     """Whether CI ran before the merge: a check run or status on the final commit, created at or
     before the merge. None (unknown) when a source couldn't be read and the rest show nothing
