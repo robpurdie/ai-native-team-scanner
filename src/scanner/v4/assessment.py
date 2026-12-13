@@ -75,7 +75,8 @@ OWNERSHIP_UNKNOWN = "Ownership unknown (CODEOWNERS couldn't be read)"
 # What read access can't see, for the checks this version makes (SIGNALS.md, "What read access
 # can't see"). Different from NOT_YET_CHECKED: these stay unknown however the scanner improves.
 CANT_SEE = [
-    "Agent work under a person's own account, when nothing in the commit says an agent helped.",
+    "Agent work under a person's own account, when nothing in the commit says an agent helped. "
+    "Figures about agent work count only the work that's declared.",
     "Machine accounts that look like people, unless they're in the configuration.",
     "Agent instructions and settings kept outside the repository.",
     "Understanding itself: it lives in people, so Comprehension is set only in conversation.",
