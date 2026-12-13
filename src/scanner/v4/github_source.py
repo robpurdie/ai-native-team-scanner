@@ -51,6 +51,7 @@ def fetch_merged_prs(repo: Any, window: ObservationWindow) -> list:
                 ci_results=ci_results,
                 reviews=reviews,
                 reviews_unread=reviews_unread,
+                title=pull.title or "",
             )
         )
     return pulls
