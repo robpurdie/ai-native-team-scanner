@@ -15,6 +15,7 @@ from scanner.v4.detectors import (
     arrives_with_tests,
     changes_agent_config,
     changes_code,
+    changes_only_agent_config,
     checks_passed,
     ci_ran,
     classify_account,
@@ -63,6 +64,7 @@ from scanner.v4.thresholds import (
     MIN_PEOPLE_PER_AREA,
     OWNERSHIP_SPREAD,
     PEOPLE_AND_BOTS,
+    PLAIN_NAMES,
     VERIFICATION,
 )
 
@@ -72,12 +74,10 @@ OWNERSHIP_UNKNOWN = "Ownership unknown (CODEOWNERS couldn't be read)"
 # What read access can't see, for the checks this version makes (SIGNALS.md, "What read access
 # can't see"). Different from NOT_YET_CHECKED: these stay unknown however the scanner improves.
 CANT_SEE = [
-    "Agent work done under a person's own account, with no co-author trailer or tool name: "
-    "nothing in the repository declares it, so it isn't counted as agent-involved.",
-    "Machine accounts that look like people: unless they're on the configured list, GitHub "
-    "can't tell them apart, so check who was counted as people.",
-    "Agent configuration kept outside the repository, such as personal or organization-wide "
-    "agent settings: signal 4 reads only what's committed.",
+    "Agent work under a person's own account, when nothing in the commit says an agent helped.",
+    "Machine accounts that look like people, unless they're in the configuration.",
+    "Agent instructions and settings kept outside the repository.",
+    "Understanding itself: it lives in people, so Comprehension is set only in conversation.",
 ]
 
 # Built into the v4 design but not into this version. Not unknown: just not checked yet.
@@ -99,6 +99,42 @@ NOT_YET_CHECKED = [
     "The record of the conversation with the team, which is how a provisional level is "
     "confirmed or changed",
 ]
+
+# The counting signals this version doesn't check yet.
+NOT_BUILT_COUNTING = ("1", "3", "5b", "5c", "7")
+
+
+def _named(key: str) -> str:
+    return f"{PLAIN_NAMES[key]} (signal {key})"
+
+
+# NOT_YET_CHECKED as the report groups it, with each signal's plain name.
+NOT_YET_CHECKED_GROUPS = (
+    ("Signals that count toward a level", tuple(_named(k) for k in NOT_BUILT_COUNTING)),
+    (
+        "Signals that raise Comprehension questions",
+        tuple(_named(k) for k in ("9", "10", "12", "13")),
+    ),
+    ("Other questions", (_named("11"), "Patterns across many teams (system signals S1 to S4)")),
+    (
+        "Also not yet built",
+        (
+            "Issues assigned to agents",
+            "GitHub team membership",
+            "The record of the conversation, which is how a provisional level becomes confirmed "
+            "and Comprehension is set",
+        ),
+    ),
+)
+
+# Where the report puts the findings that aren't about a counting signal (Finding.key).
+_KEYS = (
+    (PEOPLE_AND_BOTS, "people"),
+    (BOT_PULL_REQUESTS, "bots"),
+    (MAX_UNOWNED_FILE_SHARE, "ownership"),
+    (MIN_MERGED_PRS, "enough-data"),
+    (MIN_AGENT_INVOLVED_PRS, "delegation-unknown"),
+)
 
 # How many PR numbers a finding lists before saying how many more there are.
 MAX_LISTED_PRS = 20
@@ -130,6 +166,7 @@ def _finding(
         hypothesis=threshold.hypothesis,
         would_prove_wrong=threshold.would_prove_wrong,
         question=question or threshold.question,
+        key=next((key for known, key in _KEYS if known is threshold), ""),
     )
 
 
@@ -218,8 +255,10 @@ def _agent_config_reading(
         unread += not read
         approvers = [r.reviewer for r in pr.reviews if r.state in APPROVED]
         deleted = deleted or any(is_deleted_account(login) for login in [pr.author] + approvers)
+    only = [pr for pr in changed if changes_only_agent_config(pr, patterns)]
     return AgentConfigReading(
         source=source,
+        only_config=len(only),
         pr_numbers=tuple(pr.number for pr in changed),
         people=tuple(sorted(people)),
         complete=unread == 0,
@@ -360,6 +399,9 @@ def assess(
             config_signal,
         )
         group.level = team_level(group.signals, group.enough_data, group.agent_involved_count)
+        agent_anchor = _latest(group_agent_prs.get(group.name, []))
+        group.anchor = agent_anchor or _latest(group_prs.get(group.name, []))
+        group.anchor_agent = agent_anchor is not None
         findings.extend(
             _group_findings(
                 group, group_prs.get(group.name, []), group_agent_prs.get(group.name, [])
@@ -416,6 +458,9 @@ def assess(
         deleted_accounts=deleted,
         agent_config=reading,
         agent_config_patterns=config_patterns,
+        pr_titles={pr.number: pr.title for pr in counted},
+        merged_pr_count=len(counted),
+        agent_involved_pr_count=sum(1 for pr in counted if agent_involvement(pr, kinds[pr.author])),
     )
 
 

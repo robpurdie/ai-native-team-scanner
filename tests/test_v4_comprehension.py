@@ -100,12 +100,12 @@ class TestTheScanCantSetComprehension:
         text = render(result)
         rows = [
             line
-            for line in text.split("## Teams")[1].split("\n## ")[0].splitlines()
-            if line.startswith("| ") and not line.startswith("| Owner")
+            for line in text.split("## At a glance")[1].split("\n## ")[0].splitlines()
+            if line.startswith("| ") and not line.startswith("| Team")
         ]
         assert len(rows) == len(result.groups)
         for row in rows:
-            assert row.strip(" |").split("|")[-2].strip() == TO_BE_CONFIRMED
+            assert row.strip(" |").split("|")[-1].strip().lower() == TO_BE_CONFIRMED
 
 
 class TestTheComprehensionText:

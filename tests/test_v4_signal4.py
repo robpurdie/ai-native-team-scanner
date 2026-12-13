@@ -36,6 +36,7 @@ from tests.v4_helpers import (
     load_recorded,
     mock_repo,
     pr,
+    prs,
     review,
 )
 
@@ -401,7 +402,8 @@ class TestFetch:
 
 
 class TestReport:
-    HEADING = "## How agent configuration was found (signal 4)"
+    # Signal 4's part of "File patterns used", under "How this scan works".
+    HEADING = "**Agent instructions and settings (signal 4)**"
 
     def text(self, pulls=None, config=FOUND, patterns=None):
         pulls = [config_pr(1, "alice", reviews=(review("bob"),))] if pulls is None else pulls
@@ -451,6 +453,12 @@ class TestReport:
         result = dataclasses.replace(run([]), agent_config=None)
         assert self.HEADING not in render(result)
 
-    def test_level_section_describes_signal_4(self):
-        levels = section(self.text(), "## Levels")
-        assert "4. Agent configuration maintained (1 merged PR changed it; 2 people)" in levels
+    def test_team_section_describes_signal_4(self):
+        # Enough other PRs for the team to be read, so its signals are reported.
+        pulls = [config_pr(1, "alice", reviews=(review("bob"),))] + prs(10, start=100, reviews=())
+        text = self.text(pulls=pulls)
+        block = text.split("### Agent instructions kept up to date (signal 4)")[1]
+        block = block.split("\n### ")[0].split("\n## ")[0]
+        assert "changed in 1 pull request. It changed only those files." in block
+        assert "2 people wrote or approved them." in block
+        assert "**This team:** changed, by 2 people." in block

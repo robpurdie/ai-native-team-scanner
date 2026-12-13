@@ -115,6 +115,7 @@ Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice 
 | One repository = one team | Work grouped by owning team, from CODEOWNERS and GitHub team membership | Designed |
 | *(new)* | System findings reported separately from team findings | Designed |
 | *(new)* | Findings reported as labeled hypotheses; levels provisional until the conversation, recorded as confirmed, revised or disproved | Designed |
+| *(new)* | A report that opens with each team's level and where to start the conversation, chosen by a fixed rule: Comprehension first, then one thing to explore, then one practice that's working, asked about with a spotlight question ([METHODOLOGY.md](METHODOLOGY.md#where-to-start-the-conversation)) | Built |
 
 *Designed* means decided and documented, not yet in the scanner. *Built* means implemented and tested in the v4 preview (`python -m scanner.v4`); the main scanner still runs the v3 signals. Items move to *Built* only when they're fully implemented and tested.
 
@@ -148,7 +149,7 @@ See [QUICKSTART.md](QUICKSTART.md) for details.
 
 ## Running the v4 preview
 
-The v4 preview runs alongside v3. It reports who and what it counted, the questions that raises, and a provisional level for each team. The level rests on the counting signals built so far, and the report says which: "assessed on N of 9 counting signals". Comprehension appears beside the other two dimensions, always as to be confirmed in conversation, never as a level. While any counting signal isn't built, the highest level shown is Practicing, and a level above Exploring is an upper limit that signals not yet built could lower.
+The v4 preview runs alongside v3. Its report, laid out in [REPORT_DESIGN.md](REPORT_DESIGN.md), opens with each team's provisional level at a glance and where to start the conversation: Comprehension first, then one thing to explore, then one practice that's working. Each finding follows, under "Questions to explore" or "What's working", and how the scan counted, grouped and matched files comes last, folded away. The level rests on the counting signals built so far, and the report says how many: "This version checks N of the 9 signals that count toward a level". Comprehension appears beside the other two dimensions, always as to be confirmed in conversation, never as a level. While any counting signal isn't built, the highest level shown is Practicing, so levels can only stay the same or go down as more are built.
 
 ```bash
 export GITHUB_TOKEN=your_token_here   # or GH_TOKEN; v4 never reads .env

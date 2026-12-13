@@ -57,7 +57,7 @@ class TestMain:
         assert code == 0
         factory.assert_called_once_with("agent-token")
         text = out.read_text()
-        assert "Every level in this report is provisional" in text
+        assert "Everything here is provisional." in text
         assert "@example-org/payments" in text
 
     def test_prints_report_without_report_path(self, monkeypatch, capsys):
@@ -66,7 +66,7 @@ class TestMain:
             ["example-org/example-repo"], client_factory=Mock(return_value=fake_client())
         )
         assert code == 0
-        assert "Every level in this report is provisional" in capsys.readouterr().out
+        assert "Everything here is provisional." in capsys.readouterr().out
 
     def test_config_marks_agent_accounts(self, tmp_path, monkeypatch, capsys):
         monkeypatch.setenv("GITHUB_TOKEN", "t")
@@ -78,7 +78,7 @@ class TestMain:
             now=WINDOW_END,
         )
         out = capsys.readouterr().out
-        people = next(line for line in out.splitlines() if "Counted as people" in line)
+        people = next(line for line in out.splitlines() if line.startswith("- People:"))
         assert "agent-example" not in people
 
     def test_bad_config_is_an_error(self, tmp_path, monkeypatch, capsys):
