@@ -1,118 +1,748 @@
-"""Markdown for the v4 preview report. Formatting only, no assessment logic."""
+"""Markdown for the v4 report, as REPORT_DESIGN.md lays it out. Formatting only: what goes where
+is chosen in conversation.py, every reading comes from the assessment, and every hypothesis and
+question is quoted from thresholds.py, which quotes the docs.
+"""
 
 from collections.abc import Iterable
 
-from scanner.v4.assessment import SHARED_READING, area_label, area_people, path_list
+from scanner.v4.areas import ROOT_AREA
+from scanner.v4.assessment import (
+    MAX_LISTED_PRS,
+    NO_DECLARED_OWNER,
+    NOT_BUILT_COUNTING,
+    NOT_YET_CHECKED_GROUPS,
+    SHARED_READING,
+    area_label,
+    area_people,
+    path_list,
+)
 from scanner.v4.config import CONFIG_PATTERNS, DOCS_PATTERNS
+from scanner.v4.conversation import delegation_unknown, sort_signals, where_to_start
 from scanner.v4.levels import COUNTING_SIGNALS
-from scanner.v4.models import Level, SignalStatus, SkeletonAssessment, TeamGroup, TeamLevel
+from scanner.v4.models import (
+    Level,
+    LevelThreshold,
+    SignalResult,
+    SignalStatus,
+    SkeletonAssessment,
+    TeamGroup,
+    Threshold,
+)
+from scanner.v4.thresholds import (
+    AGENT_CONFIG_MAINTAINED,
+    AGENT_CONFIG_ONE_PERSON,
+    AGENT_CONFIG_OUTSIDE,
+    CHANGES_WITH_TESTS,
+    CI_RAN,
+    COMPREHENSION,
+    COMPREHENSION_ANSWER_COLUMN,
+    COMPREHENSION_LAYERS,
+    COMPREHENSION_LEVELS,
+    COMPREHENSION_OPENING,
+    MIN_AGENT_INVOLVED_PRS,
+    MIN_MERGED_PRS,
+    PLAIN_NAMES,
+    SPOTLIGHT_QUESTION,
+    VERIFICATION,
+)
 
-# Comprehension is set only in conversation (decision 32): the report never shows it as a level.
-TO_BE_CONFIRMED = "to be confirmed in conversation"
+TO_BE_CONFIRMED = "To be confirmed in conversation"
+WHOLE_REPOSITORY = "Whole repository (no owners named)"
+NO_NAMED_OWNER = "Code with no named owner"
+SPOTLIGHT_HEADING = "✨ What's working"
 
-_REASONS = {
-    "agent_author": "authored by an agent account",
-    "co_author_trailer": "AI co-author trailer",
-    "tool_in_subject": "AI tool named in a commit subject",
+_THRESHOLDS = {
+    "2": VERIFICATION,
+    "4": AGENT_CONFIG_MAINTAINED,
+    "5a": CI_RAN,
+    "6": CHANGES_WITH_TESTS,
 }
+
+# How each way of declaring AI involvement reads, for one PR and for several.
+_REASONS = {
+    "agent_author": (
+        "pull request came from an agent account",
+        "pull requests came from an agent account",
+    ),
+    "co_author_trailer": ("had a commit crediting an AI as co-author",) * 2,
+    "tool_in_subject": ("named an AI tool in a commit's title",) * 2,
+}
+
+# Starting values as the report says them: the two the design spells out in words, else a share.
+_SHARES = {0.5: "half", 0.75: "three quarters"}
+
+
+# ---------------------------------------------------------------------------- small pieces
+
+
+def _and(items: list) -> str:
+    """a; a and b; a, b and c."""
+    items = list(items)
+    if len(items) < 2:
+        return "".join(items)
+    return f"{', '.join(items[:-1])} and {items[-1]}"
 
 
 def _names(names: Iterable[str]) -> str:
-    return ", ".join(f"`{n}`" for n in sorted(names)) if names else "none"
+    names = sorted(names)
+    return ", ".join(f"`{n}`" for n in names) if names else "none"
+
+
+def _and_names(names: Iterable[str]) -> str:
+    return _and([f"`{n}`" for n in sorted(names)])
 
 
 def _patterns(patterns: Iterable[str]) -> str:
     return ", ".join(f"`{p}`" for p in patterns) if patterns else "none"
 
 
-def _level_name(level: Level | None) -> str:
-    return f"{level.name.title()} (provisional)" if level else "unknown"
+def _plural(number: int, one: str, many: str) -> str:
+    return f"{number} {one if number == 1 else many}"
 
 
-def _level(team: TeamLevel | None) -> str:
-    """A level as the report shows it: always provisional, never confirmed."""
-    if team is None:
-        return "no level"
-    if team.level is None:
-        return f"no level: {team.no_level_reason}"
-    return _level_name(team.level)
-
-
-def _signal(key: str, signals: dict) -> str:
-    result = signals[key]
-    text = f"{key}. {result.name}"
-    if result.total:
-        text += f" ({result.met} of {result.total}, {result.met / result.total:.0%})"
-    elif result.reason:
-        text += f" ({result.reason})"
-    elif result.detail:
-        text += f" ({result.detail})"
-    return text
-
-
-def _comprehension(signals: dict) -> str:
-    """The Comprehension line: never a level, only the questions its signals raised."""
-    spread = signals["8"]
-    raised = _signal("8", signals) if spread.raises_question else "none"
-    text = f"{TO_BE_CONFIRMED}; it counts neither way. Questions its signals raised: {raised}."
-    if spread.status is SignalStatus.UNKNOWN:
-        text += f" Unknown: {_signal('8', signals)}."
-    return text
-
-
-def _before_sharing(team: TeamLevel, signals: dict) -> str:
-    """What's still to answer before a provisional Sharing can be confirmed: Comprehension first,
-    then each unknown signal (METHODOLOGY.md, Unknowns and Sharing).
+def _lower_first(text: str) -> str:
+    """A sentence from the docs, lowercased to follow a label: "Agent output" becomes "agent
+    output".
     """
-    unknown = "; ".join(f"{k}. {signals[k].name}" for k in team.unknown)
-    return f"Comprehension, then: {unknown}." if unknown else "Comprehension."
+    return text[:1].lower() + text[1:]
 
 
-def _level_section(group: TeamGroup) -> list:
-    team = group.level
-    if team is None:
-        return []
-    signals = {s.key: s for s in group.signals}
-    level = _level(team)
-    if team.upper_limit:
-        level += ": based on the signals built so far; signals not yet built could lower it"
-    assessed = "; ".join(_signal(k, signals) for k in team.assessed) or "none"
-    out = [
-        f"### {group.name}",
-        "",
-        f"- **Level:** {level}.",
-        f"- **Assessed on {len(team.assessed)} of {len(COUNTING_SIGNALS)} counting signals:** "
-        f"{assessed}.",
-    ]
-    if team.unknown:
-        unknown = "; ".join(_signal(k, signals) for k in team.unknown)
-        out.append(f"- **Unknown, to ask about in the conversation:** {unknown}.")
-    if team.not_built:
-        names = "; ".join(f"{k}. {signals[k].name}" for k in team.not_built)
-        out.append(f"- **Not yet checked by this version:** {names}.")
-    if team.delegation_unknown_reason:
-        reason = team.delegation_unknown_reason
-        out.append(
-            f"- **AI Delegation & Governance:** unknown, not low ({reason}). The level rests on "
-            "Engineering Practices."
+def _upper_first(text: str) -> str:
+    return text[0].upper() + text[1:] if text else text
+
+
+def _share(value: float) -> str:
+    return _SHARES.get(value, f"{value:.0%}")
+
+
+def _level_name(level: Level | None) -> str:
+    return level.name.title() if level else "Unknown"
+
+
+class _Report:
+    """Everything one rendering needs to know about the scan as a whole."""
+
+    def __init__(self, result: SkeletonAssessment):
+        self.result = result
+        self.days = (result.window_end - result.window_start).days
+        self.titles = result.pr_titles
+        self.several = len(result.groups) > 1
+
+    def pr(self, number: int) -> str:
+        title = self.titles.get(number, "")
+        return f"#{number} ({title})" if title else f"#{number}"
+
+    def pr_list(self, numbers: tuple) -> str:
+        listed = [self.pr(n) for n in numbers[:MAX_LISTED_PRS]]
+        more = len(numbers) - MAX_LISTED_PRS
+        return ", ".join(listed) + (f" and {more} more" if more > 0 else "")
+
+    def exceptions(self, numbers: tuple) -> str:
+        if not numbers:
+            return ""
+        if len(numbers) == 1:
+            return f" The exception is {self.pr(numbers[0])}."
+        return f" The exceptions are {self.pr_list(numbers)}."
+
+    def team_name(self, group: TeamGroup) -> str:
+        if group.name != NO_DECLARED_OWNER:
+            return group.name
+        return WHOLE_REPOSITORY if self.result.codeowners.status == "missing" else NO_NAMED_OWNER
+
+
+# ---------------------------------------------------------------------------- signal findings
+
+
+class _Block:
+    """One signal's finding, in the report's parts, and what Where to start says of it."""
+
+    def __init__(
+        self,
+        title: str,
+        saw: str,
+        texts: tuple,
+        team: str,
+        summary: str,
+        label: str | None = None,
+    ) -> None:
+        self.title = title
+        self.saw = saw
+        self.hypothesis, self.would_prove_wrong, self.question = texts
+        self.team = team
+        self.summary = summary
+        self.label = label or title
+
+    def spotlight(self, reading: str, healthy: str) -> "_Block":
+        """The same finding as good news: the Sharing reading, and the spotlight question."""
+        self.hypothesis, self.would_prove_wrong, self.question = (
+            reading,
+            healthy,
+            SPOTLIGHT_QUESTION,
         )
+        return self
+
+    def render(self, heading: str) -> list:
+        return [
+            f"{heading} {self.title}",
+            "",
+            f"**What we saw:** {self.saw}",
+            "",
+            f"**What it might mean:** {_lower_first(self.hypothesis)}",
+            "",
+            f"**What would prove it wrong:** {_lower_first(self.would_prove_wrong)}",
+            "",
+            f"💬 **Question:** {self.question}",
+            "",
+            f"**This team:** {self.team}",
+            "",
+        ]
+
+
+def _texts(threshold: Threshold | LevelThreshold) -> tuple:
+    return threshold.hypothesis, threshold.would_prove_wrong, threshold.question
+
+
+def _count_phrase(met: int, total: int, the: bool = True) -> str:
+    if met == total:
+        return f"all {total}"
+    return f"{met} of the {total}" if the else f"{met} of {total}"
+
+
+def _rate_team(signal: SignalResult, threshold: LevelThreshold) -> str:
+    starting = (
+        f"Practicing needs {_share(threshold.practicing)}, Sharing needs "
+        f"{_share(threshold.sharing)}."
+    )
+    if signal.status is not SignalStatus.ASSESSED:
+        return f"unknown, so it counts neither for nor against the team. {starting}"
+    return f"{_count_phrase(signal.met, signal.total, the=False)}. {starting}"
+
+
+def _signal_block(key: str, signal: SignalResult, report: _Report) -> _Block:
+    title = f"{PLAIN_NAMES[key]} (signal {key})"
+    threshold = _THRESHOLDS[key]
+    if key == "4":
+        return _config_block(signal, report, title)
+    assessed = signal.status is SignalStatus.ASSESSED
+    if key == "2":
+        if assessed:
+            count = _count_phrase(signal.met, signal.total)
+            saw = (
+                f"automated checks ran and passed before merging on {count} pull requests with "
+                f"declared AI involvement." + report.exceptions(signal.without)
+            )
+            summary = (
+                f"Automated checks ran and passed before merging on {count} changes agents "
+                "helped write."
+            )
+        else:
+            saw = (
+                "whether automated checks passed before merging on changes agents helped write "
+                f"is unknown, not low ({signal.reason})."
+            )
+            summary = "Whether automated checks passed on changes agents helped write is unknown."
+    elif key == "5a":
+        if assessed:
+            count = _count_phrase(signal.met, signal.total, the=False)
+            saw = (
+                f"automated checks ran before merging on {count} merged pull requests."
+                + report.exceptions(signal.without)
+            )
+            summary = f"Automated checks ran before merging on {count} merged pull requests."
+        else:
+            saw = (
+                "whether automated checks ran before merging is unknown, not low "
+                f"({signal.reason})."
+            )
+            summary = "Whether automated checks ran before merging is unknown."
+    else:  # "6"
+        if assessed:
+            count = _count_phrase(signal.met, signal.total)
+            saw = (
+                f"{count} merged pull requests that changed code also added or changed tests."
+                + report.exceptions(signal.without)
+            )
+            summary = _upper_first(saw.split(".")[0] + ".")
+        else:
+            saw = f"whether changes arrive with tests is unknown ({signal.reason})."
+            summary = "Whether changes arrive with tests is unknown."
+    block = _Block(title, saw, _texts(threshold), _rate_team(signal, threshold), summary)
+    block.label = PLAIN_NAMES[key]
+    return block
+
+
+def _config_block(signal: SignalResult, report: _Report, title: str) -> _Block:
+    """Signal 4, the repository's reading, in each team's words."""
+    reading = report.result.agent_config
+    paths = reading.source.paths if reading else ()
+    files = "the files the agents take their instructions and settings from"
+    if paths:
+        files += f" ({path_list(paths)})"
+    starting = (
+        f"Practicing needs a change in the {report.days} days. Sharing needs a change, with two or "
+        "more people writing or approving it."
+    )
+    changes = len(reading.pr_numbers) if reading else 0
+    people = len(reading.people) if reading else 0
+    texts = _texts(AGENT_CONFIG_MAINTAINED)
+    if reading is not None and signal.status is SignalStatus.ASSESSED and changes:
+        only = reading.only_config
+        if changes == 1:
+            split = (
+                "It changed only those files." if only else "It changed them alongside other work."
+            )
+        else:
+            split = (
+                f"{only} changed only those files; {changes - only} changed them alongside "
+                "other work."
+            )
+        who = {0: "No person wrote or approved them: only agents or bots did."}.get(
+            people,
+            (
+                "One person wrote or approved all of them."
+                if people == 1
+                else f"{people} people wrote or approved them."
+            ),
+        )
+        saw = (
+            f"{files} changed in {_plural(changes, 'pull request', 'pull requests')}. {split} {who}"
+        )
+        by = {0: "no person", 1: "one person"}.get(people, f"{people} people")
+        summary = (
+            "The files the agents take their instructions from changed in "
+            f"{_plural(changes, 'pull request', 'pull requests')}"
+            + {
+                0: ", none of them written or approved by a person.",
+                1: ", always written or approved by the same person.",
+            }.get(people, f", written or approved by {people} people.")
+        )
+        if people == 1:
+            texts = _texts(AGENT_CONFIG_ONE_PERSON)
+        return _Block(title, saw, texts, f"changed, by {by}. {starting}", summary, PLAIN_NAMES["4"])
+    if signal.status is SignalStatus.ASSESSED:
+        saw = (
+            f"{files} are in the repository, but no pull request changed them in the "
+            f"{report.days} days."
+        )
+        summary = (
+            f"The files the agents take their instructions from didn't change in the "
+            f"{report.days} days."
+        )
+        team = f"not changed in the {report.days} days. {starting}"
+        return _Block(title, saw, texts, team, summary, PLAIN_NAMES["4"])
+    if reading is not None and reading.source.status == "missing" and not changes:
+        saw = (
+            "none of the files this scan looks for is in the repository, and no pull request "
+            "changed one. That's unknown, not Exploring: the agents may work from instructions "
+            "kept outside the repository, or at a path this scan doesn't know."
+        )
+        texts = _texts(AGENT_CONFIG_OUTSIDE)
     else:
-        out.append(f"- **AI Delegation & Governance:** {_level_name(team.delegation)}.")
+        saw = f"whether the agent instructions are kept up to date is unknown: {signal.reason}."
+    team = f"unknown, so it counts neither for nor against the team. {starting}"
+    summary = "Whether the agent instructions are kept up to date is unknown."
+    return _Block(title, saw, texts, team, summary, PLAIN_NAMES["4"])
+
+
+def _delegation_block(group: TeamGroup, report: _Report) -> _Block:
+    involved = group.agent_involved_count
+    saw = (
+        f"{involved} of the {group.pr_count} merged pull requests show declared AI involvement, "
+        f"fewer than the {MIN_AGENT_INVOLVED_PRS.value} needed to look at how agent work is "
+        "governed. That's unknown, not low: agent work done under a person's own account often "
+        "leaves no trace."
+    )
+    summary = (
+        f"{_plural(involved, 'merged pull request shows', 'merged pull requests show')} declared "
+        "AI involvement, too few to see how agent work is governed."
+    )
+    team = "unknown, not low. The level rests on Engineering Practices."
+    return _Block(
+        "AI Delegation & Governance",
+        saw,
+        _texts(MIN_AGENT_INVOLVED_PRS),
+        team,
+        summary,
+    )
+
+
+def _enough_data_block(group: TeamGroup, report: _Report) -> _Block:
+    count = _plural(group.pr_count, "merged pull request", "merged pull requests")
+    saw = (
+        f"{count} in the {report.days} days, fewer than the {MIN_MERGED_PRS.value} needed to "
+        "read a pattern."
+    )
+    summary = f"{count} in the {report.days} days, too few to read a pattern."
+    return _Block("Not enough data", saw, _texts(MIN_MERGED_PRS), "no level.", summary)
+
+
+def _blocks(group: TeamGroup, report: _Report) -> tuple:
+    """(to explore, working), each a dict of key to _Block, in the order they're shown."""
+    if not group.enough_data:
+        return {"enough-data": _enough_data_block(group, report)}, {}
+    explore_signals, working_signals = sort_signals(group)
+    explore = {}
+    if delegation_unknown(group):
+        explore["delegation"] = _delegation_block(group, report)
+    for signal in explore_signals:
+        explore[signal.key] = _signal_block(signal.key, signal, report)
+    working = {}
+    for signal in working_signals:
+        threshold = _THRESHOLDS[signal.key]
+        working[signal.key] = _signal_block(signal.key, signal, report).spotlight(
+            threshold.sharing_reading, threshold.healthy_would_prove_wrong
+        )
+    return explore, working
+
+
+# ---------------------------------------------------------------------------- team sections
+
+
+def _anchor(group: TeamGroup, report: _Report) -> tuple:
+    """(Where to start's sentence, What we saw's sentence) about the Comprehension anchor."""
+    anchor = group.anchor
+    if anchor is None:
+        none = f"no merged pull request in the {report.days} days to anchor the conversation."
+        return _upper_first(none), none
+    named = report.pr(anchor.number)
+    if group.anchor_agent:
+        return (
+            f"Take a recent change an agent helped write: pull request {named}.",
+            f"the most recent change an agent helped write is {named}.",
+        )
+    return (
+        f"No change in the {report.days} days shows declared AI involvement, so take the most "
+        f"recent one: pull request {named}.",
+        f"no change in the {report.days} days shows declared AI involvement, so the most recent "
+        f"change anchors the conversation: {named}.",
+    )
+
+
+def _where_to_start(
+    group: TeamGroup, explore: dict, working: dict, report: _Report, h: str
+) -> list:
+    out = [f"{h} 💬 Where to start the conversation", ""]
+    for number, point in enumerate(where_to_start(group), start=1):
+        if point.kind == "comprehension":
+            out.append(
+                f"{number}. **Comprehension.** {_anchor(group, report)[0]} 💬 "
+                f"{COMPREHENSION_OPENING}"
+            )
+        elif point.kind == "working":
+            block = working[point.key]
+            out.append(f"{number}. ✨ **What's working.** {block.summary} 💬 {block.question}")
+        else:
+            block = explore[point.key if point.kind != "enough-data" else "enough-data"]
+            out.append(f"{number}. **{block.label}.** {block.summary} 💬 {block.question}")
     out += [
-        f"- **Engineering Practices:** {_level_name(team.engineering)}.",
-        f"- **Comprehension:** {_comprehension(signals)}",
+        "",
+        "Chosen by a fixed rule: Comprehension always comes first, then the weakest area, then "
+        "the strongest practice.",
+        "",
     ]
-    if team.level is Level.SHARING:
-        out.append(f"- **Before Sharing can be confirmed:** {_before_sharing(team, signals)}")
+    return out
+
+
+def _spread(group: TeamGroup, report: _Report) -> str:
+    """Signal 8's reading, as part of what Comprehension saw."""
+    signal = next((s for s in group.signals if s.key == "8"), None)
+    if signal is None or not group.areas:
+        return ""
+    days = report.days
+    if signal.status is not SignalStatus.ASSESSED:
+        return f" How many people worked on each area of the code is unknown ({signal.reason})."
+    met, total = signal.met, signal.total
+    if total == 1:
+        who = "two or more people" if met else "fewer than two people"
+        return f" The one area of the code changed in the {days} days had {who} working on it."
+    if met == 0 and all(len(a.people) == 1 for a in group.areas):
+        return (
+            f" Every area of the code changed in the {days} days had one person working on it: "
+            f"none of the {total} areas had two or more."
+        )
+    if met == 0:
+        return (
+            f" None of the {total} areas of the code changed in the {days} days had two or more "
+            "people working on it."
+        )
+    count = f"All {total}" if met == total else f"{met} of the {total}"
+    return (
+        f" {count} areas of the code changed in the {days} days had two or more people working "
+        "on them."
+    )
+
+
+def _comprehension(group: TeamGroup, report: _Report, h: str) -> list:
+    anchor = group.anchor
+    wrong = COMPREHENSION.would_prove_wrong
+    questions = "💬 **Questions:**"
+    if anchor is not None:
+        wrong = wrong.replace("why the change was made", f"why #{anchor.number} was made")
+        questions = f"💬 **Questions, using #{anchor.number}:**"
+    out = [
+        f"{h} 🧠 Comprehension",
+        "",
+        f"{TO_BE_CONFIRMED}. The scan never sets it, and until then it counts neither for nor "
+        "against the team.",
+        "",
+        f"**What we saw:** {_anchor(group, report)[1]}{_spread(group, report)}",
+        "",
+        f"**What it might mean:** {_lower_first(COMPREHENSION.hypothesis)}",
+        "",
+        f"**What would prove it wrong:** {_lower_first(wrong)}",
+        "",
+        questions,
+        "",
+        f"| Layer | Ask | {COMPREHENSION_ANSWER_COLUMN} |",
+        "|---|---|---|",
+    ]
+    out += [f"| {layer} | {ask} | |" for layer, ask in COMPREHENSION_LAYERS]
+    out += ["", "**What each level needs:**"]
+    out += [f"- {level}: {_lower_first(text)}." for level, text in COMPREHENSION_LEVELS.items()]
     out.append("")
     return out
 
 
-def _areas_section(result: SkeletonAssessment) -> list:
-    """Each team's areas, with the names of the people counted there (signal 8). No counts."""
+def _explore(group: TeamGroup, explore: dict, h: str) -> list:
+    out = [f"{h} 🔍 Questions to explore", ""]
+    if not group.enough_data:
+        out += [
+            "Too few merged pull requests to read a pattern, so no signal is read for this "
+            "team.",
+            "",
+        ]
+    elif not explore:
+        out += ["Nothing here: every signal this version checks meets the bar for Sharing.", ""]
+    else:
+        intro = "Where the bar for Sharing isn't met yet."
+        if any("unknown" in block.team for block in explore.values()):
+            intro += " Unknowns are here too: they count neither for nor against the team."
+        out += [intro, ""]
+    for block in explore.values():
+        out += block.render(h + "#")
+    return out
+
+
+def _working(working: dict, h: str) -> list:
     out = [
-        "## People per area (signal 8)",
+        f"{h} {SPOTLIGHT_HEADING}",
         "",
+        "Where the bar for Sharing is met. Worth asking about too: practices that keep working "
+        "are the ones other teams can learn from.",
+        "",
+    ]
+    if not working:
+        out += ["Nothing yet: no signal this version checks meets the bar for Sharing.", ""]
+    for block in working.values():
+        out += block.render(h + "#")
+    return out
+
+
+def _team_sections(group: TeamGroup, report: _Report) -> list:
+    h = "###" if report.several else "##"
+    out = [f"## {report.team_name(group)}", ""] if report.several else []
+    explore, working = _blocks(group, report)
+    out += _where_to_start(group, explore, working, report, h)
+    out += _comprehension(group, report, h)
+    out += _explore(group, explore, h)
+    if group.enough_data:
+        out += _working(working, h)
+    return out
+
+
+# ---------------------------------------------------------------------------- whole report
+
+
+def _window(report: _Report) -> str:
+    start, end = report.result.window_start, report.result.window_end
+    first = f"{start:%B} {start.day}"
+    if start.year != end.year:
+        first += f", {start.year}"
+    return f"{first} to {end:%B} {end.day}, {end.year}"
+
+
+def _overall(group: TeamGroup) -> str:
+    team = group.level
+    if team is None:
+        return "No level"
+    if team.level is None:
+        return "Not enough data" if not group.enough_data else "No level"
+    return f"**{_level_name(team.level)}** (provisional)"
+
+
+def _dimensions(group: TeamGroup) -> tuple:
+    team = group.level
+    if team is None or not group.enough_data:
+        return "—", "—"
+    delegation = (
+        "Unknown, not low" if team.delegation_unknown_reason else _level_name(team.delegation)
+    )
+    return delegation, _level_name(team.engineering)
+
+
+def _before_sharing(group: TeamGroup) -> str:
+    """Comprehension first, then each unknown signal (METHODOLOGY.md, Unknowns and Sharing)."""
+    keys = group.level.unknown if group.level is not None else ()
+    unknown = "; ".join(f"{PLAIN_NAMES[k]} (signal {k})" for k in keys)
+    return f"Comprehension, then: {unknown}." if unknown else "Comprehension."
+
+
+def _counts(report: _Report) -> str:
+    result = report.result
+    merged = result.merged_pr_count
+    if not merged:
+        return f"No merged pull requests in the {report.days} days."
+    text = (
+        f"{_plural(merged, 'merged pull request', 'merged pull requests')}, "
+        f"{result.agent_involved_pr_count} of them with declared AI involvement."
+    )
+    people = result.people
+    if not people:
+        text += " No person wrote or reviewed them"
+    elif len(people) == 1:
+        text += f" One person ({_names(people)}) wrote or reviewed all of them"
+    else:
+        text += f" {len(people)} people ({_names(people)}) wrote or reviewed them"
+    agents = result.agents
+    if len(agents) == 1:
+        text += f", working with one agent account ({_names(agents)})"
+    elif agents:
+        text += f", working with {len(agents)} agent accounts ({_names(agents)})"
+    return text + "."
+
+
+def _at_a_glance(report: _Report) -> list:
+    out = [
+        "## At a glance",
+        "",
+        "| Team | Overall | Delegation | Engineering | Comprehension |",
+        "|---|---|---|---|---|",
+    ]
+    for group in report.result.groups:
+        delegation, engineering = _dimensions(group)
+        out.append(
+            f"| {report.team_name(group)} | {_overall(group)} | {delegation} | {engineering} "
+            f"| {TO_BE_CONFIRMED} |"
+        )
+    out += [
+        "",
+        "Delegation is AI Delegation & Governance, and Engineering is Engineering Practices. The "
+        "overall level is the lowest of the three.",
+        "",
+        _counts(report),
+        "",
+    ]
+    for group in report.result.groups:
+        team = group.level
+        if team is None or not group.enough_data:
+            continue
+        prefix = f"{report.team_name(group)}: " if report.several else ""
+        if team.level is None:
+            out += [f"{prefix}No level: {team.no_level_reason}.", ""]
+        elif team.delegation_unknown_reason:
+            out += [
+                f"{prefix}AI Delegation & Governance is unknown, not low "
+                f"({team.delegation_unknown_reason}), so the level rests on Engineering "
+                "Practices.",
+                "",
+            ]
+        if team.level is Level.SHARING:
+            who = f" ({report.team_name(group)})" if report.several else ""
+            out += [f"- **Before Sharing can be confirmed{who}:** {_before_sharing(group)}", ""]
+    return out
+
+
+def _details(summary: str, body: list) -> list:
+    return ["<details>", f"<summary>{summary}</summary>", ""] + body + ["", "</details>", ""]
+
+
+def _findings(result: SkeletonAssessment, key: str) -> list:
+    return [f for f in result.findings if f.key == key]
+
+
+def _who_was_counted(report: _Report) -> list:
+    result = report.result
+    lists = result.account_lists
+    agents = []
+    if lists.configured_agent_accounts:
+        agents.append(f"{_and_names(lists.configured_agent_accounts)} (from the configuration)")
+    built_in = lists.agent_accounts - lists.configured_agent_accounts
+    if built_in:
+        agents.append(f"{_and_names(built_in)} (built in)")
+    body = [
+        f"- People: {_names(result.people)} (authors and reviewers of merged pull requests)",
+        f"- Agent accounts: {'; '.join(agents) or 'none'}",
+        f"- Other bots: {_names(result.bots)}",
+        f"- Other machine accounts from the configuration: {_names(lists.machine_accounts)}",
+    ]
+    if result.deleted_accounts:
+        body.append("- Deleted accounts, not counted as people: a deleted account")
+    body.append("")
+    for finding in _findings(result, "bots"):
+        body += [f"{finding.observation} 💬 {finding.question}", ""]
+    for group in result.groups:
+        if not group.involvement_counts:
+            continue
+        parts = []
+        for key, count in sorted(group.involvement_counts.items()):
+            one, many = _REASONS[key]
+            parts.append(f"{count} {one if count == 1 else many}")
+        where = f" ({report.team_name(group)})" if report.several else ""
+        listed = _and(parts) if len(parts) < 3 else f"{', '.join(parts[:-1])}, and {parts[-1]}"
+        body += [f"How AI involvement was declared{where}: {listed}.", ""]
+    people = _findings(result, "people")
+    question = people[0].question if people else ""
+    body.append(f"💬 {question} If so, add them to the configuration.")
+    return _details("Who was counted", body)
+
+
+def _teams_found(report: _Report) -> list:
+    result = report.result
+    source = result.codeowners
+    body = [
+        "Teams come from the repository's CODEOWNERS file, which names who owns each part of "
+        "the code."
+    ]
+    findings = _findings(result, "ownership")
+    if source.status == "missing":
+        body[0] += (
+            ' This repository has none, so all its work is read as one group: "Whole '
+            'repository".'
+        )
+        body += ["", *[f"💬 {f.question}" for f in findings]]
+    elif source.status == "unreadable":
+        body[0] += (
+            f" It couldn't be read ({source.error}), so who owns which code is unknown, and all "
+            "the work is read as one group."
+        )
+    else:
+        body[0] += f" This repository's is `{source.path}`."
+        for finding in findings:
+            body += ["", f"**{finding.title}.** {finding.observation} 💬 {finding.question}"]
+    return _details("How teams were found", body)
+
+
+def _area_lines(group: TeamGroup) -> list:
+    """Areas that share the same people share a line; the root area comes last."""
+    areas = sorted(group.areas, key=lambda a: (a.area == ROOT_AREA, a.area))
+    by_people: dict = {}
+    for area in areas:
+        by_people.setdefault(area_people(area), []).append(area)
+    lines = []
+    for people, shared in by_people.items():
+        labels = [area_label(a) for a in shared]
+        labels = [labels[0]] + [
+            label[0].lower() + label[1:] if label == ROOT_AREA else label for label in labels[1:]
+        ]
+        if len(shared) == 1:
+            lines.append(f"- {labels[0]}: {people}")
+        else:
+            lines.append(f"- {_and(labels)}: {people} in each")
+    return lines
+
+
+def _people_per_area(report: _Report) -> list:
+    body = [
         "An area is a path named in CODEOWNERS, or a top-level folder where no CODEOWNERS rule "
         "names an owner; files at the root form one area. People are the authors of merged PRs "
         "that changed files there, and everyone who submitted a review on them. Agents, bots and "
@@ -120,16 +750,30 @@ def _areas_section(result: SkeletonAssessment) -> list:
         "the configuration.",
         "",
     ]
-    for group in result.groups:
-        if not group.areas:
-            continue
-        out += [f"### {group.name}", ""]
-        out += [f"- {area_label(area)}: {area_people(area)}" for area in group.areas]
-        out.append("")
-    return out
+    groups = [g for g in report.result.groups if g.areas]
+    if not groups:
+        body.append(f"No areas changed in the {report.days} days.")
+    for group in groups:
+        if report.several:
+            body += [f"**{report.team_name(group)}:**", ""]
+        body += _area_lines(group) + [""]
+    return _details("People per area (signal 8)", body[:-1] if body[-1] == "" else body)
 
 
-def _agent_config_section(result: SkeletonAssessment) -> list:
+def _how_levels() -> list:
+    return _details(
+        "How levels are determined",
+        [
+            "Within each dimension, the lowest signal sets the level. The team's overall level is "
+            "the lowest of the three dimensions: AI Delegation & Governance, Engineering "
+            "Practices and Comprehension. Comprehension is set only in conversation, so until "
+            "then it counts neither way. Unknown signals count neither way. While any signal "
+            "that counts toward a level isn't built yet, the highest level shown is Practicing.",
+        ],
+    )
+
+
+def _agent_config_part(result: SkeletonAssessment) -> list:
     """What signal 4 looked for and found, and who was counted. Names only, no counts."""
     reading, patterns = result.agent_config, result.agent_config_patterns
     if reading is None or patterns is None:
@@ -140,17 +784,18 @@ def _agent_config_section(result: SkeletonAssessment) -> list:
         "unreadable": f"unknown: the file list couldn't be read ({reading.source.error})",
     }.get(reading.source.status, "not read")
     prs = ", ".join(f"#{n}" for n in reading.pr_numbers) or "none"
-    people = ", ".join(f"`{n}`" for n in reading.people) or "none"
+    people = _names(reading.people)
     if reading.deleted:
         people += ", and a deleted account, not counted"
     if not reading.complete:
         people += " (reviews on some of these PRs couldn't be read)"
     return [
-        "## How agent configuration was found (signal 4)",
         "",
-        f"{SHARED_READING} Agent configuration is any file matching these patterns. A merged PR "
-        "changed it if it added, changed or removed one. People are the authors of those PRs and "
-        "everyone who approved one. Agents, bots and deleted accounts never count.",
+        "**Agent instructions and settings (signal 4)**",
+        "",
+        f"{SHARED_READING} They're any file matching these patterns. A merged PR changed them if "
+        "it added, changed or removed one. People are the authors of those PRs and everyone who "
+        "approved one. Agents, bots and deleted accounts never count.",
         "",
         f"- **Built in:** {_patterns(patterns.builtin)}",
         f"- **Added by the configuration:** {_patterns(patterns.configured)}",
@@ -160,86 +805,13 @@ def _agent_config_section(result: SkeletonAssessment) -> list:
         "",
         "If your agents work from files at other paths, they read as never changed. Add the paths "
         "as `agent_config_patterns` in the configuration.",
-        "",
     ]
 
 
-def render(result: SkeletonAssessment) -> str:
-    """The whole report as markdown."""
-    lists = result.account_lists
-    built_in = lists.agent_accounts - lists.configured_agent_accounts
-    out = [
-        f"# Aints v4 scan (preview): {result.repository}",
-        "",
-        f"Merged pull requests from {result.window_start.date()} to {result.window_end.date()}.",
-        "",
-        "**Every level in this report is provisional:** a hypothesis for the conversation with "
-        "the team, and the scan never confirms one. Only part of the v4 design is built so far, "
-        "so each level rests on the signals this version checks. See Levels below.",
-        "",
-        "Every finding below is a hypothesis to test with the team, not a verdict.",
-        "",
-        "## Who was counted",
-        "",
-        f"- **Counted as people:** {_names(result.people)}",
-        f"- **Agent accounts:** {_names(result.agents)}",
-        f"- **Other bots:** {_names(result.bots)}",
-    ]
-    if result.deleted_accounts:
-        out.append("- **Deleted accounts, not counted as people:** a deleted account")
-    out += [
-        "",
-        "People are the authors and reviewers of merged pull requests. Agents and bots are "
-        "never counted as people. If an agent or other automation appears among the people, add "
-        "it to the configuration.",
-        "",
-        f"Agent accounts from the configuration: {_names(lists.configured_agent_accounts)}. "
-        f"Built in: {_names(built_in)}. Other machine accounts from the configuration: "
-        f"{_names(lists.machine_accounts)}.",
-        "",
-        "## Teams",
-        "",
-        "| Owner (from CODEOWNERS) | Merged PRs | Enough data? | With declared AI involvement "
-        "| AI Delegation & Governance | Comprehension | Level |",
-        "|---|---|---|---|---|---|---|",
-    ]
-    for group in result.groups:
-        enough = "yes" if group.enough_data else "not enough data"
-        delegation = "unknown, not low"
-        if group.level is not None and group.level.delegation is not None:
-            delegation = _level_name(group.level.delegation)
-        out.append(
-            f"| {group.name} | {group.pr_count} | {enough} | {group.agent_involved_count} "
-            f"| {delegation} | {TO_BE_CONFIRMED} | {_level(group.level)} |"
-        )
-    out.append("")
-    if result.bot_pr_count:
-        out += [f"Merged PRs from bots, left out of these counts: {result.bot_pr_count}.", ""]
-    for group in result.groups:
-        if group.involvement_counts:
-            how = "; ".join(
-                f"{_REASONS[key]}: {count}"
-                for key, count in sorted(group.involvement_counts.items())
-            )
-            out += [f"How AI involvement was declared ({group.name}): {how}.", ""]
-
-    out += [
-        "## Levels",
-        "",
-        "Within each dimension, the lowest signal sets the level; the team's level is the lowest "
-        "of AI Delegation & Governance, Engineering Practices and Comprehension. Comprehension is "
-        "set only in conversation: in every scan it's to be confirmed, and counts neither way, so "
-        "the level shown rests on the other two. Its signals only raise questions. Unknown "
-        "signals count neither way. Sharing needs every Sharing condition, so while any counting "
-        "signal is not yet checked by this version, the highest level shown is Practicing.",
-        "",
-    ]
-    for group in result.groups:
-        out += _level_section(group)
-
+def _file_patterns(result: SkeletonAssessment) -> list:
     patterns = result.test_patterns
-    out += [
-        "## How test files were found (signal 6)",
+    body = [
+        "**Test files (signal 6)**",
         "",
         "A PR counts toward signal 6 if it changes code, and arrives with tests if it adds or "
         "changes a file matching one of these patterns.",
@@ -251,33 +823,54 @@ def render(result: SkeletonAssessment) -> str:
         "",
         "If a language's test files don't match these, its changes read as arriving without "
         "tests. Add patterns as `test_patterns` in the configuration.",
+    ]
+    return _details("File patterns used", body + _agent_config_part(result))
+
+
+def render(result: SkeletonAssessment) -> str:
+    """The whole report as markdown."""
+    report = _Report(result)
+    built = len(COUNTING_SIGNALS) - len(NOT_BUILT_COUNTING)
+    callout = (
+        "> ⏳ **Everything here is provisional.** Each level and finding is a hypothesis to test "
+        "with the team. The scan never confirms a level, and it never sets Comprehension: only "
+        f"the conversation can. This version checks {built} of the {len(COUNTING_SIGNALS)} "
+        "signals that count toward a level"
+    )
+    if NOT_BUILT_COUNTING:
+        callout += ", so levels can only stay the same or go down as more are built"
+    out = [
+        f"# Aints report: {result.repository}",
+        "",
+        "**About this report.** A starting point for a coach's conversation with a team about "
+        "how it works with AI agents. Read **At a glance** and **Where to start**, take the "
+        "questions into the conversation, and record what the team says. It isn't a score, and "
+        "it isn't for comparing teams.",
+        "",
+        f"**What it looked at:** the last {report.days} days of work in this repository "
+        f"({_window(report)}): merged pull requests, their reviews and automated checks, and the "
+        "repository's ownership and agent instruction files.",
+        "",
+        callout + ".",
         "",
     ]
-    out += _agent_config_section(result)
-    out += _areas_section(result)
-
-    out += ["## Findings", ""]
-    for finding in result.findings:
-        out += [
-            f"### {finding.title}",
-            "",
-            f"- **Observation:** {finding.observation}",
-            f"- **Hypothesis:** {finding.hypothesis}",
-            f"- **What would prove it wrong:** {finding.would_prove_wrong}",
-            f"- **Question for the conversation:** {finding.question}",
-            "",
-        ]
-
-    out += ["## What this scan can't see", "", "Reported as unknown, never as absent.", ""]
+    out += _at_a_glance(report)
+    for group in result.groups:
+        out += _team_sections(group, report)
+    out += ["## 🌫️ What this scan can't see", "", "Unknown, never absent.", ""]
     out += [f"- {item}" for item in result.cant_see]
     out += [
         "",
-        "## Not yet checked by this version",
+        "## 🚧 Not yet checked by this version",
         "",
-        "Part of the v4 design, but not built into the scanner yet. Not unknown: just not "
-        "looked at.",
-        "",
+        "Part of the design, but not built yet. Not unknown, just not looked at.",
     ]
-    out += [f"- {item}" for item in result.not_yet_checked]
-    out.append("")
+    for title, items in NOT_YET_CHECKED_GROUPS:
+        out += ["", f"{title}:"] + [f"- {item}" for item in items]
+    out += ["", "## How this scan works", ""]
+    out += _who_was_counted(report)
+    out += _teams_found(report)
+    out += _people_per_area(report)
+    out += _how_levels()
+    out += _file_patterns(result)
     return "\n".join(out)

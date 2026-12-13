@@ -55,6 +55,10 @@ def section(text, heading):
     return text.split(heading)[1].split("\n## ")[0]
 
 
+# The report's list of areas and their people, under "How this scan works".
+AREAS = "<summary>People per area (signal 8)</summary>"
+
+
 class TestPrPeople:
     def test_author_and_reviewers_who_are_people(self):
         people, complete = pr_people(pr(1, "alice", reviews=(review("bob"),)), LISTS)
@@ -275,14 +279,14 @@ class TestDeletedAccounts:
     def test_deleted_account_isnt_among_the_people(self):
         result = run([pr(1, "ghost", files=("src/a.py",), reviews=())])
         assert "ghost" not in result.people
-        assert "- **Deleted accounts, not counted as people:** a deleted account" in render(result)
+        assert "- Deleted accounts, not counted as people: a deleted account" in render(result)
 
     def test_area_table_shows_a_deleted_account(self):
         pulls = [
             pr(1, "alice", files=("src/a.py",), reviews=(review("ghost"),)),
             pr(2, "ghost", files=("docs/a.md",), reviews=()),
         ]
-        text = section(render(run(pulls)), "## People per area (signal 8)")
+        text = section(render(run(pulls)), AREAS)
         assert "- `src/`: `alice`, a deleted account" in text
         assert "- `docs/`: none (a deleted account)" in text
 
@@ -311,7 +315,7 @@ class TestWhoWasCounted:
         result = run([pr(1, "alice", reviews=(review("bob"),))])
         finding = next(f for f in result.findings if f.title == "Who was counted as people")
         assert "authors and reviewers of merged PRs" in finding.observation
-        assert "People are the authors and reviewers of merged pull requests." in render(result)
+        assert "(authors and reviewers of merged pull requests)" in render(result)
 
 
 class TestFindingAndReport:
@@ -335,20 +339,21 @@ class TestFindingAndReport:
             pr(2, "alice", files=("src/b.py",), reviews=(review("bob"),)),
             pr(3, "carol", files=("docs/x.md",), reviews=()),
         ]
-        text = section(render(run(pulls)), "## People per area (signal 8)")
-        assert f"### {NO_DECLARED_OWNER}" in text
+        text = section(render(run(pulls)), AREAS)
+        # One team: its areas are listed without a team label.
+        assert "Whole repository" not in text
         assert "- `src/`: `alice`, `bob`" in text
         assert "- `docs/`: `carol`" in text
         for name in ("alice", "bob", "carol"):
             assert not re.search(rf"{name}`?\W*\(?\d", text)
 
     def test_report_marks_areas_where_reviews_couldnt_be_read(self):
-        text = section(render(run([pr(1, "alice", files=("src/a.py",))])), "## People per area")
+        text = section(render(run([pr(1, "alice", files=("src/a.py",))])), AREAS)
         assert "`alice` (reviews on some of its PRs couldn't be read)" in text
 
     def test_root_area_is_a_label_not_a_path(self):
         result = run([pr(1, "alice", files=("README.md",), reviews=())])
-        text = section(render(result), "## People per area")
+        text = section(render(result), AREAS)
         assert f"- {ROOT_AREA}: `alice`" in text
         finding = next(f for f in result.findings if f.title.startswith("Ownership spread"))
         assert f"{ROOT_AREA} (`alice`)" in finding.observation
@@ -357,11 +362,11 @@ class TestFindingAndReport:
     def test_team_with_no_areas_gets_no_list_or_finding(self):
         result = run([])
         assert not any(f.title.startswith("Ownership spread") for f in result.findings)
-        assert "### " not in section(render(result), "## People per area")
+        assert "### " not in section(render(result), AREAS)
 
     def test_report_shows_none_for_an_area_with_no_people(self):
         pulls = [pr(1, "agent-robpurdie", files=("src/a.py",), reviews=())]
-        text = section(render(run(pulls)), "## People per area")
+        text = section(render(run(pulls)), AREAS)
         assert "- `src/`: none" in text
 
 

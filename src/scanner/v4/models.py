@@ -250,6 +250,7 @@ class AgentConfigReading:
     complete: bool = True
     unread: int = 0
     deleted: bool = False
+    only_config: int = 0  # of pr_numbers, how many changed agent configuration and nothing else
 
 
 @dataclass(frozen=True)
@@ -309,13 +310,32 @@ class AreaPeople:
 
 @dataclass(frozen=True)
 class Finding:
-    """A finding, always in four parts: never a bare verdict (DECISIONS.md, decision 22)."""
+    """A finding, always in four parts: never a bare verdict (DECISIONS.md, decision 22).
+
+    key: where the report puts a finding that isn't about a counting signal: "people", "bots",
+    "ownership", "enough-data" or "delegation-unknown"; "" for the others.
+    """
 
     title: str
     observation: str
     hypothesis: str
     would_prove_wrong: str
     question: str
+    key: str = ""
+
+
+@dataclass(frozen=True)
+class StartingPoint:
+    """One place to start the conversation with a team (METHODOLOGY.md, "Where to start").
+
+    kind: "comprehension"; "explore" (a signal below its Sharing value); "unknown" (an unknown
+    signal, or key "delegation" for an unknown AI Delegation & Governance); "working" (a signal
+    at its Sharing value); or "enough-data" (too few PRs to read a pattern).
+    key: the signal's key, for "explore", "unknown" and "working".
+    """
+
+    kind: str
+    key: str = ""
 
 
 @dataclass
@@ -331,6 +351,8 @@ class TeamGroup:
     signals: list = field(default_factory=list)
     level: TeamLevel | None = None
     areas: list = field(default_factory=list)
+    anchor: PullRequest | None = None  # the PR the Comprehension questions are asked about
+    anchor_agent: bool = False  # whether the anchor shows declared AI involvement
 
     @property
     def pr_count(self) -> int:
@@ -359,3 +381,6 @@ class SkeletonAssessment:
     deleted_accounts: bool = False  # a deleted account authored or reviewed a counted PR
     agent_config: AgentConfigReading | None = None
     agent_config_patterns: AgentConfigPatterns | None = None
+    pr_titles: dict = field(default_factory=dict)  # every counted PR's title, by number
+    merged_pr_count: int = 0  # counted PRs, each once, whichever teams own it
+    agent_involved_pr_count: int = 0  # of those, the ones with declared AI involvement
