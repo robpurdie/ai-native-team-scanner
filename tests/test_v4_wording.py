@@ -19,6 +19,7 @@ from scanner.v4.thresholds import (
     COMPREHENSION_OPENING,
     MAX_UNOWNED_FILE_SHARE,
     NO_CODEOWNERS_QUESTION,
+    OWNERSHIP_SPREAD,
     PLAIN_NAMES,
     SPOTLIGHT_QUESTION,
     VERIFICATION,
@@ -159,6 +160,10 @@ class TestOwnershipQuestions:
         section = SIGNALS[start : SIGNALS.index("\n### ", start + 1)]
         assert "{days}" in question
         assert question.format(days="N") in flat(section)
+
+    def test_signal_8_question_quoted_with_n_for_the_window(self):
+        assert "{days}" in OWNERSHIP_SPREAD.question
+        assert OWNERSHIP_SPREAD.question.format(days="N") in flat(signal_section("8"))
 
 
 class TestWhereToStart:

@@ -406,7 +406,10 @@ def assess(
         group.anchor_agent = agent_anchor is not None
         findings.extend(
             _group_findings(
-                group, group_prs.get(group.name, []), group_agent_prs.get(group.name, [])
+                group,
+                group_prs.get(group.name, []),
+                group_agent_prs.get(group.name, []),
+                window.duration_days,
             )
         )
 
@@ -666,7 +669,7 @@ def _ownership_findings(
     return findings
 
 
-def _group_findings(group: TeamGroup, pulls: list, agent_pulls: list) -> list:
+def _group_findings(group: TeamGroup, pulls: list, agent_pulls: list, days: int) -> list:
     findings = []
     if not group.enough_data:
         findings.append(
@@ -704,7 +707,7 @@ def _group_findings(group: TeamGroup, pulls: list, agent_pulls: list) -> list:
             )
         )
     findings.append(_comprehension_finding(group, pulls, agent_pulls))
-    findings.extend(_ownership_spread_findings(group))
+    findings.extend(_ownership_spread_findings(group, days))
     return findings
 
 
@@ -835,7 +838,7 @@ def area_people(area: AreaPeople) -> str:
     return names
 
 
-def _ownership_spread_findings(group: TeamGroup) -> list:
+def _ownership_spread_findings(group: TeamGroup, days: int) -> list:
     """Signal 8's finding, for a team that changed at least one area. It asks its question only
     below the starting value, and never sets a level.
     """
@@ -853,7 +856,7 @@ def _ownership_spread_findings(group: TeamGroup) -> list:
         if below:
             listed = "; ".join(f"{area_label(a)} ({area_people(a)})" for a in below)
             observation += f" Areas with fewer than two people: {listed}."
-        question = OWNERSHIP_SPREAD.question
+        question = OWNERSHIP_SPREAD.question.format(days=days)
         if not signal.raises_question:
             question = (
                 f"None raised: at least {OWNERSHIP_SPREAD.value:.0%} of areas changed in the "
@@ -869,5 +872,6 @@ def _ownership_spread_findings(group: TeamGroup) -> list:
             "areas is unknown, not one person. The signal counts neither for nor against the "
             "team.",
             OWNERSHIP_SPREAD,
+            OWNERSHIP_SPREAD.question.format(days=days),
         )
     ]

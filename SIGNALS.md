@@ -432,8 +432,8 @@ in [METHODOLOGY.md](METHODOLOGY.md#comprehension).
   person is fragile (decision 12: "one builder is fine; one owner isn't").
 - **What would prove it wrong:** others understand the area through work GitHub doesn't record,
   such as pairing, walkthroughs or shared design sessions.
-- **Question for the conversation:** "If the one person who's worked on this area this quarter
-  were away, who would pick it up?"
+- **Question for the conversation:** "If the one person who's worked on this area in the N days
+  were away, who would pick it up?" N is the scan's window length.
 - **Starting threshold:** raises the question when fewer than **80%** of areas changed in the
   window have **two or more people**.
 - **Can read access see it?** *Yes.*
