@@ -1,13 +1,17 @@
 """The v4 level rules. Scoring only: no detection, no reporting.
 
-Within a dimension the lowest signal sets the level; across dimensions the lower one does
-(METHODOLOGY.md, "From signals to a level"). Unknown signals count neither way. Signals not built
+Within a dimension the lowest signal sets the level; across dimensions the lowest one does
+(METHODOLOGY.md, "From signals to a level"). The dimensions are AI Delegation & Governance,
+Engineering Practices and Comprehension. Comprehension is set only in conversation (decision 32),
+so in a scan it's always unknown and counts neither way: nothing here takes a Comprehension level,
+and its signals only raise questions. Unknown signals count neither way. Signals not built
 yet also count neither way, except that they cap the level at Practicing: Sharing needs every
 Sharing condition, and one that isn't checked yet isn't met. Every level is provisional; nothing
 here can confirm one.
 """
 
 from scanner.v4.models import (
+    COMPREHENSION,
     DELEGATION,
     ENGINEERING,
     Level,
@@ -15,10 +19,11 @@ from scanner.v4.models import (
     SignalResult,
     SignalStatus,
     TeamLevel,
+    Threshold,
 )
 from scanner.v4.thresholds import MIN_AGENT_INVOLVED_PRS
 
-# The ten signals that count toward a level, from METHODOLOGY.md's table of conditions.
+# The nine signals that count toward a level, from METHODOLOGY.md's table of conditions.
 COUNTING_SIGNALS = (
     ("1", "Human review of agent work", DELEGATION),
     ("2", "Verification of agent work", DELEGATION),
@@ -29,9 +34,12 @@ COUNTING_SIGNALS = (
     ("5c", "Changes arrive through PRs", ENGINEERING),
     ("6", "Changes arrive with tests", ENGINEERING),
     ("7", "Tests weakened alongside code", ENGINEERING),
-    ("8", "Ownership spread", ENGINEERING),
 )
-_SIGNALS = {key: (name, dimension) for key, name, dimension in COUNTING_SIGNALS}
+_COUNTING_KEYS = frozenset(key for key, _, _ in COUNTING_SIGNALS)
+
+# Signals built so far that only raise questions, and never count toward a level.
+QUESTION_SIGNALS = (("8", "Ownership spread", COMPREHENSION),)
+_SIGNALS = {key: (name, dimension) for key, name, dimension in COUNTING_SIGNALS + QUESTION_SIGNALS}
 
 
 def signal_level(rate: float, threshold: LevelThreshold) -> Level:
@@ -76,6 +84,26 @@ def rate_signal(
     )
 
 
+def question_signal(key: str, met: int, total: int, threshold: Threshold) -> SignalResult:
+    """A question-only signal read as a share: it has no level, and raises its question below the
+    threshold's value. With nothing to read it from, it's unknown, not low.
+    """
+    name, dimension = _SIGNALS[key]
+    if total == 0:
+        return SignalResult(
+            key, name, dimension, SignalStatus.UNKNOWN, reason="no merged PRs to read it from"
+        )
+    return SignalResult(
+        key,
+        name,
+        dimension,
+        SignalStatus.ASSESSED,
+        met=met,
+        total=total,
+        raises_question=met / total < threshold.value,
+    )
+
+
 def dimension_level(results: list) -> Level | None:
     """The lowest assessed signal's level, or None if no signal was assessed."""
     levels = [r.level for r in results if r.status is SignalStatus.ASSESSED]
@@ -114,9 +142,12 @@ def _delegation_unknown_reason(results: dict, agent_involved_count: int) -> str:
 
 
 def team_level(results: list, enough_data: bool, agent_involved_count: int) -> TeamLevel:
-    """A team's provisional level from its counting signals. Missing signals count as not built."""
+    """A team's provisional level from its counting signals: the lowest of the dimensions that are
+    known. Comprehension is always unknown in a scan, so it counts neither way. Missing counting
+    signals count as not built; question-only signals among `results` are ignored.
+    """
     by_key = {key: not_built(key) for key, _, _ in COUNTING_SIGNALS}
-    by_key.update({r.key: r for r in results})
+    by_key.update({r.key: r for r in results if r.key in _COUNTING_KEYS})
 
     reason = _delegation_unknown_reason(by_key, agent_involved_count)
     delegation = None

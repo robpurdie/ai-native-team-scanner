@@ -5,7 +5,10 @@ from collections.abc import Iterable
 from scanner.v4.assessment import SHARED_READING, area_label, area_people, path_list
 from scanner.v4.config import CONFIG_PATTERNS, DOCS_PATTERNS
 from scanner.v4.levels import COUNTING_SIGNALS
-from scanner.v4.models import Level, SkeletonAssessment, TeamGroup, TeamLevel
+from scanner.v4.models import Level, SignalStatus, SkeletonAssessment, TeamGroup, TeamLevel
+
+# Comprehension is set only in conversation (decision 32): the report never shows it as a level.
+TO_BE_CONFIRMED = "to be confirmed in conversation"
 
 _REASONS = {
     "agent_author": "authored by an agent account",
@@ -47,6 +50,24 @@ def _signal(key: str, signals: dict) -> str:
     return text
 
 
+def _comprehension(signals: dict) -> str:
+    """The Comprehension line: never a level, only the questions its signals raised."""
+    spread = signals["8"]
+    raised = _signal("8", signals) if spread.raises_question else "none"
+    text = f"{TO_BE_CONFIRMED}; it counts neither way. Questions its signals raised: {raised}."
+    if spread.status is SignalStatus.UNKNOWN:
+        text += f" Unknown: {_signal('8', signals)}."
+    return text
+
+
+def _before_sharing(team: TeamLevel, signals: dict) -> str:
+    """What's still to answer before a provisional Sharing can be confirmed: Comprehension first,
+    then each unknown signal (METHODOLOGY.md, Unknowns and Sharing).
+    """
+    unknown = "; ".join(f"{k}. {signals[k].name}" for k in team.unknown)
+    return f"Comprehension, then: {unknown}." if unknown else "Comprehension."
+
+
 def _level_section(group: TeamGroup) -> list:
     team = group.level
     if team is None:
@@ -77,7 +98,13 @@ def _level_section(group: TeamGroup) -> list:
         )
     else:
         out.append(f"- **AI Delegation & Governance:** {_level_name(team.delegation)}.")
-    out += [f"- **Engineering Practices:** {_level_name(team.engineering)}.", ""]
+    out += [
+        f"- **Engineering Practices:** {_level_name(team.engineering)}.",
+        f"- **Comprehension:** {_comprehension(signals)}",
+    ]
+    if team.level is Level.SHARING:
+        out.append(f"- **Before Sharing can be confirmed:** {_before_sharing(team, signals)}")
+    out.append("")
     return out
 
 
@@ -173,8 +200,8 @@ def render(result: SkeletonAssessment) -> str:
         "## Teams",
         "",
         "| Owner (from CODEOWNERS) | Merged PRs | Enough data? | With declared AI involvement "
-        "| AI Delegation & Governance | Level |",
-        "|---|---|---|---|---|---|",
+        "| AI Delegation & Governance | Comprehension | Level |",
+        "|---|---|---|---|---|---|---|",
     ]
     for group in result.groups:
         enough = "yes" if group.enough_data else "not enough data"
@@ -183,7 +210,7 @@ def render(result: SkeletonAssessment) -> str:
             delegation = _level_name(group.level.delegation)
         out.append(
             f"| {group.name} | {group.pr_count} | {enough} | {group.agent_involved_count} "
-            f"| {delegation} | {_level(group.level)} |"
+            f"| {delegation} | {TO_BE_CONFIRMED} | {_level(group.level)} |"
         )
     out.append("")
     if result.bot_pr_count:
@@ -199,10 +226,12 @@ def render(result: SkeletonAssessment) -> str:
     out += [
         "## Levels",
         "",
-        "Within each dimension, the lowest signal sets the level; the team's level is the lower "
-        "of AI Delegation & Governance and Engineering Practices. Unknown signals count neither "
-        "way. Sharing needs every Sharing condition, so while any counting signal is not yet "
-        "checked by this version, the highest level shown is Practicing.",
+        "Within each dimension, the lowest signal sets the level; the team's level is the lowest "
+        "of AI Delegation & Governance, Engineering Practices and Comprehension. Comprehension is "
+        "set only in conversation: in every scan it's to be confirmed, and counts neither way, so "
+        "the level shown rests on the other two. Its signals only raise questions. Unknown "
+        "signals count neither way. Sharing needs every Sharing condition, so while any counting "
+        "signal is not yet checked by this version, the highest level shown is Practicing.",
         "",
     ]
     for group in result.groups:
