@@ -58,7 +58,7 @@ A repository is not a team. In large organizations one repo can hold dozens of t
 
 AI adoption and engineering discipline are inseparable. AI makes strong practices stronger and weak practices more dangerous. [DORA's 2025 research](https://research.google/pubs/dora-2025-state-of-ai-assisted-software-development-report/) reached the same conclusion: AI's primary role in software development is that of an amplifier.
 
-This is why a team's level is the **lowest** of its three dimensions. Strong delegation on a weak foundation, or on understanding nobody holds, is a red flag, not a strength.
+This is why a team's level is the **lowest** of its three dimensions. Strong delegation on a weak foundation, or on changes nobody understands, is a red flag, not a strength.
 
 ### Comprehension matters most, so it should be most visible
 
@@ -66,13 +66,13 @@ Good engineering discipline has always assumed the team understands what it is b
 
 Tests and CI make AI-generated code safer to ship. They don't make anyone understand it. We believe the part of the definition that matters most should be the most visible, so comprehension is its own **dimension**, alongside delegation and engineering practice, not folded into either. Like the others, it can hold a team's level down, however green its builds.
 
-Understanding code is no longer one thing. People can hold why a change exists and what it does while an AI holds how the code does it. So Aints looks at comprehension in three layers:
+Understanding code is no longer one thing. People can understand why a change was made and what it does while only an AI understands how the code does it. So Aints looks at comprehension in three layers:
 
-- **Intent:** why a change exists: its goals, constraints and rationale
+- **Intent:** why the change was made: its goals, constraints and rationale
 - **Behavior:** what a change does, when it fails, and what its tests prove
 - **Implementation:** how the code does it
 
-The question is no longer whether every person understands every line, a standard few teams met before AI. It's where each layer lives, and whether that holds up. Understanding held by an AI is real, but we assume it's fragile in three ways: it isn't kept between sessions, it may share blind spots with the agent that wrote the code, and someone has to check it. Aints treats it as neither equal to a person's understanding nor worthless.
+The question is no longer whether every person understands every line, a standard few teams met before AI. It's where each layer lives, and whether that holds up. An AI's understanding is real, but we assume it's fragile in three ways: it isn't kept between sessions, it may share blind spots with the agent that wrote the code, and someone has to check it. Aints treats it as neither equal to a person's understanding nor worthless.
 
 A repository can't show understanding; that lives in people. It can show the conditions that make understanding likely, and the warning signs that it's missing:
 
@@ -81,7 +81,7 @@ A repository can't show understanding; that lives in people. It can show the con
 - **Aftermath:** agent changes reverted or substantially rewritten soon after merging
 - **Intent:** specs, plans, decision records and PRs linked to an issue. An agent can write a spec as easily as code, so a spec shows that intent was written down, not that the team understands it
 
-All of these are proxies, and all can mislead. So comprehension is set in conversation, never by the scanner. The repo signals raise the questions; the answers come from the team. The coach takes a recent agent-written change and, for each layer, asks who holds it (people, agents, written artifacts) and whether more than one person holds it.
+All of these are proxies, and all can mislead. So comprehension is set in conversation, never by the scanner. The repo signals raise the questions; the answers come from the team. The coach takes a recent agent-written change and, for each layer, asks who understands it (people, agents, written artifacts) and whether more than one person understands it.
 
 ### Discipline is becoming infrastructure
 

@@ -10,13 +10,13 @@ comprehension**. It looks at three dimensions:
 
 1. **AI Delegation & Governance:** how a team governs the work it delegates to agents
 2. **Engineering Practices:** the discipline that makes delegation safe
-3. **Comprehension:** whether the team still understands and owns what it ships: where its
-   intent, behavior and implementation are held, and whether that holds up
+3. **Comprehension:** whether the team still understands and owns what it ships: who understands
+   its intent, behavior and implementation, and whether that holds up
 
 Four rules decide a team's level:
 
 - **The lowest dimension sets the level.** AI amplifies whatever it lands on, so strong
-  delegation on weak engineering, or on understanding nobody holds, is a red flag, not a
+  delegation on weak engineering, or on changes nobody understands, is a red flag, not a
   strength.
 - **Comprehension is set only in conversation.** The scanner never sets it. Its signals raise
   questions, and Comprehension stays unknown until the conversation with the team.
@@ -60,15 +60,15 @@ The discipline that makes delegation safe:
 ### Comprehension
 
 Whether the team still understands and owns what it ships. Understanding code is no longer one
-thing: people can hold why a change exists and what it does while an AI holds how the code does
-it. So Comprehension has three layers:
+thing: people can understand why a change was made and what it does while only an AI
+understands how the code does it. So Comprehension has three layers:
 
-- **Intent:** why a change exists: its goals, constraints and rationale.
+- **Intent:** why the change was made: its goals, constraints and rationale.
 - **Behavior:** what a change does, when it fails, and what its tests prove.
 - **Implementation:** how the code does it.
 
 The question is no longer whether every person understands every line, a standard few teams met
-before AI. It's where each layer lives, and whether that holds up. Understanding held by an AI
+before AI. It's where each layer lives, and whether that holds up. An AI's understanding
 is real, but we assume it's fragile in three ways: it isn't kept between sessions, it may share
 blind spots with the agent that wrote the code, and someone has to check it.
 
@@ -83,8 +83,8 @@ So **the scanner never sets a Comprehension level.** Its signals raise questions
 Comprehension stays unknown until the conversation. The coach takes a recent agent-written
 change and, for each layer, asks:
 
-- **Who holds it?** People, agents, written artifacts, or some mix.
-- **Does more than one person hold it?**
+- **Who understands it?** People, agents, written artifacts, or some mix.
+- **Does more than one person understand it?**
 
 ## The Three Levels
 
@@ -99,7 +99,7 @@ numbered: numbers turn roles into a ladder and invite averaging.
   (reported as unknown, not low)
 - **Engineering:** discipline lives mostly in intentions and documents rather than tooling;
   tests and checks are partial or optional
-- **Comprehension:** some layer isn't held by anyone the team can point to
+- **Comprehension:** at least one layer isn't understood by anyone the team can point to
 - **Where a coach's help fits:** support. Check the system first: teams often explore because
   something around them, such as tooling access, admin settings or release rules, holds
   them back.
@@ -113,8 +113,8 @@ dimension.**
   over time, or across areas of the code
 - **Engineering:** some discipline is enforced by tooling; tests usually accompany changes;
   context exists but isn't always kept current
-- **Comprehension:** every layer is held, but at least one rests on a single person, or on an
-  AI alone
+- **Comprehension:** every layer is understood, but at least one only by a single person, or
+  only by an AI
 - **Where a coach's help fits:** making good practice consistent, and spreading ownership and
   understanding across the team
 
@@ -127,8 +127,8 @@ it ships.**
   weakening tests or checks without human approval; agent configuration is maintained by the
   team
 - **Engineering:** discipline is enforced by tooling; context is kept current
-- **Comprehension:** intent and behavior are each held by more than one person, and
-  implementation is held by people, or by an AI whose work is checked independently. Confirmed
+- **Comprehension:** intent and behavior are each understood by more than one person, and
+  implementation by people, or by an AI whose work is checked independently. Confirmed
   in conversation
 - **Where a coach's help fits:** helping the team share its practices with others, if it wants
   to. No team is showcased without its agreement.

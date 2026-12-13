@@ -170,7 +170,11 @@ class Threshold:
 
 @dataclass(frozen=True)
 class LevelThreshold:
-    """A counting signal's starting values for Practicing and Sharing (decision 21)."""
+    """A counting signal's starting values for Practicing and Sharing (decision 21).
+
+    sharing_reading and healthy_would_prove_wrong are for a team that meets the Sharing value:
+    what that might mean, and how the practice could look healthy without being healthy.
+    """
 
     practicing: float
     sharing: float
@@ -179,6 +183,8 @@ class LevelThreshold:
     hypothesis: str
     would_prove_wrong: str
     question: str
+    sharing_reading: str = ""
+    healthy_would_prove_wrong: str = ""
 
 
 @dataclass(frozen=True)

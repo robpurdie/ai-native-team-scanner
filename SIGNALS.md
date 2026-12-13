@@ -1,9 +1,9 @@
 # Signals: What Aints Looks For, and Why
 
 > **Status:** This is the v4 design. The v4 preview (`python -m scanner.v4`) builds "Before any
-> signal" and signals 2, 4, 5a, 6 and 8; the other signals aren't built yet, and the main scanner
-> still runs the v3 signals. The preview still counts signal 8 toward a level; making it
-> question-only, as described here, is pending (#49). The reasoning behind each choice is in
+> signal" and signals 2, 4, 5a, 6 and 8, with signal 8 raising a Comprehension question only;
+> the other signals aren't built yet, and the main scanner still runs the v3 signals. The
+> reasoning behind each choice is in
 > [DECISIONS.md](DECISIONS.md), cited below by number (for example, "decision 9").
 
 Aints reads the evidence teams leave in their GitHub repositories. This document lists every
@@ -17,8 +17,10 @@ are recorded, is in [METHODOLOGY.md](METHODOLOGY.md). The levels themselves are 
 
 ## How to read a signal
 
-Every signal below has the same seven parts:
+Every signal below has a plain name and the same seven parts:
 
+- **Plain name:** what the report calls the signal, in words a reader outside engineering can
+  follow. The heading keeps the signal's original name, which the scanner cites
 - **What Aints observes:** the fact it reads from the repository
 - **Hypothesis:** what that fact might mean. It's a guess to be tested, not a conclusion
 - **Evidence:** why we think the hypothesis is worth testing
@@ -33,6 +35,17 @@ Every signal below has the same seven parts:
 
 Some signals count toward a level. Others only **raise a question**: they put something into the
 conversation and never count for or against a team.
+
+Each signal that counts toward a level has two more parts, for when a team meets its Sharing
+value. Good news is a hypothesis too, and a practice can look healthy without being healthy:
+
+- **When it meets Sharing:** what meeting the Sharing value might mean
+- **What would prove it wrong, when it looks healthy:** how the practice could look healthy
+  without being healthy
+
+When a signal meets its Sharing value, the report asks the spotlight question in
+[METHODOLOGY.md](METHODOLOGY.md#where-to-start-the-conversation) in place of the signal's own
+question (decision 2).
 
 Levels are **Exploring**, **Practicing** and **Sharing**. A threshold written "Practicing / Sharing"
 gives the starting value for each. A team that doesn't meet the Practicing value on a signal is
@@ -159,6 +172,7 @@ When this dimension is unknown, Aints still reports the controls and configurati
 
 ### 1. Human review of agent work
 
+- **Plain name:** Human review of agent work
 - **What Aints observes:** for PRs authored by an agent account, whether a person approved the
   PR before it was merged.
 - **Hypothesis:** agent output that a person approves before it's merged is being governed;
@@ -169,6 +183,9 @@ When this dimension is unknown, Aints still reports the controls and configurati
   on the change, or reviewing the agent's plan before it wrote any code.
 - **Question for the conversation:** "Here are agent PRs that merged without a recorded approval.
   How did someone check them?"
+- **When it meets Sharing:** Agent work is read and approved by a person before it's merged.
+- **What would prove it wrong, when it looks healthy:** Approvals recorded without anyone
+  reading the change, given to unblock a merge.
 - **Starting threshold:** Practicing **50%** / Sharing **90%** of agent-account PRs approved by a
   person.
   - When agents work under a person's account (their involvement declared only by trailers or
@@ -184,6 +201,7 @@ When this dimension is unknown, Aints still reports the controls and configurati
 
 ### 2. Verification of agent work
 
+- **Plain name:** Agent changes pass their checks
 - **What Aints observes:** for agent-involved PRs, whether automated checks ran on the final
   version of the change and passed before it was merged.
 - **Hypothesis:** agent output that passes automated checks before merging is being verified;
@@ -194,12 +212,16 @@ When this dimension is unknown, Aints still reports the controls and configurati
   test system that doesn't report back to the PR.
 - **Question for the conversation:** "These agent PRs merged without checks passing. What
   happened there?"
+- **When it meets Sharing:** Agent output is verified before it's merged.
+- **What would prove it wrong, when it looks healthy:** Checks that pass without testing what
+  matters.
 - **Starting threshold:** Practicing **70%** / Sharing **95%** of agent-involved PRs.
 - **Can read access see it?** *Yes*, with permission to read checks and commit statuses.
   Without it, unknown.
 
 ### 3. Controls that stop agents weakening checks
 
+- **Plain name:** Controls that stop agents weakening checks
 - **What Aints observes:** whether any of these controls are in place:
   - code owners named for the tests and the CI configuration, so changing them needs that owner's
     approval
@@ -219,6 +241,10 @@ When this dimension is unknown, Aints still reports the controls and configurati
   route Aints can't see, such as an agreement recorded outside GitHub.
 - **Question for the conversation:** "If an agent deleted a failing test to get a change through,
   what would stop it?"
+- **When it meets Sharing:** Passing tests mean something: agents can't weaken them without a
+  person agreeing.
+- **What would prove it wrong, when it looks healthy:** Controls in place but routinely
+  bypassed, such as an owner who approves every change to tests without reading it.
 - **Starting threshold:**
   - Practicing: **at least one** of the controls above is in place.
   - Sharing: changing tests or CI configuration **needs a person's explicit approval, enforced by
@@ -230,6 +256,7 @@ When this dimension is unknown, Aints still reports the controls and configurati
 
 ### 4. Agent configuration maintained
 
+- **Plain name:** Agent instructions kept up to date
 - **What Aints observes:** changes in the window to the configuration agents work from: instruction
   files (such as `AGENTS.md` or `CLAUDE.md`), agent settings and skills, and how many people wrote
   or approved those changes.
@@ -241,6 +268,16 @@ When this dimension is unknown, Aints still reports the controls and configurati
   by the team.
 - **Question for the conversation:** "When did your agent instructions last change, and who
   decides what goes in them?"
+- **When one person keeps it:** where the configuration changed in the window, but one person
+  wrote or approved every change.
+  - **Hypothesis:** Instructions the team keeps changing, together, are part of how it works.
+    Kept by one person, they reflect one person's view of how the team works.
+  - **What would prove it wrong:** Others shape the instructions in ways GitHub doesn't record,
+    such as agreeing changes before one person makes them.
+- **When it meets Sharing:** The team keeps its agent instructions current, together, as part
+  of how it works.
+- **What would prove it wrong, when it looks healthy:** Changes that touch the files in
+  passing, while the instructions that matter go stale.
 - **Starting threshold:** Practicing: changed **at least once** in the window. Sharing: changed in
   the window, with **at least two people** writing or approving those changes.
 - **Can read access see it?** *Partly.* Committed configuration: yes. Configuration kept outside
@@ -255,6 +292,10 @@ questions only.
 
 ### 5. Discipline built into tooling
 
+- **Plain name:** one for each of its three parts:
+  - a: Checks run on every change
+  - b: Checks required before merging
+  - c: Changes arrive through pull requests
 - **What Aints observes:** three things:
   - **a.** whether CI ran on each merged PR
   - **b.** whether the default branch requires checks to pass before merging
@@ -269,6 +310,14 @@ questions only.
   in place.
 - **Question for the conversation:** "Which of your team's rules would stop a change, and which
   rely on people remembering?"
+- **When it meets Sharing:**
+  - a: The team's rules are enforced by tooling, not left to memory.
+  - b: No change reaches the main line of code without passing its checks.
+  - c: Every change is open to review before it joins the main line of code.
+- **What would prove it wrong, when it looks healthy:**
+  - a: Checks that run but aren't required, so a change could merge without them.
+  - b: Required checks that test little, or that admins routinely bypass.
+  - c: Pull requests opened and merged at once, with nobody else looking.
 - **Starting threshold:**
   - a: Practicing **80%** / Sharing **95%** of merged PRs had CI run.
   - b: required for Sharing.
@@ -281,6 +330,7 @@ questions only.
 
 ### 6. Changes arrive with tests
 
+- **Plain name:** Changes arrive with tests
 - **What Aints observes:** the share of merged PRs that change code and also add or change tests.
   PRs that change only documentation or configuration aren't counted.
 - **Hypothesis:** a team whose changes arrive with tests is checking that new or changed behavior
@@ -293,6 +343,10 @@ questions only.
   don't actually test the change.
 - **Question for the conversation:** "Here are changes that arrived without tests. How did you
   know they worked?"
+- **When it meets Sharing:** The team checks that new or changed behavior works, even when
+  agents write the code.
+- **What would prove it wrong, when it looks healthy:** Test changes that don't actually test
+  the change.
 - **Starting threshold:** Practicing **50%** / Sharing **75%** of code-changing PRs.
 - **Can read access see it?** *Yes*, that tests changed alongside code. Whether the tests
   actually *cover* the change isn't visible, unless a coverage report is posted to the PR as a
@@ -300,6 +354,7 @@ questions only.
 
 ### 7. Tests weakened alongside code
 
+- **Plain name:** Tests weakened alongside code
 - **What Aints observes:** PRs that change code and, in the same PR, delete tests, mark tests to be
   skipped, remove assertions (the lines in a test that check a result), or lower a coverage
   threshold.
@@ -311,6 +366,9 @@ questions only.
   example because the behavior they tested was intentionally removed.
 - **Question for the conversation:** "This PR removed tests while changing the code they tested.
   Who decided that, and why?"
+- **When it meets Sharing:** Tests change only when a person decides they should.
+- **What would prove it wrong, when it looks healthy:** Weakened tests approved without anyone
+  asking why.
 - **Starting threshold:** each occurrence raises a question. For Sharing, **none** in the window
   merged without a person approving it (shared with signal 3).
 - **Can read access see it?** *Yes* for deleted and skipped tests, removed assertions and lowered
@@ -325,6 +383,7 @@ conversation, not by this threshold.
 
 ### 11. Context kept current
 
+- **Plain name:** Context kept current
 - **What Aints observes:** changes in the window to the documentation people and agents work from:
   README files, other docs, architecture notes and decision records.
 - **Hypothesis:** documentation nobody has updated while the code kept changing is likely out of
@@ -347,19 +406,21 @@ conversation, not by this threshold.
 Comprehension is the third dimension: whether the team still understands and owns what it ships
 (decision 32). It has three layers:
 
-- **Intent:** why a change exists: its goals, constraints and rationale.
+- **Intent:** why the change was made: its goals, constraints and rationale.
 - **Behavior:** what a change does, when it fails, and what its tests prove.
 - **Implementation:** how the code does it.
 
 A repository can't show understanding; that lives in people. It can show the conditions for it,
 and warning signs that it's missing. So **these signals never count toward a level, and the
 scanner never sets a Comprehension level**: it stays unknown until the conversation. There, the
-coach takes a recent agent-written change and, for each layer, asks who holds it (people, agents,
-written artifacts) and whether more than one person holds it. How the coach records the level is
+coach takes a recent agent-written change and, for each layer, asks who understands it (people,
+agents, written artifacts) and whether more than one person understands it. How the coach records
+the level is
 in [METHODOLOGY.md](METHODOLOGY.md#comprehension).
 
 ### 8. Ownership spread
 
+- **Plain name:** People per area
 - **What Aints observes:** for each area of code changed in the window, how many different people
   wrote or reviewed changes there. An area is a path named in CODEOWNERS, or a top-level folder
   where there's no CODEOWNERS file. Agents and bots don't count.
@@ -377,6 +438,7 @@ in [METHODOLOGY.md](METHODOLOGY.md#comprehension).
 
 ### 9. Changes small enough to understand
 
+- **Plain name:** Changes small enough to understand
 - **What Aints observes:** how many lines each merged PR changes, leaving out generated files,
   dependency lock files and copied third-party code.
 - **Hypothesis:** large changes are hard to review well, so problems and misunderstandings get
@@ -394,6 +456,7 @@ in [METHODOLOGY.md](METHODOLOGY.md#comprehension).
 
 ### 10. Review depth relative to size
 
+- **Plain name:** Review depth relative to size
 - **What Aints observes:** "quick approvals": PRs of 200 lines or more, approved within 10 minutes
   of their last change, with no review comments.
 - **Hypothesis:** a large change approved within minutes, without comment, may not have been
@@ -412,6 +475,7 @@ in [METHODOLOGY.md](METHODOLOGY.md#comprehension).
 
 ### 12. Rework of agent changes
 
+- **Plain name:** Rework of agent changes
 - **What Aints observes:** agent-involved PRs that were reverted (undone), or had more than half of
   their changed lines rewritten by another PR, within 30 days of merging.
 - **Hypothesis:** agent changes that are quickly undone or rewritten may not have been understood
@@ -433,6 +497,7 @@ in [METHODOLOGY.md](METHODOLOGY.md#comprehension).
 
 ### 13. Intent written down
 
+- **Plain name:** Intent written down
 - **What Aints observes:** the share of merged PRs linked to an issue, or referring to a spec, plan
   or decision record.
 - **Hypothesis:** a team that writes down what it intends before or alongside the change has the
@@ -459,6 +524,7 @@ the pattern holds for at least **50%** of teams in scope.
 
 ### S1. Private by default
 
+- **Plain name:** Private by default
 - **What Aints observes:** the share of repositories in scope that are private, as opposed to
   visible across the organization or public.
 - **Hypothesis:** a restriction that some code genuinely needs has become the default for all of
@@ -475,6 +541,7 @@ the pattern holds for at least **50%** of teams in scope.
 
 ### S2. Shared release windows and change freezes
 
+- **Plain name:** Shared release windows and change freezes
 - **What Aints observes:** when teams merge and deploy: periods when many teams merge nothing at
   the same time, and teams that deploy only in the same recurring windows.
 - **Hypothesis:** teams are following a release window or change freeze that was set for others
@@ -492,6 +559,7 @@ the pattern holds for at least **50%** of teams in scope.
 
 ### S3. Where decisions sit
 
+- **Plain name:** Where decisions sit
 - **What Aints observes:** whether merges need approval from someone outside the owning team, and
   whether a team's CI or agent configuration is owned by a group outside the team.
 - **Hypothesis:** decisions about a team's own work sit outside the team, which slows it down and
@@ -508,6 +576,7 @@ the pattern holds for at least **50%** of teams in scope.
 
 ### S4. Agent capabilities switched on and off centrally
 
+- **Plain name:** Agent capabilities switched on and off centrally
 - **What Aints observes:** nothing directly. Which AI tools and agent features a team can use is
   usually set by organization-wide policies.
 - **Hypothesis:** where teams show little declared AI involvement, the reason may be a central
