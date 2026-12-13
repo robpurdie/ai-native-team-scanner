@@ -1,21 +1,33 @@
-"""v4: the level rules. Lowest signal within a dimension, lower of the two dimensions.
+"""v4: the level rules. Lowest signal within a dimension, lowest of the three dimensions.
 
+Comprehension is set only in conversation, so in a scan it's always unknown and counts neither way.
 Unknown signals count neither way. Signals not built yet cap the level at Practicing, and make a
 level above Exploring an upper limit. The scanner never confirms a level.
 """
 
+import inspect
 from dataclasses import fields
 
 from scanner.v4.levels import (
     COUNTING_SIGNALS,
+    QUESTION_SIGNALS,
     dimension_level,
     not_built,
+    question_signal,
     rate_signal,
     signal_level,
     team_level,
 )
-from scanner.v4.models import DELEGATION, ENGINEERING, Level, SignalResult, SignalStatus, TeamLevel
-from scanner.v4.thresholds import CHANGES_WITH_TESTS, MIN_AGENT_INVOLVED_PRS
+from scanner.v4.models import (
+    COMPREHENSION,
+    DELEGATION,
+    ENGINEERING,
+    Level,
+    SignalResult,
+    SignalStatus,
+    TeamLevel,
+)
+from scanner.v4.thresholds import CHANGES_WITH_TESTS, MIN_AGENT_INVOLVED_PRS, OWNERSHIP_SPREAD
 
 E, P, S = Level.EXPLORING, Level.PRACTICING, Level.SHARING
 KEYS = [key for key, _, _ in COUNTING_SIGNALS]
@@ -32,7 +44,7 @@ def unknown(key):
 
 
 def every(level, **overrides):
-    """All ten counting signals seen at `level`, except those overridden as s<key>=..."""
+    """All nine counting signals seen at `level`, except those overridden as s<key>=..."""
     out = []
     for key in KEYS:
         override = overrides.get("s" + key)
@@ -50,10 +62,59 @@ def level_of(results, enough_data=True, agents=MIN_AGENT_INVOLVED_PRS.value):
 
 
 class TestCountingSignals:
-    def test_ten_counting_signals_in_two_dimensions(self):
-        assert KEYS == ["1", "2", "3", "4", "5a", "5b", "5c", "6", "7", "8"]
+    def test_nine_counting_signals_in_two_scored_dimensions(self):
+        assert KEYS == ["1", "2", "3", "4", "5a", "5b", "5c", "6", "7"]
         assert [k for k in KEYS if DIMENSION[k] == DELEGATION] == ["1", "2", "3", "4"]
         assert all(DIMENSION[k] == ENGINEERING for k in KEYS[4:])
+
+    def test_signal_8_is_a_comprehension_question_not_a_counting_signal(self):
+        assert "8" not in KEYS
+        assert QUESTION_SIGNALS == (("8", "Ownership spread", COMPREHENSION),)
+        assert not any(dimension == COMPREHENSION for _, _, dimension in COUNTING_SIGNALS)
+
+
+class TestComprehensionInTheLevelRules:
+    """Comprehension is set only in conversation (decision 32): nothing here can supply it."""
+
+    def test_signal_8_at_0_and_100_percent_gives_the_same_level(self):
+        low = question_signal("8", 0, 10, OWNERSHIP_SPREAD)
+        high = question_signal("8", 10, 10, OWNERSHIP_SPREAD)
+        assert level_of(every(S, s7=not_built) + [low]) == level_of(every(S, s7=not_built) + [high])
+        assert level_of(every(P) + [low]) == level_of(every(P))
+
+    def test_a_signal_8_reading_is_never_assessed_as_counting(self):
+        result = level_of(every(P) + [question_signal("8", 0, 10, OWNERSHIP_SPREAD)])
+        assert "8" not in result.assessed + result.unknown + result.not_built
+
+    def test_team_level_takes_no_comprehension_level(self):
+        params = inspect.signature(team_level).parameters
+        assert not any("comprehension" in name for name in params)
+
+    def test_a_team_level_has_no_comprehension_field(self):
+        assert not any("comprehension" in f.name for f in fields(TeamLevel))
+
+
+class TestQuestionSignal:
+    def test_below_the_value_raises_the_question(self):
+        result = question_signal("8", 79, 100, OWNERSHIP_SPREAD)
+        assert result.status is SignalStatus.ASSESSED
+        assert (result.met, result.total, result.raises_question) == (79, 100, True)
+
+    def test_at_the_value_raises_no_question(self):
+        assert question_signal("8", 80, 100, OWNERSHIP_SPREAD).raises_question is False
+
+    def test_has_no_level_and_belongs_to_comprehension(self):
+        result = question_signal("8", 0, 10, OWNERSHIP_SPREAD)
+        assert result.level is None
+        assert (result.name, result.dimension) == ("Ownership spread", COMPREHENSION)
+
+    def test_nothing_to_read_is_unknown(self):
+        result = question_signal("8", 0, 0, OWNERSHIP_SPREAD)
+        assert result.status is SignalStatus.UNKNOWN
+        assert result.raises_question is False
+
+    def test_counting_signals_never_raise_a_question(self):
+        assert rate_signal("6", 0, 10, CHANGES_WITH_TESTS).raises_question is False
 
 
 class TestSignal6Threshold:
@@ -97,10 +158,10 @@ class TestRateSignal:
 
 class TestWithinADimension:
     def test_lowest_signal_sets_the_level(self):
-        assert dimension_level([seen("5a", S), seen("6", P), seen("8", S)]) is P
+        assert dimension_level([seen("5a", S), seen("6", P), seen("7", S)]) is P
 
     def test_one_exploring_signal_makes_the_dimension_exploring(self):
-        assert dimension_level([seen("5a", S), seen("6", E), seen("8", S)]) is E
+        assert dimension_level([seen("5a", S), seen("6", E), seen("7", S)]) is E
 
     def test_unknown_and_not_built_count_neither_way(self):
         assert dimension_level([seen("6", S), unknown("5a"), not_built("7")]) is S

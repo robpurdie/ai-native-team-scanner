@@ -142,6 +142,19 @@ small enough to understand (signal 9), review depth relative to size (signal 10)
 changes (signal 12) and intent written down (signal 13). So those signals only raise questions,
 and **the scanner never sets a Comprehension level.** It stays unknown until the conversation.
 
+Instead, every scan raises one Comprehension finding for each team, anchored on a recent
+agent-involved PR, with what signal 8 found as context:
+
+- **Hypothesis:** A repository can't show understanding, only the conditions for it. Where agents
+  write the code, a layer of a change (intent, behavior or implementation) may rest on one person,
+  or on an AI alone.
+- **What would prove it wrong:** For a recent agent-written change, more than one person can say
+  why it exists and what it does, when it fails and what its tests prove; and people, or an AI
+  whose work is checked independently, hold how the code does it.
+- **Question for the conversation:** For each layer, who holds it (people, agents, written
+  artifacts), and is it more than one person? Intent: why does it exist? Behavior: what does it
+  do, when does it fail, and what do its tests prove? Implementation: how does the code do it?
+
 In the conversation, the coach takes a recent agent-written change and, for each layer, asks who
 holds it (people, agents, written artifacts) and whether more than one person holds it. The coach
 then records Comprehension's level against these conditions, which, like every threshold, start
