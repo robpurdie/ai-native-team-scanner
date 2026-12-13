@@ -74,6 +74,10 @@ A proposal that reopens a rejected option in DECISIONS.md must bring new evidenc
   `.pre-commit-config.yaml`, it can't read `.env`, and it can't run the 1Password CLI. It
   covers file tools, not shell commands, so never write those paths from the shell. Other
   agents follow them as written
+- Before an edit that triggers an approval prompt, say in plain language what the change does,
+  why, and which part of the approved plan it carries out. If it changes or removes an existing
+  test, say what that test protected and what protects it now. The owner approves against the
+  plan and the explanation, not by reading the code
 - Never commit without local pre-commit checks passing first; if you can't run them,
   say so in the PR
 - Trunk-based: work on a short-lived branch off `main` and open a PR into `main`. Keep
