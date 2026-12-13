@@ -29,6 +29,7 @@ def pr(
     ci_results: tuple | None = None,
     reviews: tuple | None = None,
     reviews_unread: bool | None = None,
+    title: str = "",
 ) -> PullRequest:
     """Build one merged PR inside the test window. Without CI data, its CI wasn't read; without
     review data, its reviews weren't read. Given reviews (even none), they were read.
@@ -52,6 +53,7 @@ def pr(
         merged_at=MERGED_AT,
         commit_messages=tuple(messages),
         files=tuple(files),
+        title=title,
         **ci,
     )
 
@@ -135,6 +137,7 @@ def mock_pull(data: dict) -> Mock:
     """A Mock shaped like PyGithub's PullRequest, built from recorded-shape data."""
     pull = Mock()
     pull.number = data["number"]
+    pull.title = data.get("title")
     pull.user.login = data["user"]["login"]
     pull.user.type = data["user"]["type"]
     pull.merged_at = _when(data["merged_at"])

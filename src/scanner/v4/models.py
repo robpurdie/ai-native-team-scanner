@@ -110,6 +110,7 @@ class PullRequest:
     reviews: the PR's reviews (Review), as GitHub returned them.
     reviews_unread: whether the reviews couldn't be read. A PR built without review data hasn't
     read them, so who reviewed it is unknown, not "nobody".
+    title: the PR's title, so the report can name a PR as "#51 (title)"; "" if it has none.
     """
 
     number: int
@@ -123,6 +124,7 @@ class PullRequest:
     ci_results: tuple = ()
     reviews: tuple = ()
     reviews_unread: bool = True
+    title: str = ""
 
 
 @dataclass(frozen=True)
