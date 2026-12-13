@@ -3,6 +3,7 @@ is chosen in conversation.py, every reading comes from the assessment, and every
 question is quoted from thresholds.py, which quotes the docs.
 """
 
+import re
 from collections.abc import Iterable
 
 from scanner.v4.areas import ROOT_AREA
@@ -107,6 +108,23 @@ def _lower_first(text: str) -> str:
     return text[:1].lower() + text[1:]
 
 
+# A leading conventional-commit type ("feat:", "fix(api)!:"), and a trailing "(#51)" or "#51".
+# Only these types, so a title like "Signal 4: ..." keeps its first words.
+_COMMIT_TYPE = re.compile(
+    r"^(?:feat|fix|docs|chore|refactor|test|ci|build|perf|style)(?:\([^)]*\))?!?:\s*",
+    re.IGNORECASE,
+)
+_TRAILING_REFERENCE = re.compile(r"\s*(?:\(#\d+\)|#\d+)\s*$")
+
+
+def display_title(title: str) -> str:
+    """A PR title as the report shows it: "feat(report): Add X (#51)" becomes "Add X", and a title
+    that's only a prefix becomes "".
+    """
+    title = _COMMIT_TYPE.sub("", title.strip())
+    return _TRAILING_REFERENCE.sub("", title).strip()
+
+
 def _upper_first(text: str) -> str:
     return text[0].upper() + text[1:] if text else text
 
@@ -129,7 +147,7 @@ class _Report:
         self.several = len(result.groups) > 1
 
     def pr(self, number: int) -> str:
-        title = self.titles.get(number, "")
+        title = display_title(self.titles.get(number, ""))
         return f"#{number} ({title})" if title else f"#{number}"
 
     def pr_list(self, numbers: tuple) -> str:
@@ -291,6 +309,10 @@ def _config_block(signal: SignalResult, report: _Report, title: str) -> _Block:
             split = (
                 "It changed only those files." if only else "It changed them alongside other work."
             )
+        elif only == changes:
+            split = f"All {changes} changed only those files."
+        elif only == 0:
+            split = f"All {changes} also changed other work."
         else:
             split = (
                 f"{only} changed only those files; {changes - only} changed them alongside "

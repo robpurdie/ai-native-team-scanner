@@ -5,6 +5,8 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import pytest
+
 from scanner.models import ObservationWindow
 from scanner.v4.assessment import assess
 from scanner.v4.config import BUILTIN_TEST_PATTERNS
@@ -17,7 +19,7 @@ from scanner.v4.models import (
     TeamLevel,
     TestFilePatterns,
 )
-from scanner.v4.reporter import render
+from scanner.v4.reporter import display_title, render
 from scanner.v4.thresholds import (
     AGENT_CONFIG_ONE_PERSON,
     AGENT_CONFIG_OUTSIDE,
@@ -554,6 +556,24 @@ class TestSignal4InTheReport:
         assert "1 changed only those files; 1 changed them alongside other work." in text
         assert "**This team:** changed, by 2 people." in text
 
+    def test_all_alongside_other_work(self):
+        pulls = [
+            pr(1, files=("AGENTS.md", "src/a.py"), reviews=()),
+            pr(2, files=("AGENTS.md", "src/b.py"), reviews=()),
+        ]
+        text = self.text(pulls)
+        assert "changed in 2 pull requests. All 2 also changed other work." in text
+        assert "0 changed only those files" not in text
+
+    def test_all_only_those_files(self):
+        pulls = [
+            pr(1, files=("AGENTS.md",), reviews=()),
+            pr(2, files=("AGENTS.md",), reviews=()),
+        ]
+        text = self.text(pulls)
+        assert "changed in 2 pull requests. All 2 changed only those files." in text
+        assert "0 changed them alongside other work" not in text
+
     def test_kept_by_one_person_uses_its_own_reading(self):
         text = self.text([pr(1, files=("AGENTS.md",), reviews=())])
         block = part(text, "### Agent instructions kept up to date (signal 4)")
@@ -637,6 +657,46 @@ class TestLessCommonCases:
         source = CodeownersSource(status="unreadable", error="403 Forbidden")
         details = report(prs(10), source).split("<summary>How teams were found</summary>")[1]
         assert "It couldn't be read (403 Forbidden), so who owns which code is unknown" in details
+
+    def test_no_codeowners_asks_who_looks_after_the_windows_code(self):
+        details = report(prs(10)).split("<summary>How teams were found</summary>")[1]
+        details = details.split("</details>")[0]
+        assert "💬 Who looks after the code changed in the 90 days?" in details
+        assert "Some of the code" not in details
+        assert "this quarter" not in details
+
+
+class TestPrTitles:
+    @pytest.mark.parametrize(
+        "title, shown",
+        [
+            ("feat: Add X (#51)", "Add X"),
+            ("feat(report): Add X", "Add X"),
+            ("feat!: Add X", "Add X"),
+            ("fix(api)!: Add X", "Add X"),
+            ("docs: Add X #51", "Add X"),
+            ("CHORE: Add X", "Add X"),
+            ("Add X", "Add X"),
+            ("Signal 4: Add X", "Signal 4: Add X"),
+            ("feature: Add X", "feature: Add X"),
+            ("Fix with Copilot", "Fix with Copilot"),
+            ("chore:", ""),
+            ("fix: (#12)", ""),
+            ("", ""),
+        ],
+    )
+    def test_conventional_prefix_and_trailing_reference_are_dropped(self, title, shown):
+        assert display_title(title) == shown
+
+    def test_the_report_names_prs_by_their_cleaned_titles(self):
+        pulls = checked_prs(9) + [
+            pr(10, ci_times=(), ci_unread=(), title="feat(report)!: Add X (#9)")
+        ]
+        assert "The exception is #10 (Add X)." in report(pulls)
+
+    def test_a_title_that_is_only_a_prefix_shows_the_number_alone(self):
+        pulls = checked_prs(9) + [pr(10, ci_times=(), ci_unread=(), title="fix: (#9)")]
+        assert "The exception is #10." in report(pulls)
 
 
 def flat(text):
