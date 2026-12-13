@@ -191,8 +191,8 @@ fixed rule, so the choice is the same for every team and anyone can check it.
    it? Does more than one person understand each of those?"
 2. **Then one question about something to explore**, chosen this way:
    - From the counting signals below their Sharing value, take the dimension with the lowest
-     level. If AI Delegation & Governance and Engineering Practices are at the same level, take
-     from both.
+     level. If AI Delegation & Governance and Engineering Practices are at the same level,
+     consider the signals from both.
    - From those, take the signal with the lowest level. Ties go to the lower signal number.
    - If no signal is below its Sharing value, take an unknown signal instead, the one with the
      lowest number. An unknown AI Delegation & Governance counts as an unknown, before any
