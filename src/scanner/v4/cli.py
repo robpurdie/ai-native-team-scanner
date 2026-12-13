@@ -17,7 +17,12 @@ from github import Auth, Github
 
 from scanner.models import ObservationWindow
 from scanner.v4.assessment import assess
-from scanner.v4.config import load_account_lists, load_agent_config_patterns, load_test_patterns
+from scanner.v4.config import (
+    load_account_lists,
+    load_agent_config_patterns,
+    load_size_excluded_patterns,
+    load_test_patterns,
+)
 from scanner.v4.github_source import fetch_agent_config, fetch_codeowners, fetch_merged_prs
 from scanner.v4.reporter import render
 
@@ -49,8 +54,8 @@ def main(
         "--config",
         "-c",
         help=(
-            "TOML file listing agent_accounts, machine_accounts, test_patterns and "
-            "agent_config_patterns"
+            "TOML file listing agent_accounts, machine_accounts, test_patterns, "
+            "agent_config_patterns and size_excluded_patterns"
         ),
     )
     args = parser.parse_args(argv)
@@ -67,6 +72,7 @@ def main(
         lists = load_account_lists(args.config)
         test_patterns = load_test_patterns(args.config)
         config_patterns = load_agent_config_patterns(args.config)
+        size_patterns = load_size_excluded_patterns(args.config)
     except (OSError, ValueError) as error:
         print(f"Can't read the configuration: {error}", file=sys.stderr)
         return 2
@@ -91,6 +97,7 @@ def main(
         test_patterns,
         agent_config_patterns=config_patterns,
         agent_config=agent_config,
+        size_patterns=size_patterns,
     )
     text = render(result)
     if args.report:

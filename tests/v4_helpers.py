@@ -30,11 +30,28 @@ def pr(
     reviews: tuple | None = None,
     reviews_unread: bool | None = None,
     title: str = "",
+    file_lines: tuple | None = None,
+    files_complete: bool = True,
+    head_committed_at=None,
+    comments: tuple | None = None,
+    comments_unread: bool | None = None,
 ) -> PullRequest:
     """Build one merged PR inside the test window. Without CI data, its CI wasn't read; without
-    review data, its reviews weren't read. Given reviews (even none), they were read.
+    review data, its reviews weren't read. Given reviews (even none), they were read. The same
+    goes for line counts (file_lines, as (path, additions, deletions)) and comments.
     """
     ci = {}
+    if file_lines is not None:
+        ci["file_lines"] = tuple(file_lines)
+        ci["lines_unread"] = False
+        ci["files_complete"] = files_complete
+    if comments is not None:
+        ci["comments"] = tuple(comments)
+        ci["comments_unread"] = False
+    if comments_unread is not None:
+        ci["comments_unread"] = comments_unread
+    if head_committed_at is not None:
+        ci["head_committed_at"] = head_committed_at
     if ci_times is not None:
         ci["ci_times"] = tuple(ci_times)
     if ci_unread is not None:
@@ -125,11 +142,31 @@ def _review_list(value) -> Mock:
     return Mock(return_value=items)
 
 
+def _comment_list(value) -> Mock:
+    """A paginated list of a PR's line or conversation comments, or a permission error if
+    "forbidden". A comment whose user is null (a deleted account) gets user None.
+    """
+    if value == "forbidden":
+        return Mock(side_effect=forbidden())
+    items = []
+    for entry in value or []:
+        item = Mock()
+        if entry["user"] is None:
+            item.user = None
+        else:
+            item.user.login = entry["user"]["login"]
+            item.user.type = entry["user"]["type"]
+        item.created_at = _when(entry.get("created_at"))
+        items.append(item)
+    return Mock(return_value=items)
+
+
 def _mock_commit(data: dict) -> Mock:
     """A Mock shaped like PyGithub's Commit for a PR's final commit, serving its CI."""
     commit = Mock()
     commit.get_check_runs = _ci_list(data.get("check_runs"))
     commit.get_statuses = _ci_list(data.get("statuses"))
+    commit.commit.committer.date = _when(data.get("head", {}).get("committed_at"))
     return commit
 
 
@@ -148,15 +185,20 @@ def mock_pull(data: dict) -> Mock:
         commit = _mock_commit(data) if entry.get("sha") == pull.head.sha else Mock()
         commit.sha = entry.get("sha", "")
         commit.commit.message = entry["commit"]["message"]
+        commit.commit.committer.date = _when(entry["commit"].get("committer", {}).get("date"))
         commits.append(commit)
     pull.get_commits.return_value = commits
     files = []
     for entry in data["files"]:
         changed = Mock()
         changed.filename = entry["filename"]
+        changed.additions = entry.get("additions", 0)
+        changed.deletions = entry.get("deletions", 0)
         files.append(changed)
     pull.get_files.return_value = files
     pull.get_reviews = _review_list(data.get("reviews"))
+    pull.get_review_comments = _comment_list(data.get("review_comments"))
+    pull.get_issue_comments = _comment_list(data.get("issue_comments"))
     return pull
 
 

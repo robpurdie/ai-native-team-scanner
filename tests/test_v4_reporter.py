@@ -352,18 +352,22 @@ class TestComprehensionInTheReport:
 
     def test_comprehension_says_what_signal_8_found(self):
         pulls = [pr(i, "alice", files=(f"a{i}/x.py",), reviews=()) for i in range(1, 11)]
+        # Signal 8's sentence, then signal 10's (here, nobody approved anything).
         assert self.comprehension_saw(pulls).endswith(
             "Every area of the code changed in the 90 days had one person working on it: none "
-            "of the 10 areas had two or more."
+            "of the 10 areas had two or more. No pull request in the 90 days was approved by a "
+            "person, so how closely large changes were read can't be seen."
         )
 
     def test_comprehension_says_when_every_area_had_two_people(self):
         pulls = [
             pr(i, "alice", files=(f"a{i}/x.py",), reviews=(review("bob"),)) for i in range(1, 11)
         ]
+        # Signal 8's sentence, then signal 10's (here, these PRs carry no time for a last change).
         assert self.comprehension_saw(pulls).endswith(
             "All 10 areas of the code changed in the 90 days had two or more people working on "
-            "them."
+            "them. Whether large changes were approved without comment is unknown (couldn't read "
+            "the last change on 10 of 10 merged PRs)."
         )
 
     def test_comprehension_says_when_signal_8_is_unknown(self):

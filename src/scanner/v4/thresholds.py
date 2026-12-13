@@ -133,6 +133,31 @@ OWNERSHIP_SPREAD = Threshold(
     ),
 )
 
+# A Comprehension question, not a counting signal (decision 32): it raises its question when more
+# than this share of reviewed PRs are quick approvals.
+REVIEW_DEPTH = Threshold(
+    value=0.30,
+    name="Review depth relative to size",
+    source="SIGNALS.md, 10. Review depth relative to size",
+    hypothesis=(
+        "A large change approved within minutes, without comment, may not have been read closely."
+    ),
+    would_prove_wrong=(
+        "The change was reviewed another way. Teams that pair or mob (work on a change together, "
+        "live) often leave no review comments at all, because the review happened while the "
+        "code was written."
+    ),
+    question=(
+        "Many of your large changes were approved within minutes of their last change, without "
+        "comment. How were they reviewed?"
+    ),
+)
+
+# What makes a quick approval (signal 10). Each is a starting hypothesis, untested against real
+# teams, like every threshold here (decision 21).
+QUICK_APPROVAL_MIN_LINES = 200  # lines changed, leaving out generated, lock and third-party files
+QUICK_APPROVAL_MINUTES = 10  # from the PR's last change to its latest approval by a person
+
 AGENT_CONFIG_MAINTAINED = LevelThreshold(
     practicing=1,  # merged PRs in the window that changed agent configuration
     sharing=2,  # people who wrote or approved those changes (with at least one change)

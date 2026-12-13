@@ -4,7 +4,7 @@
 
 Aints helps a coach in a large organization read the system through the work of its teams, and decide where to focus their coaching. People commit to greatness once they've seen it. Aints is designed to shine a spotlight on the teams that are already showing what good looks like with AI: delegating work to agents, building their engineering discipline into their tooling, and still understanding and owning what they ship. Those teams can be helped to become great, and then help others do the same.
 
-> **Status:** v4 is in progress. The thinking in these docs has been revised for how teams work with AI agents in late 2026. The main scanner still implements the v3 signals. A v4 preview runs alongside it: it groups work by team, separates people from bots, checks there's enough data, counts declared AI involvement, and reports a provisional level from the counting signals built so far (signal 2, verification of agent work; signal 4, agent configuration maintained; signal 5a, CI ran on merged PRs; signal 6, changes arrive with tests). It shows Comprehension beside the other two dimensions, always as to be confirmed in conversation, with one Comprehension finding per team; signal 8, ownership spread, raises a Comprehension question and counts toward no level. See [What's changing in v4](#whats-changing-in-v4).
+> **Status:** v4 is in progress. The thinking in these docs has been revised for how teams work with AI agents in late 2026. The main scanner still implements the v3 signals. A v4 preview runs alongside it: it groups work by team, separates people from bots, checks there's enough data, counts declared AI involvement, and reports a provisional level from the counting signals built so far (signal 2, verification of agent work; signal 4, agent configuration maintained; signal 5a, CI ran on merged PRs; signal 6, changes arrive with tests). It shows Comprehension beside the other two dimensions, always as to be confirmed in conversation, with one Comprehension finding per team; signal 8, ownership spread, and signal 10, review depth relative to size, raise Comprehension questions and count toward no level. See [What's changing in v4](#whats-changing-in-v4).
 
 ## What we mean by AI-native
 
@@ -97,7 +97,7 @@ Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice 
 | "AI Adoption": how much a team uses AI | "AI Delegation & Governance": how a team delegates to agents and governs their output | Designed |
 | AI commit rate as the main AI signal | Governance of agent work (review, verification, maintained configuration) as the main signal; declared AI involvement (agent-authored PRs, issues assigned to agents, co-author trailers) shows where to look | Designed |
 | *(new)* | Missing AI signals reported as unknown, not low | Built |
-| Conventional commits as evidence of human review | Dropped as evidence of review; replaced by review depth relative to PR size | Designed |
+| Conventional commits as evidence of human review | Dropped as evidence of review; replaced by review depth relative to PR size (signal 10, a Comprehension question) | Built |
 | Test file ratio | New or changed behavior arrives with tests that cover it, and CI test gates; weakened tests are warning signs | Designed |
 | Config file presence | Whether agent configuration is maintained, and whether discipline is enforced by tooling | Designed |
 | Documentation presence | Context engineering: whether the context agents work from is kept current by the team | Designed |
@@ -110,7 +110,7 @@ Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice 
 | Two consecutive 90-day windows to reach the highest level | A 90-day window recomputed monthly, showing the trend | Designed |
 | Not Yet / Integrating / AI-Native | Exploring / Practicing / Sharing | Built |
 | Two dimensions; the lower one sets the level | Three dimensions: AI Delegation & Governance, Engineering Practices and Comprehension; the lowest sets the level | Built |
-| *(new)* | Comprehension as a dimension, in three layers (intent, behavior, implementation), set only in conversation. Repo signals (ownership spread, changes small enough to understand, review depth relative to size, rework of agent changes, intent written down) raise questions; they never set its level | Designed (the preview shows Comprehension as to be confirmed in conversation, with signal 8 as a question; signals 9, 10, 12 and 13 aren't built yet) |
+| *(new)* | Comprehension as a dimension, in three layers (intent, behavior, implementation), set only in conversation. Repo signals (ownership spread, changes small enough to understand, review depth relative to size, rework of agent changes, intent written down) raise questions; they never set its level | Designed (the preview shows Comprehension as to be confirmed in conversation, with signals 8 and 10 as questions; signals 9, 12 and 13 aren't built yet) |
 | *(new)* | Bot accounts separated from human contributors | Built |
 | One repository = one team | Work grouped by owning team, from CODEOWNERS | Built |
 | *(new)* | Work grouped by GitHub team membership | Designed |
