@@ -367,8 +367,8 @@ questions only.
 - **Question for the conversation:** "This PR removed tests while changing the code they tested.
   Who decided that, and why?"
 - **When it meets Sharing:** Tests change only when a person decides they should.
-- **What would prove it wrong, when it looks healthy:** Weakened tests approved without anyone
-  asking why.
+- **What would prove it wrong, when it looks healthy:** Tests weakened in ways the scan can't
+  detect, such as loosened assertions, or approved without anyone asking why.
 - **Starting threshold:** each occurrence raises a question. For Sharing, **none** in the window
   merged without a person approving it (shared with signal 3).
 - **Can read access see it?** *Yes* for deleted and skipped tests, removed assertions and lowered
