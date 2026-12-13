@@ -467,7 +467,10 @@ in [METHODOLOGY.md](METHODOLOGY.md#comprehension).
   - **Approved before the last change:** a PR whose latest approval from a person came before
     its last change is neither a quick approval nor a reviewed PR, and is left out of both
     counts. Its final version had no fresh approval, which is signal 1's question. The report
-    lists these PRs separately.
+    lists these PRs separately. GitHub records which commit each review was made on, and that
+    decides it: an approval of an earlier commit came before the last change, and an approval
+    of the PR's final commit is fresh. Only when GitHub doesn't record the review's commit are
+    the approval's time and the last change compared.
   - **Which approval:** the latest approval from a person before the merge. Exactly 10 minutes
     after the last change still counts as within 10 minutes.
   - **Comments:** a comment counts only if a person other than the PR's author wrote it before
@@ -478,9 +481,11 @@ in [METHODOLOGY.md](METHODOLOGY.md#comprehension).
     GitHub no longer shows what it was.
   - **The last change:** when the first check started on the PR's final commit, by GitHub's
     own clock. With no checks, the final commit's date, which the machine or agent that made
-    it sets. A check that waited in a queue makes an approval look quicker than it was; a
-    commit made long before it was pushed makes it look slower. Updating a PR from the main
-    line of code restarts the clock.
+    it sets. The minutes to an approval are counted from there. An approval of the final
+    commit made before its first check started (because the check waited in a queue, or the
+    approval was very fast) counts as 0 minutes. A check that waited in a queue can still make
+    a later approval look quicker than it was, and a commit made long before it was pushed
+    makes it look slower. Updating a PR from the main line of code restarts the clock.
   - **Lines:** lines added plus lines removed, leaving out generated files, dependency lock
     files and copied third-party code (the report lists the patterns, and a team can add its
     own). Signal 9 counts lines the same way.

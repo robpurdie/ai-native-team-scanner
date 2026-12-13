@@ -840,18 +840,22 @@ def _duration(minutes: float) -> str:
 
 
 def _depth_line(reading: PrReviewDepth, report: _Report) -> str:
+    lines = "lines unknown" if reading.lines is None else _plural(reading.lines, "line", "lines")
+    start = f"  - {report.pr(reading.number)}: {lines}, "
+    if reading.basis == "commit" and reading.minutes is None:
+        return start + "approved an earlier commit, not the final one"
+    if reading.before_checks:
+        return start + (
+            "approved the final commit before its first check started, counted as 0 minutes"
+        )
     minutes = reading.minutes or 0.0
     when = "before" if minutes < 0 else "after"
-    lines = "lines unknown" if reading.lines is None else _plural(reading.lines, "line", "lines")
     approved = (
         "approved under a minute after"
         if minutes >= 0 and _duration(minutes) == "under a minute"
         else f"approved {_duration(minutes)} {when}"
     )
-    return (
-        f"  - {report.pr(reading.number)}: {lines}, {approved} the last change "
-        f"(clock: {reading.clock})"
-    )
+    return start + f"{approved} the last change (clock: {reading.clock})"
 
 
 def _depth_list(title: str, readings: tuple, report: _Report) -> list:
@@ -874,8 +878,10 @@ def _quick_approvals(report: _Report) -> list:
         "or in a review that commented or asked for changes. The text of an approval doesn't "
         "count as a comment. The last change is when the first check started on the final "
         "commit, or, with no checks, the final commit's date. Agents, bots and deleted "
-        "accounts never count. A pull request approved only before its last change is in "
-        "neither count.",
+        "accounts never count. An approval of the final commit made before its first check "
+        "started counts as 0 minutes. A pull request whose latest approval by a person was of "
+        "an earlier commit is in neither count; where GitHub doesn't record which commit was "
+        "approved, one approved before its last change is in neither count.",
         "",
     ]
     groups = [g for g in report.result.groups if g.review_depth is not None and g.pr_count]

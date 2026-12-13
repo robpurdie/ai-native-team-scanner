@@ -71,6 +71,7 @@ def fetch_merged_prs(repo: Any, window: ObservationWindow) -> list:
                 head_committed_at=_committed_at(head),
                 comments=comments,
                 comments_unread=comments_unread,
+                head_sha=pull.head.sha or "",
             )
         )
     return pulls
@@ -157,6 +158,7 @@ def _review(review: Any) -> Review:
         reviewer_is_bot=user is not None and user.type == "Bot",
         state=review.state,
         submitted_at=review.submitted_at,
+        commit_id=review.commit_id or None,
     )
 
 

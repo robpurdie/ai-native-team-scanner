@@ -226,6 +226,15 @@ def latest_human_approval(pr: PullRequest, lists: AccountLists) -> Review | None
     return max(approvals, key=lambda r: r.submitted_at, default=None)
 
 
+def approved_final_commit(pr: PullRequest, approval: Review) -> bool | None:
+    """Whether the approval was made on the PR's final commit, as GitHub records it. None when the
+    review's commit or the final commit isn't known: then only the times can be compared.
+    """
+    if not approval.commit_id or not pr.head_sha:
+        return None
+    return approval.commit_id == pr.head_sha
+
+
 def human_comment(pr: PullRequest, lists: AccountLists) -> bool | None:
     """Whether a person other than the PR's author commented before the merge: on a line of code,
     in the conversation, or in a review that commented or asked for changes. None (unknown) when
@@ -260,21 +269,33 @@ def review_depth(
     """Signal 10's reading of one merged PR. A quick approval changed `min_lines` lines or more,
     had its latest approval by a person within `max_minutes` of its last change, and no comment
     from a person other than its author. Approved only before its last change, it's neither a
-    quick approval nor reviewed. Whatever couldn't be read makes it unknown, never "no comments".
+    quick approval nor reviewed. Whether an approval came before the last change is read from
+    the commit it was made on: an approval of the final commit is fresh, even if it came before
+    the first check started (its minutes are then 0), and one of an earlier commit isn't. Only
+    when the commit isn't known are the times compared. Whatever couldn't be read makes it
+    unknown, never "no comments".
     """
     if pr.reviews_unread:
         return PrReviewDepth(pr.number, ReviewDepthKind.UNKNOWN, unread="reviews")
     approval = latest_human_approval(pr, lists)
     if approval is None:
         return PrReviewDepth(pr.number, ReviewDepthKind.NOT_REVIEWED)
+    lines, complete = counted_lines(pr, patterns)
+    fresh = approved_final_commit(pr, approval)
+    if fresh is False:
+        # It approved an earlier commit: the final version had no fresh approval.
+        return PrReviewDepth(pr.number, ReviewDepthKind.BEFORE_LAST_CHANGE, lines, basis="commit")
     changed, clock = last_change(pr)
     if changed is None:
         return PrReviewDepth(pr.number, ReviewDepthKind.UNKNOWN, unread="the last change")
-    lines, complete = counted_lines(pr, patterns)
     minutes = (approval.submitted_at - changed).total_seconds() / 60
+    basis = "time" if fresh is None else "commit"
+    before_checks = fresh is True and minutes < 0
+    if before_checks:
+        minutes = 0.0  # it approved the final version before CI started: as quick as it gets
 
     def reading(kind: ReviewDepthKind, unread: str = "") -> PrReviewDepth:
-        return PrReviewDepth(pr.number, kind, lines, minutes, clock, unread)
+        return PrReviewDepth(pr.number, kind, lines, minutes, clock, unread, basis, before_checks)
 
     if minutes < 0:
         return reading(ReviewDepthKind.BEFORE_LAST_CHANGE)

@@ -73,12 +73,23 @@ def big(
     head_committed_at=None,
     files_complete=True,
     title="",
+    head_sha="",
+    approved_commit=None,
 ):
-    """A merged PR changing `lines` lines, last changed at LAST, approved `gap` later."""
+    """A merged PR changing `lines` lines, last changed at LAST, approved `gap` later. With
+    head_sha and approved_commit, the approval was made on that commit; without, it isn't known.
+    """
     file_lines = files or (("src/app.py", lines, 0),)
     reviews = ()
     if approver is not None:
-        reviews = (review(approver, is_bot=approver_is_bot, submitted_at=LAST + gap),)
+        reviews = (
+            review(
+                approver,
+                is_bot=approver_is_bot,
+                submitted_at=LAST + gap,
+                commit_id=approved_commit,
+            ),
+        )
     kwargs = {}
     if comments_unread is not None:
         kwargs["comments_unread"] = comments_unread
@@ -95,8 +106,12 @@ def big(
         reviews=reviews + tuple(extra_reviews),
         head_committed_at=head_committed_at,
         title=title,
+        head_sha=head_sha,
         **kwargs,
     )
+
+
+FINAL, EARLIER = "f" * 40, "e" * 40  # the PR's final commit, and an earlier one
 
 
 def kind(pull):
@@ -358,6 +373,90 @@ class TestQuickApproval:
             640,
             4,
             CI_CLOCK,
+        )
+
+
+class TestReviewCommit:
+    """Whether an approval is fresh comes from the commit it was made on, when GitHub records it.
+    The time comparison is only the fallback.
+    """
+
+    def reading(self, pull):
+        return review_depth(pull, LISTS, PATTERNS, QUICK_APPROVAL_MIN_LINES, QUICK_APPROVAL_MINUTES)
+
+    def test_fresh_approval_before_ci_started_is_quick_at_0_minutes(self):
+        pull = big(gap=-3 * MINUTES, head_sha=FINAL, approved_commit=FINAL)
+        reading = self.reading(pull)
+        assert reading.kind is ReviewDepthKind.QUICK
+        assert reading.minutes == 0
+        assert reading.before_checks is True
+
+    def test_fresh_approval_before_ci_started_still_needs_200_lines_and_no_comments(self):
+        small = big(lines=199, gap=-3 * MINUTES, head_sha=FINAL, approved_commit=FINAL)
+        talk = big(
+            gap=-3 * MINUTES,
+            head_sha=FINAL,
+            approved_commit=FINAL,
+            comments=(comment("bob", kind="conversation"),),
+        )
+        assert self.reading(small).kind is ReviewDepthKind.NOT_QUICK
+        assert self.reading(talk).kind is ReviewDepthKind.NOT_QUICK
+
+    def test_fresh_approval_after_ci_started_keeps_its_minutes(self):
+        reading = self.reading(big(gap=4 * MINUTES, head_sha=FINAL, approved_commit=FINAL))
+        assert reading.kind is ReviewDepthKind.QUICK
+        assert reading.minutes == 4 and reading.before_checks is False
+
+    def test_fresh_and_slow_is_not_quick(self):
+        pull = big(gap=11 * MINUTES, head_sha=FINAL, approved_commit=FINAL)
+        assert self.reading(pull).kind is ReviewDepthKind.NOT_QUICK
+
+    def test_approval_of_an_earlier_commit_is_before_the_last_change(self):
+        # Its time is after the first check started, but it approved an earlier version.
+        pull = big(gap=4 * MINUTES, head_sha=FINAL, approved_commit=EARLIER)
+        reading = self.reading(pull)
+        assert reading.kind is ReviewDepthKind.BEFORE_LAST_CHANGE
+        assert reading.basis == "commit"
+
+    def test_approval_of_an_earlier_commit_needs_no_last_change(self):
+        pull = big(gap=4 * MINUTES, head_sha=FINAL, approved_commit=EARLIER, ci_times=())
+        assert self.reading(pull).kind is ReviewDepthKind.BEFORE_LAST_CHANGE
+
+    def test_unknown_commit_falls_back_to_the_time_comparison(self):
+        before = self.reading(big(gap=-3 * MINUTES, head_sha=FINAL, approved_commit=None))
+        after = self.reading(big(gap=4 * MINUTES, head_sha=FINAL, approved_commit=None))
+        assert before.kind is ReviewDepthKind.BEFORE_LAST_CHANGE and before.basis == "time"
+        assert after.kind is ReviewDepthKind.QUICK and after.basis == "time"
+
+    def test_unknown_final_commit_falls_back_too(self):
+        reading = self.reading(big(gap=-3 * MINUTES, head_sha="", approved_commit=FINAL))
+        assert reading.kind is ReviewDepthKind.BEFORE_LAST_CHANGE and reading.basis == "time"
+
+    def test_an_earlier_commit_approval_is_in_neither_count(self):
+        pulls = mix(3, 7) + [big(30, gap=4 * MINUTES, head_sha=FINAL, approved_commit=EARLIER)]
+        signal = signal10(run(pulls))
+        assert (signal.met, signal.total) == (3, 10)
+
+    def test_a_fresh_approval_before_ci_counts_as_reviewed_and_quick(self):
+        pulls = mix(3, 7) + [big(30, gap=-3 * MINUTES, head_sha=FINAL, approved_commit=FINAL)]
+        signal = signal10(run(pulls))
+        assert (signal.met, signal.total) == (4, 11)
+
+    def test_report_says_a_fresh_approval_came_before_the_first_check(self):
+        pulls = mix(0, 9, start=2) + [
+            big(1, lines=300, gap=-3 * MINUTES, head_sha=FINAL, approved_commit=FINAL)
+        ]
+        assert (
+            "  - #1: 300 lines, approved the final commit before its first check started, "
+            "counted as 0 minutes"
+        ) in details(render(run(pulls)))
+
+    def test_report_says_an_earlier_commit_was_approved(self):
+        pulls = mix(1, 9) + [
+            big(30, lines=250, gap=4 * MINUTES, head_sha=FINAL, approved_commit=EARLIER)
+        ]
+        assert "  - #30: 250 lines, approved an earlier commit, not the final one" in details(
+            render(run(pulls))
         )
 
 
@@ -663,6 +762,14 @@ class TestFetch:
         )
         with pytest.raises(GithubException):
             fetch_merged_prs(repo, WINDOW)
+
+    def test_reads_each_reviews_commit_and_the_final_commit(self):
+        recorded, target = self.recorded()
+        sha = target["head"]["sha"]
+        target["reviews"][1]["commit_id"] = sha
+        _, pulls = self.fetch(recorded)
+        assert pulls[101].head_sha == sha
+        assert [r.commit_id for r in pulls[101].reviews] == [None, sha]
 
     def test_reads_the_final_commits_date(self):
         recorded, target = self.recorded()

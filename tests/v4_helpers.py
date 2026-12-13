@@ -35,6 +35,7 @@ def pr(
     head_committed_at=None,
     comments: tuple | None = None,
     comments_unread: bool | None = None,
+    head_sha: str = "",
 ) -> PullRequest:
     """Build one merged PR inside the test window. Without CI data, its CI wasn't read; without
     review data, its reviews weren't read. Given reviews (even none), they were read. The same
@@ -71,15 +72,28 @@ def pr(
         commit_messages=tuple(messages),
         files=tuple(files),
         title=title,
+        head_sha=head_sha,
         **ci,
     )
 
 
 def review(
-    login: str, state: str = "APPROVED", is_bot: bool = False, submitted_at=MERGED_AT
+    login: str,
+    state: str = "APPROVED",
+    is_bot: bool = False,
+    submitted_at=MERGED_AT,
+    commit_id: str | None = None,
 ) -> Review:
-    """One review on a PR, submitted before the merge unless it's pending."""
-    return Review(reviewer=login, reviewer_is_bot=is_bot, state=state, submitted_at=submitted_at)
+    """One review on a PR, submitted before the merge unless it's pending. Without commit_id,
+    which commit it was made on isn't known.
+    """
+    return Review(
+        reviewer=login,
+        reviewer_is_bot=is_bot,
+        state=state,
+        submitted_at=submitted_at,
+        commit_id=commit_id,
+    )
 
 
 def prs(count: int, start: int = 1, **kwargs) -> list:
@@ -138,6 +152,7 @@ def _review_list(value) -> Mock:
             item.user.type = entry["user"]["type"]
         item.state = entry["state"]
         item.submitted_at = _when(entry.get("submitted_at"))
+        item.commit_id = entry.get("commit_id")
         items.append(item)
     return Mock(return_value=items)
 

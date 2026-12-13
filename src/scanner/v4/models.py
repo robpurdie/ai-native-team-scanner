@@ -88,14 +88,16 @@ class CiResult:
 
 @dataclass(frozen=True)
 class Review:
-    """One review on a PR, for signals 8 and 4. state is GitHub's own value: APPROVED,
-    CHANGES_REQUESTED, COMMENTED, DISMISSED or PENDING (started, not submitted).
+    """One review on a PR, for signals 8, 4 and 10. state is GitHub's own value: APPROVED,
+    CHANGES_REQUESTED, COMMENTED, DISMISSED or PENDING (started, not submitted). commit_id is the
+    commit the review was made on, as GitHub records it; None if it isn't known.
     """
 
     reviewer: str
     reviewer_is_bot: bool
     state: str
     submitted_at: datetime | None
+    commit_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -131,6 +133,7 @@ class PullRequest:
     comments: the PR's line and conversation comments (Comment), for signal 10.
     comments_unread: whether the comments couldn't be read, or weren't read. A PR built without
     comment data hasn't read them, so whether anyone commented is unknown, not "nobody".
+    head_sha: the PR's final commit; "" if it isn't known.
     """
 
     number: int
@@ -151,6 +154,7 @@ class PullRequest:
     head_committed_at: datetime | None = None
     comments: tuple = ()
     comments_unread: bool = True
+    head_sha: str = ""
 
 
 @dataclass(frozen=True)
@@ -277,8 +281,11 @@ class PrReviewDepth:
 
     lines: lines changed, leaving out excluded files; None if unknown.
     minutes: from the last change to the latest approval by a person; negative when the approval
-    came first. clock: which time stood for the last change. unread: what couldn't be read, for
-    an unknown reading.
+    came first; 0 for an approval of the final commit made before its first check started.
+    clock: which time stood for the last change. unread: what couldn't be read, for an unknown
+    reading. basis: "commit" when the approval's commit decided whether it was fresh, "time" when
+    that commit wasn't known and the times were compared. before_checks: an approval of the final
+    commit made before its first check started.
     """
 
     number: int
@@ -287,6 +294,8 @@ class PrReviewDepth:
     minutes: float | None = None
     clock: str = ""
     unread: str = ""
+    basis: str = "time"
+    before_checks: bool = False
 
 
 @dataclass(frozen=True)
