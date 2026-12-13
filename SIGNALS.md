@@ -90,8 +90,10 @@ Exploring on it.
 - **Evidence:** in large organizations, ownership records drift as teams reorganize.
 - **What would prove it wrong:** ownership is clear and agreed, and recorded somewhere other than
   GitHub.
-- **Question for the conversation:** "Some of the code changed this quarter has no named owner.
-  Who looks after it?"
+- **Question for the conversation:** "Some of the code changed in the N days has no named owner.
+  Who looks after it?" When the repository has no CODEOWNERS file, so none of the code has a
+  named owner, it asks instead: "Who looks after the code changed in the N days?" N is the
+  scan's window length.
 - **Starting threshold:** raises a question (a finding about ownership) when more than 20% of the
   files changed in the window match no CODEOWNERS rule, or when no member of a named owning team
   wrote or reviewed a PR touching its code in the window.
