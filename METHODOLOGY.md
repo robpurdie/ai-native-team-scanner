@@ -1,7 +1,7 @@
 # Methodology: How Signals Become a Level
 
-> **Status:** This is the v4 design. It's documented, not yet built: the scanner still runs the
-> v3 method. The reasoning behind each choice is in [DECISIONS.md](DECISIONS.md), cited below
+> **Status:** This is the v4 design. The v4 preview (`python -m scanner.v4`) builds part of it;
+> the main scanner still runs the v3 method. The reasoning behind each choice is in [DECISIONS.md](DECISIONS.md), cited below
 > by number (for example, "decision 9").
 
 [SIGNALS.md](SIGNALS.md) lists what Aints looks for in a repository, and what each signal might
@@ -33,7 +33,7 @@ or changes, only after the conversation with the team (decision 23).
   fewer, it's reported as "not enough data", with no level (decision 18).
 - **Any number of people.** One person working with agents is a legitimate team, so the number of
   people on a team isn't used (decision 18). Agents can't be accountable for what they ship,
-  though, so ownership stays with people, and whether understanding held by agents holds up is a
+  though, so ownership stays with people, and whether an agent's understanding holds up is a
   question for the conversation: one builder is fine; one owner isn't (decisions 12, 30 and 32).
 - **A 90-day window,** recomputed every month (decision 20).
 
@@ -47,8 +47,8 @@ makes up for a weakness in another (decision 6). Three rules turn signals into a
    Practicing value is Exploring on that signal, and so Exploring on that dimension.
 2. **Across dimensions, the lowest one sets the level.** The team's level is the lowest of AI
    Delegation & Governance, Engineering Practices and Comprehension (decision 32). AI amplifies
-   whatever it lands on, so strong delegation on weak engineering practices, or on understanding
-   nobody holds, is a warning sign, not a strength.
+   whatever it lands on, so strong delegation on weak engineering practices, or on changes nobody
+   understands, is a warning sign, not a strength.
 3. **Comprehension is set only in conversation.** The scanner never sets it, so in every scan it's
    unknown, and the level the scanner reports rests on the other two dimensions (see
    [Comprehension](#comprehension)). The scanner never reports any level as confirmed, and Sharing
@@ -132,7 +132,7 @@ Sharing that rests on unknowns isn't telling the coach much, and the rule should
 Comprehension is the third dimension: whether the team still understands and owns what it ships
 (decision 32). It has three layers:
 
-- **Intent:** why a change exists: its goals, constraints and rationale.
+- **Intent:** why the change was made: its goals, constraints and rationale.
 - **Behavior:** what a change does, when it fails, and what its tests prove.
 - **Implementation:** how the code does it.
 
@@ -146,31 +146,79 @@ Instead, every scan raises one Comprehension finding for each team, anchored on 
 agent-involved PR, with what signal 8 found as context:
 
 - **Hypothesis:** A repository can't show understanding, only the conditions for it. Where agents
-  write the code, a layer of a change (intent, behavior or implementation) may rest on one person,
-  or on an AI alone.
-- **What would prove it wrong:** For a recent agent-written change, more than one person can say
-  why it exists and what it does, when it fails and what its tests prove; and people, or an AI
-  whose work is checked independently, hold how the code does it.
-- **Question for the conversation:** For each layer, who holds it (people, agents, written
-  artifacts), and is it more than one person? Intent: why does it exist? Behavior: what does it
-  do, when does it fail, and what do its tests prove? Implementation: how does the code do it?
+  write the code, part of a change may be understood by only one person, or only by an AI.
+- **What would prove it wrong:** More than one person understands why the change was made, what
+  it does and when it fails. And people, or an AI whose work someone checks, understand how the
+  code works. Here, "the change" is the recent agent-involved PR the finding is anchored on.
+- **Question for the conversation:** For each layer, who understands it (people, agents, written
+  artifacts), and is it more than one person? Intent: why was the change made? Behavior: what
+  does it do, when does it fail, and what do its tests prove? Implementation: how does the code
+  do it?
+
+The report asks the question as a table, one row per layer, for the coach to fill in:
+
+| Layer | Ask | Who understands it? More than one person? |
+|---|---|---|
+| Intent | Why was the change made? | |
+| Behavior | What does it do, when does it fail, and what do its tests prove? | |
+| Implementation | How does the code do it? | |
 
 In the conversation, the coach takes a recent agent-written change and, for each layer, asks who
-holds it (people, agents, written artifacts) and whether more than one person holds it. The coach
-then records Comprehension's level against these conditions, which, like every threshold, start
-as hypotheses (decision 21):
+understands it (people, agents, written artifacts) and whether more than one person understands
+it. The coach then records Comprehension's level against these conditions, which, like every
+threshold, start as hypotheses (decision 21):
 
 | Level | Comprehension |
 |---|---|
-| Exploring | Some layer isn't held by anyone the team can point to |
-| Practicing | Every layer is held, but at least one rests on a single person, or on an AI alone |
-| Sharing | Intent and behavior are each held by more than one person, and implementation is held by people, or by an AI whose work is checked independently |
+| Exploring | At least one layer isn't understood by anyone the team can point to |
+| Practicing | Every layer is understood, but at least one only by a single person, or only by an AI |
+| Sharing | Intent and behavior are each understood by more than one person, and implementation by people, or by an AI whose work is checked independently |
 
 **Comprehension can cap a team's level, and that's intended.** Once the conversation sets it, it
 counts like the other dimensions: a team whose Comprehension is Practicing is recorded as
 Practicing, however strong its delegation and engineering practices. Under the earlier design,
 comprehension was a pass/fail gate that only blocked Sharing. As a dimension, it carries as much
 weight as the other two, because it's the part of the definition that matters most (decision 32).
+
+## Where to start the conversation
+
+Each team's report opens with where to start: at most three things to ask about, chosen by a
+fixed rule, so the choice is the same for every team and anyone can check it.
+
+1. **Comprehension, always first.** The report anchors it on the most recent agent-involved PR
+   in the window, or on the most recent PR if none shows declared AI involvement, and asks: "Who
+   understands why the change was made, what it does and when it fails, and how the code does
+   it? Does more than one person understand each of those?"
+2. **Then one question about something to explore**, chosen this way:
+   - From the counting signals below their Sharing value, take the dimension with the lowest
+     level. If AI Delegation & Governance and Engineering Practices are at the same level,
+     consider the signals from both.
+   - From those, take the signal with the lowest level. Ties go to the lower signal number.
+   - If no signal is below its Sharing value, take an unknown signal instead, the one with the
+     lowest number. An unknown AI Delegation & Governance counts as an unknown, before any
+     signal. If nothing is unknown either, this step adds nothing.
+3. **Then one practice that's working:** the lowest-numbered signal that meets its Sharing value,
+   if any does.
+
+Signals not yet checked by the scanner are never chosen: they aren't unknown, just not looked at.
+Each starting point asks its signal's own question, except a practice that's working: it asks the
+spotlight question.
+
+### The spotlight question
+
+When a counting signal meets its Sharing value, its finding goes under "What's working", and asks
+one shared question in place of the signal's own:
+
+"How does this practice help your team, and what advice would you give a team just starting out
+with it?"
+
+A team already showing good practice is a source of examples for others (decision 2), and the
+question asks how the practice works rather than praising it. The finding still says what would
+prove it wrong: [SIGNALS.md](SIGNALS.md) gives each counting signal a way it could look healthy
+without being healthy.
+
+**What would prove this rule wrong:** coaches who still go to the detail first, or teams that
+hear the spotlight question as praise rather than an invitation to share how the practice works.
 
 ## Provisional levels and trend
 
@@ -207,11 +255,11 @@ merging. The report also raises a question from signal 10: most large PRs were a
 minutes, without comments.
 
 In conversation, the coach takes a recent agent-written change and asks about each layer. Its
-intent is in the linked issue, and two people can say why the change exists. Two people can say
+intent is in the linked issue, and two people can say why the change was made. Two people can say
 what it does, when it fails and what its tests prove. The agent wrote the code, and a second
 person read it before approving. The team also shows that checks are required on its default
 branch. The coach records Comprehension as Sharing, the unknown as answered, and the level as
-**Sharing, confirmed**. Had the implementation rested on the agent alone, Comprehension would be
+**Sharing, confirmed**. Had only the agent understood the implementation, Comprehension would be
 Practicing, and so would the team. On the quick approvals, the team explains that it pairs on large changes, so the
 review happens while the code is written. The coach records that hypothesis as **revised**, with
 the team's explanation, which the next report shows alongside the finding.
