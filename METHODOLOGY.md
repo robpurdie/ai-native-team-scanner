@@ -273,8 +273,8 @@ isn't lost and the model can improve (decision 23).
 
 Records are about real teams, so they stay with the organization that made them, **never in this
 repository**. We recommend **one private repository in that organization, readable only by the
-coaching team**. Aints already has read access to the organization's GitHub, so the next scan
-can read the record without another system.
+coaching team**. Records then live in the organization's GitHub, so no other system is needed.
+The coach gives the next scan a local copy of them.
 
 - **Each team sees its own record, through the coach,** and can correct it, under the same rules
   as its results (decision 27). Teams don't read each other's records, so the record can't become
@@ -282,14 +282,21 @@ can read the record without another system.
 - **Named team records reach leaders only after the team has seen them,** always with the system
   context that shapes them (decision 27).
 
-This document says where records live, not what format they take. A record captures each
-hypothesis as **confirmed**, **revised** (with the team's explanation) or **disproved**, and the
-level as confirmed or changed. It records what the team explained, never who said it. Writing one
-should take minutes, not hours.
+A record is a TOML file, one per team, that the scanner writes pre-filled alongside each report
+(decision 33). It holds what was observed, each finding's hypothesis and the Comprehension
+questions. The coach records each hypothesis as **confirmed**, **revised** (with the team's
+explanation) or **disproved**. For each Comprehension layer, the coach records who understands it
+(people, agents, written artifacts), whether more than one person does, and whether the team's
+review covered it. The coach also records Comprehension's level, answers to unknowns, and the
+level as confirmed or changed. The record holds what the team explained, never who said it, so it
+has no field for names. Comprehension can be left blank, and it then stays unknown. Writing a
+record should take minutes, not hours. The format is a starting point, to be revised once coaches
+have used it.
 
 ### How the next scan uses the record
 
-The next scan reads the record, and treats each finding by what the conversation found:
+The next scan reads the records from a path the coach gives it, and treats each finding by what
+the conversation found:
 
 - **Confirmed:** the hypothesis held. The finding and its condition stand.
 - **Revised:** the hypothesis is recorded with the team's explanation, and the report shows that
@@ -309,10 +316,11 @@ Across teams, the records calibrate Aints itself. When a signal's hypothesis is 
 again, the signal is wrong, not the teams: its threshold or the signal itself changes
 (decision 21).
 
-For Comprehension, each record also says which layers the team's reviews covered: intent,
-behavior, implementation. That's what lets signal 12 test decision 32's assumption: whether
-changes approved on review of behavior alone are reworked more often than changes whose code was
-reviewed. GitHub can't tell which layer a review covered; the conversation can.
+For Comprehension, each record also says which layers the team's review of the anchored change
+covered: intent, behavior, implementation. That's what lets signal 12 test decision 32's
+assumption: whether changes approved on review of behavior alone are reworked more often than
+changes whose code was reviewed. GitHub can't tell which layer a review covered; the conversation
+can.
 
 ## System findings and team findings
 

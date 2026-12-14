@@ -176,10 +176,26 @@ held by an AI as either equal to a person's or worthless.
 **Rejected:** "Aints avoids inference by design" (it never avoided inference, only guessing at AI use from style).
 
 ### 23. Closing the loop
+*Refined by decision 33: the record's format; calibrating across teams waits until records exist.*
+
 **Decision:** Scanner output is a set of labeled hypotheses, and every level it reports is provisional. After the conversation, the coach records each hypothesis as confirmed, revised or disproved, and the level as confirmed or changed. The next scan reads the record, and records across teams are used to calibrate the signals.
 **Why:** Without a record, the conversation's learning is lost: the next scan re-flags what the team already explained, and nobody can tell whether a signal works. This is where "change the model when it's wrong" actually happens.
 **Constraints:** Records stay with the organization that made them, never in this repository. They record what the team explained, never who said it. The team sees and can correct the record. Recording should take minutes.
 **Rejected:** A separate "Sharing candidate" state. Every level is provisional until the conversation; Sharing can't be confirmed without the comprehension gate.
+
+### 33. The conversation record
+**Decision:** Alongside each report, the scanner writes a pre-filled TOML record for each team. It holds what was observed, each finding's hypothesis, and the Comprehension questions anchored on a recent agent-involved PR. The coach fills in:
+- each finding's outcome (confirmed, revised or disproved), with the team's explanation;
+- for each Comprehension layer, who understands it (people, agents, written artifacts), whether more than one person does, and whether the team's review of the anchored PR covered it;
+- Comprehension's level;
+- answers to unknowns;
+- whether the level is confirmed or changed.
+
+A `recorded_by` field, always "coach" for now, leaves room for a later decision on whether Comprehension can be recorded without a coach. A record with Comprehension left blank is valid, and Comprehension then stays unknown. The next scan reads records from a path the coach gives it. It shows each outcome beside its finding and sets Comprehension from the record, following METHODOLOGY's rules for confirmed, revised and disproved findings. Records stay outside this repository and have no field for names. The scanner never writes to GitHub: the coach saves records to the organization's private repository, and gives the next scan a local copy. This repository's own record leaves Comprehension blank, because the repo can't hold a conversation with itself.
+
+**Why:** Decision 23 needs a record that the next scan can read and that takes minutes to write. With a pre-filled file, the coach adds only what the conversation found. Recording which layers a review covered is what lets signal 12 test decision 32's assumption, and GitHub can't see it. A blank Comprehension lets a coach who ran out of time record what was learned without setting a level nobody tested. This is a starting format, to be revised once coaches have used it.
+
+**Rejected:** A free-form markdown record, which the next scan can't read reliably. GitHub issues, which would split one conversation across many items. Calibrating across teams in the first version, which needs records from many teams first; decision 23's calibration stays the aim.
 
 ### 24. System findings and team findings
 **Decision:** Patterns common across teams are system findings, for whoever can change the system. Differences between teams under the same constraints are team findings, for the coach.
