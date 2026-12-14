@@ -731,4 +731,71 @@ class TestWhatThisScanCantSee:
         assert bullets(reported) == bullets(designed)
 
 
+EST = timezone(timedelta(hours=-5), "EST")
+RAN_AT = datetime(2026, 12, 14, 16, 31, tzinfo=EST)
+
+
+def run_line(text):
+    """The line under the report's title, or None when there's no such line."""
+    lines = text.splitlines()
+    assert lines[0].startswith("# Aints report: ")
+    return lines[2] if lines[2].startswith("Run on ") else None
+
+
+def scanned(**kwargs):
+    result = assess("example-org/example-repo", WINDOW, checked_prs(10), NO_CODEOWNERS, LISTS)
+    return render(result, **kwargs)
+
+
+class TestRunLine:
+    def test_says_when_and_which_commit(self):
+        assert run_line(scanned(ran_at=RAN_AT, commit="494a8a2")) == (
+            "Run on December 14, 2026 at 4:31 PM EST, by Aints at commit 494a8a2."
+        )
+
+    def test_without_a_commit_the_version_part_is_left_out(self):
+        text = scanned(ran_at=RAN_AT, commit=None)
+        assert run_line(text) == "Run on December 14, 2026 at 4:31 PM EST."
+        assert "by Aints" not in text
+
+    def test_says_when_the_code_that_ran_had_local_changes(self):
+        assert run_line(scanned(ran_at=RAN_AT, commit="494a8a2", local_changes=True)) == (
+            "Run on December 14, 2026 at 4:31 PM EST, by Aints at commit 494a8a2, with local "
+            "changes."
+        )
+
+    @pytest.mark.parametrize(
+        "hour, minute, shown",
+        [(9, 5, "9:05 AM"), (12, 0, "12:00 PM"), (0, 0, "12:00 AM"), (23, 59, "11:59 PM")],
+    )
+    def test_twelve_hour_clock(self, hour, minute, shown):
+        ran_at = datetime(2026, 3, 2, hour, minute, tzinfo=EST)
+        assert run_line(scanned(ran_at=ran_at)) == f"Run on March 2, 2026 at {shown} EST."
+
+    def test_no_time_no_line(self):
+        assert run_line(scanned()) is None
+
+    def test_sits_between_the_title_and_about_this_report(self):
+        lines = scanned(ran_at=RAN_AT, commit="494a8a2").splitlines()
+        assert lines[1] == "" and lines[3] == ""
+        assert lines[4].startswith("**About this report.**")
+
+    def test_report_design_shows_the_same_line(self):
+        designed = REPORT_DESIGN.splitlines()[2]
+        assert designed == run_line(scanned(ran_at=RAN_AT, commit="494a8a2"))
+
+
+class TestLargeNumbers:
+    def test_counts_of_a_thousand_or_more_have_commas(self):
+        pulls = checked_prs(1199) + [pr(1200, ci_times=(), ci_unread=(), title="Change 1200")]
+        text = report(pulls)
+        assert "1,200 merged pull requests" in text
+        assert "automated checks ran before merging on 1,199 of 1,200 merged pull requests" in text
+        assert "1200 merged" not in text
+
+    def test_pull_request_numbers_keep_no_commas(self):
+        text = report(checked_prs(1199) + [pr(1200, ci_times=(), ci_unread=(), title="Change")])
+        assert "The exception is #1200 (Change)." in text
+
+
 METHODOLOGY = (Path(__file__).parent.parent / "METHODOLOGY.md").read_text(encoding="utf-8")

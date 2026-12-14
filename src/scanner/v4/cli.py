@@ -25,6 +25,7 @@ from scanner.v4.config import (
 )
 from scanner.v4.github_source import fetch_agent_config, fetch_codeowners, fetch_merged_prs
 from scanner.v4.reporter import render
+from scanner.v4.version import aints_commit
 
 WINDOW_DAYS = 90
 
@@ -42,8 +43,12 @@ def main(
     argv: Sequence[str] | None = None,
     client_factory: Callable[[str], Any] = _github,
     now: datetime | None = None,
+    commit_reader: Callable[[], tuple[str, bool] | None] = aints_commit,
 ) -> int:
-    """Run a v4 scan of one repository. Returns the exit code."""
+    """Run a v4 scan of one repository. Returns the exit code.
+
+    The clock and Aints' own commit are each read once, here, and passed to the report.
+    """
     parser = argparse.ArgumentParser(
         prog="python -m scanner.v4",
         description="Aints v4 preview: scan one repository. Every level it reports is provisional.",
@@ -99,7 +104,9 @@ def main(
         agent_config=agent_config,
         size_patterns=size_patterns,
     )
-    text = render(result)
+    version = commit_reader()
+    commit, local_changes = version if version else (None, False)
+    text = render(result, ran_at=end.astimezone(), commit=commit, local_changes=local_changes)
     if args.report:
         path = Path(args.report)
         path.parent.mkdir(parents=True, exist_ok=True)
