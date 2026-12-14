@@ -59,6 +59,7 @@ from scanner.v4.models import (
     TestFilePatterns,
     Threshold,
 )
+from scanner.v4.numbers import with_commas
 from scanner.v4.thresholds import (
     AGENT_CONFIG_MAINTAINED,
     AGENT_CONFIG_OUTSIDE,
@@ -300,7 +301,8 @@ def _config_signal(reading: AgentConfigReading) -> SignalResult:
         if not reading.complete:
             return unknown_signal(
                 "4",
-                f"couldn't read reviews on {reading.unread} of {changes} merged PRs that changed "
+                f"couldn't read reviews on {with_commas(reading.unread)} of {with_commas(changes)} "
+                f"merged PRs that changed "
                 "agent configuration",
             )
         return assessed_signal("4", Level.PRACTICING, detail)
@@ -394,7 +396,7 @@ def assess(
         findings.append(
             _finding(
                 "Pull requests from bots",
-                f"{len(bot_prs)} merged PRs came from bots that aren't agents "
+                f"{with_commas(len(bot_prs))} merged PRs came from bots that aren't agents "
                 f"({_names({pr.author for pr in bot_prs})}). They're left out of every count "
                 "and rate below.",
                 BOT_PULL_REQUESTS,
@@ -442,14 +444,16 @@ def assess(
         sources = sorted({name for pr in ci_unread for name in pr.ci_unread})
         cant_see.append(
             f"CI results ({' and '.join(sources)}, for signals 2 and 5a): they couldn't be read "
-            f"on {len(ci_unread)} merged PRs. Reading them needs permission to read checks. "
+            f"on {with_commas(len(ci_unread))} merged PRs. Reading them needs permission to read "
+            f"checks. "
             "Where nothing else showed that CI ran, or that a check failed, the reading is "
             "unknown, not absent."
         )
     reviews_unread = [pr for pr in counted if pr.reviews_unread]
     if reviews_unread:
         cant_see.append(
-            f"Reviews (for signal 8): they couldn't be read on {len(reviews_unread)} merged PRs. "
+            f"Reviews (for signal 8): they couldn't be read on {with_commas(len(reviews_unread))} "
+            f"merged PRs. "
             "Where an area shows fewer than two people, how many worked on it is unknown, not "
             "one person."
         )
@@ -462,13 +466,15 @@ def assess(
     }
     if unread_comments:
         cant_see.append(
-            f"Comments (for signal 10): they couldn't be read on {len(unread_comments)} merged "
+            f"Comments (for signal 10): they couldn't be read on "
+            f"{with_commas(len(unread_comments))} merged "
             "PRs. Where a large change was approved within minutes, whether anyone commented on "
             'it is unknown, not "no comments".'
         )
     if reading.unread:
         cant_see.append(
-            f"Approvals (for signal 4): reviews couldn't be read on {reading.unread} merged PRs "
+            f"Approvals (for signal 4): reviews couldn't be read on {with_commas(reading.unread)} "
+            f"merged PRs "
             "that changed agent configuration, so who approved them is unknown."
         )
     if reading.source.status == "unreadable":
@@ -539,7 +545,8 @@ def _ci_signal(pulls: list) -> SignalResult:
     if unknown:
         return unknown_signal(
             "5a",
-            f"couldn't read check runs or commit statuses on {len(unknown)} of {len(pulls)} "
+            f"couldn't read check runs or commit statuses on {with_commas(len(unknown))} of "
+            f"{with_commas(len(pulls))} "
             "merged PRs",
         )
     without = tuple(number for number, ran in readings if not ran)
@@ -555,7 +562,9 @@ def _ownership_signal(pulls: list, areas: list) -> SignalResult:
     if any(not a.complete for a in areas if a not in met):
         unread = [pr for pr in pulls if pr.reviews_unread]
         return unknown_signal(
-            "8", f"couldn't read reviews on {len(unread)} of {len(pulls)} merged PRs"
+            "8",
+            f"couldn't read reviews on {with_commas(len(unread))} of {with_commas(len(pulls))} "
+            f"merged PRs",
         )
     return question_signal("8", len(met), len(areas), OWNERSHIP_SPREAD)
 
@@ -584,9 +593,11 @@ def _review_depth_signal(readings: list) -> SignalResult:
         counts: dict = {}
         for r in unknown:
             counts[r.unread] = counts.get(r.unread, 0) + 1
-        parts = [f"{what} on {count}" for what, count in counts.items()]
+        parts = [f"{what} on {with_commas(count)}" for what, count in counts.items()]
         listed = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
-        return unknown_signal("10", f"couldn't read {listed} of {len(readings)} merged PRs")
+        return unknown_signal(
+            "10", f"couldn't read {listed} of {with_commas(len(readings))} merged PRs"
+        )
     depth = _review_depth(readings)
     if not depth.reviewed:
         return unknown_signal("10", NO_APPROVAL_AFTER if depth.before_last_change else NO_APPROVAL)
@@ -601,14 +612,16 @@ def _verification_signal(agent_pulls: list) -> SignalResult:
     if count < MIN_AGENT_INVOLVED_PRS.value:
         return unknown_signal(
             "2",
-            f"{count} agent-involved PRs, fewer than the {MIN_AGENT_INVOLVED_PRS.value} needed",
+            f"{with_commas(count)} agent-involved PRs, fewer than the "
+            f"{MIN_AGENT_INVOLVED_PRS.value} needed",
         )
     readings = [(pr.number, checks_passed(pr)) for pr in agent_pulls]
     unknown = [number for number, passed in readings if passed is None]
     if unknown:
         return unknown_signal(
             "2",
-            f"couldn't read check runs or commit statuses on {len(unknown)} of {count} "
+            f"couldn't read check runs or commit statuses on {with_commas(len(unknown))} of "
+            f"{with_commas(count)} "
             "agent-involved PRs",
         )
     without = tuple(number for number, passed in readings if not passed)
@@ -649,7 +662,8 @@ def _agent_config_findings(reading: AgentConfigReading, signal: SignalResult) ->
             observation += " No person wrote or approved these changes: only agents or bots did."
         if signal.status is SignalStatus.UNKNOWN:
             observation += (
-                f" Reviews couldn't be read on {reading.unread} of them, so whether two or more "
+                f" Reviews couldn't be read on {with_commas(reading.unread)} of them, so whether "
+                f"two or more "
                 "people wrote or approved them is unknown, not one person. The signal counts "
                 "neither for nor against any team."
             )
@@ -719,7 +733,8 @@ def _ownership_findings(
         findings.append(
             _finding(
                 "CODEOWNERS lines GitHub ignores",
-                f"{len(errors)} line(s) of {source.path} can't be read, and GitHub ignores "
+                f"{with_commas(len(errors))} line(s) of {source.path} can't be read, and GitHub "
+                f"ignores "
                 f"them: {lines}.",
                 MAX_UNOWNED_FILE_SHARE,
                 question="Some ownership lines don't take effect. Who looks after that code?",
@@ -731,7 +746,8 @@ def _ownership_findings(
             findings.append(
                 _finding(
                     "Code with no declared owner",
-                    f"{len(unowned)} of {len(changed)} files changed in the window match no "
+                    f"{with_commas(len(unowned))} of {with_commas(len(changed))} files changed in "
+                    f"the window match no "
                     f"CODEOWNERS rule ({share:.0%}; the question is raised above "
                     f"{MAX_UNOWNED_FILE_SHARE.value:.0%}).",
                     MAX_UNOWNED_FILE_SHARE,
@@ -747,7 +763,7 @@ def _group_findings(group: TeamGroup, pulls: list, agent_pulls: list, days: int)
         findings.append(
             _finding(
                 f"Not enough data: {group.name}",
-                f"{group.pr_count} merged PRs in the window, fewer than the "
+                f"{with_commas(group.pr_count)} merged PRs in the window, fewer than the "
                 f"{MIN_MERGED_PRS.value} needed to read a pattern. No level.",
                 MIN_MERGED_PRS,
             )
@@ -757,7 +773,8 @@ def _group_findings(group: TeamGroup, pulls: list, agent_pulls: list, days: int)
     tests = next(s for s in group.signals if s.key == "6")
     if tests.status is SignalStatus.ASSESSED:
         observation = (
-            f"{tests.met} of {tests.total} merged PRs that change code also added or changed "
+            f"{with_commas(tests.met)} of {with_commas(tests.total)} merged PRs that change code "
+            f"also added or changed "
             f"tests ({tests.met / tests.total:.0%}). The starting values are "
             f"{CHANGES_WITH_TESTS.practicing:.0%} for Practicing and "
             f"{CHANGES_WITH_TESTS.sharing:.0%} for Sharing."
@@ -771,7 +788,8 @@ def _group_findings(group: TeamGroup, pulls: list, agent_pulls: list, days: int)
         findings.append(
             _finding(
                 f"AI Delegation & Governance unknown, not low: {group.name}",
-                f"{group.agent_involved_count} of {group.pr_count} merged PRs show declared AI "
+                f"{with_commas(group.agent_involved_count)} of {with_commas(group.pr_count)} "
+                f"merged PRs show declared AI "
                 f"involvement, fewer than the {MIN_AGENT_INVOLVED_PRS.value} needed to look at "
                 "how agent work is governed. That's unknown, not low: agent work done under a "
                 "person's own account often leaves no trace.",
@@ -797,7 +815,8 @@ def _spread_context(group: TeamGroup) -> str:
     if signal.status is not SignalStatus.ASSESSED:
         return f"Signal 8, ownership spread: unknown ({signal.reason})."
     share = (
-        f"Signal 8, ownership spread: {signal.met} of {signal.total} areas changed in the window "
+        f"Signal 8, ownership spread: {with_commas(signal.met)} of {with_commas(signal.total)} "
+        f"areas changed in the window "
         f"had two or more people ({signal.met / signal.total:.0%}), "
     )
     if signal.raises_question:
@@ -813,7 +832,8 @@ def _spread_context(group: TeamGroup) -> str:
 
 def _quick_share(signal: SignalResult) -> str:
     return (
-        f"{signal.met} of {signal.total} merged PRs a person approved were quick approvals "
+        f"{with_commas(signal.met)} of {with_commas(signal.total)} merged PRs a person approved "
+        f"were quick approvals "
         f"({signal.met / signal.total:.0%})"
     )
 
@@ -919,7 +939,8 @@ def _verification_findings(group: TeamGroup) -> list:
     signal = next(s for s in group.signals if s.key == "2")
     if signal.status is SignalStatus.ASSESSED:
         observation = (
-            f"Checks ran and passed before the merge on {signal.met} of {signal.total} "
+            f"Checks ran and passed before the merge on {with_commas(signal.met)} of "
+            f"{with_commas(signal.total)} "
             f"agent-involved PRs ({signal.met / signal.total:.0%}), on the final commit. The "
             f"starting values are {VERIFICATION.practicing:.0%} for Practicing and "
             f"{VERIFICATION.sharing:.0%} for Sharing."
@@ -947,7 +968,8 @@ def _ci_findings(group: TeamGroup) -> list:
     ci = next(s for s in group.signals if s.key == "5a")
     if ci.status is SignalStatus.ASSESSED:
         observation = (
-            f"CI ran before the merge on {ci.met} of {ci.total} merged PRs "
+            f"CI ran before the merge on {with_commas(ci.met)} of {with_commas(ci.total)} merged "
+            f"PRs "
             f"({ci.met / ci.total:.0%}): at least one check run or commit status on the final "
             f"commit. The starting values are {CI_RAN.practicing:.0%} for Practicing and "
             f"{CI_RAN.sharing:.0%} for Sharing."
@@ -996,7 +1018,8 @@ def _ownership_spread_findings(group: TeamGroup, days: int) -> list:
     signal = next(s for s in group.signals if s.key == "8")
     if signal.status is SignalStatus.ASSESSED:
         observation = (
-            f"{signal.met} of {signal.total} areas changed in the window had two or more people "
+            f"{with_commas(signal.met)} of {with_commas(signal.total)} areas changed in the window "
+            f"had two or more people "
             f"({signal.met / signal.total:.0%}), counting the authors and reviewers of merged "
             f"PRs. It's a Comprehension question and counts toward no level: it raises its "
             f"question below {OWNERSHIP_SPREAD.value:.0%}."

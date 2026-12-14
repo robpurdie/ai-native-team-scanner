@@ -621,6 +621,12 @@ class TestReport:
         ) in block
         assert "- Approved before their last change, left out of both counts: none" in block
 
+    def test_line_counts_of_a_thousand_or_more_have_commas(self):
+        pulls = mix(0, 9, start=2) + [big(1, lines=2024, gap=2 * MINUTES)]
+        assert "  - #1: 2,024 lines, approved 2 minutes after the last change" in details(
+            render(run(pulls))
+        )
+
     def test_details_list_approvals_before_the_last_change(self):
         pulls = mix(1, 9) + [
             big(30, lines=250, gap=-30 * MINUTES, ci_times=(), head_committed_at=LAST)
