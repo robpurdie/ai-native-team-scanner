@@ -1,5 +1,7 @@
 # Aints report: robpurdie/ai-native-team-scanner
 
+Run on December 14, 2026 at 4:31 PM EST, by Aints at commit 494a8a2.
+
 **About this report.** A starting point for a coach's conversation with a team about how it
 works with AI agents. Read **At a glance** and **Where to start**, take the questions into the
 conversation, and record what the team says. It isn't a score, and it isn't for comparing

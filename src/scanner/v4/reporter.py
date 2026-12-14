@@ -5,6 +5,7 @@ question is quoted from thresholds.py, which quotes the docs.
 
 import re
 from collections.abc import Iterable
+from datetime import datetime
 
 from scanner.v4.areas import ROOT_AREA
 from scanner.v4.assessment import (
@@ -102,8 +103,13 @@ def _patterns(patterns: Iterable[str]) -> str:
     return ", ".join(f"`{p}`" for p in patterns) if patterns else "none"
 
 
+def _n(number: int) -> str:
+    """A count as the report writes it: 1,000 and up with commas. Never for PR numbers."""
+    return f"{number:,}"
+
+
 def _plural(number: int, one: str, many: str) -> str:
-    return f"{number} {one if number == 1 else many}"
+    return f"{_n(number)} {one if number == 1 else many}"
 
 
 def _lower_first(text: str) -> str:
@@ -158,7 +164,7 @@ class _Report:
     def pr_list(self, numbers: tuple) -> str:
         listed = [self.pr(n) for n in numbers[:MAX_LISTED_PRS]]
         more = len(numbers) - MAX_LISTED_PRS
-        return ", ".join(listed) + (f" and {more} more" if more > 0 else "")
+        return ", ".join(listed) + (f" and {_n(more)} more" if more > 0 else "")
 
     def exceptions(self, numbers: tuple) -> str:
         if not numbers:
@@ -227,8 +233,8 @@ def _texts(threshold: Threshold | LevelThreshold) -> tuple:
 
 def _count_phrase(met: int, total: int, the: bool = True) -> str:
     if met == total:
-        return f"all {total}"
-    return f"{met} of the {total}" if the else f"{met} of {total}"
+        return f"all {_n(total)}"
+    return f"{_n(met)} of the {_n(total)}" if the else f"{_n(met)} of {_n(total)}"
 
 
 def _rate_team(signal: SignalResult, threshold: LevelThreshold) -> str:
@@ -315,12 +321,13 @@ def _config_block(signal: SignalResult, report: _Report, title: str) -> _Block:
                 "It changed only those files." if only else "It changed them alongside other work."
             )
         elif only == changes:
-            split = f"All {changes} changed only those files."
+            split = f"All {_n(changes)} changed only those files."
         elif only == 0:
-            split = f"All {changes} also changed other work."
+            split = f"All {_n(changes)} also changed other work."
         else:
             split = (
-                f"{only} changed only those files; {changes - only} changed them alongside "
+                f"{_n(only)} changed only those files; {_n(changes - only)} changed them "
+                "alongside "
                 "other work."
             )
         who = {0: "No person wrote or approved them: only agents or bots did."}.get(
@@ -328,20 +335,20 @@ def _config_block(signal: SignalResult, report: _Report, title: str) -> _Block:
             (
                 "One person wrote or approved all of them."
                 if people == 1
-                else f"{people} people wrote or approved them."
+                else f"{_n(people)} people wrote or approved them."
             ),
         )
         saw = (
             f"{files} changed in {_plural(changes, 'pull request', 'pull requests')}. {split} {who}"
         )
-        by = {0: "no person", 1: "one person"}.get(people, f"{people} people")
+        by = {0: "no person", 1: "one person"}.get(people, f"{_n(people)} people")
         summary = (
             "The files the agents take their instructions from changed in "
             f"{_plural(changes, 'pull request', 'pull requests')}"
             + {
                 0: ", none of them written or approved by a person.",
                 1: ", always written or approved by the same person.",
-            }.get(people, f", written or approved by {people} people.")
+            }.get(people, f", written or approved by {_n(people)} people.")
         )
         if people == 1:
             texts = _texts(AGENT_CONFIG_ONE_PERSON)
@@ -374,7 +381,8 @@ def _config_block(signal: SignalResult, report: _Report, title: str) -> _Block:
 def _delegation_block(group: TeamGroup, report: _Report) -> _Block:
     involved = group.agent_involved_count
     saw = (
-        f"{involved} of the {group.pr_count} merged pull requests show declared AI involvement, "
+        f"{_n(involved)} of the {_n(group.pr_count)} merged pull requests show declared AI "
+        "involvement, "
         f"fewer than the {MIN_AGENT_INVOLVED_PRS.value} needed to look at how agent work is "
         "governed. That's unknown, not low: agent work done under a person's own account often "
         "leaves no trace."
@@ -485,14 +493,14 @@ def _spread(group: TeamGroup, report: _Report) -> str:
     if met == 0 and all(len(a.people) == 1 for a in group.areas):
         return (
             f" Every area of the code changed in the {days} days had one person working on it: "
-            f"none of the {total} areas had two or more."
+            f"none of the {_n(total)} areas had two or more."
         )
     if met == 0:
         return (
-            f" None of the {total} areas of the code changed in the {days} days had two or more "
-            "people working on it."
+            f" None of the {_n(total)} areas of the code changed in the {days} days had two or "
+            "more people working on it."
         )
-    count = f"All {total}" if met == total else f"{met} of the {total}"
+    count = _upper_first(_count_phrase(met, total))
     return (
         f" {count} areas of the code changed in the {days} days had two or more people working "
         "on them."
@@ -527,15 +535,16 @@ def _depth(group: TeamGroup, report: _Report) -> str:
         return f" The one pull request a person approved {was}: {QUICK_APPROVAL}."
     if met == 0:
         return (
-            f" None of the {total} pull requests a person approved was a quick approval: "
+            f" None of the {_n(total)} pull requests a person approved was a quick approval: "
             f"{QUICK_APPROVAL}."
         )
     if met == total:
         return (
-            f" All {total} pull requests a person approved were quick approvals: {QUICK_APPROVAL}."
+            f" All {_n(total)} pull requests a person approved were quick approvals: "
+            f"{QUICK_APPROVAL}."
         )
-    were = "1 was a quick approval" if met == 1 else f"{met} were quick approvals"
-    return f" Of the {total} pull requests a person approved, {were}: {QUICK_APPROVAL}."
+    were = "1 was a quick approval" if met == 1 else f"{_n(met)} were quick approvals"
+    return f" Of the {_n(total)} pull requests a person approved, {were}: {QUICK_APPROVAL}."
 
 
 def _comprehension(group: TeamGroup, report: _Report, h: str) -> list:
@@ -661,7 +670,7 @@ def _counts(report: _Report) -> str:
         return f"No merged pull requests in the {report.days} days."
     text = (
         f"{_plural(merged, 'merged pull request', 'merged pull requests')}, "
-        f"{result.agent_involved_pr_count} of them with declared AI involvement."
+        f"{_n(result.agent_involved_pr_count)} of them with declared AI involvement."
     )
     people = result.people
     if not people:
@@ -669,12 +678,12 @@ def _counts(report: _Report) -> str:
     elif len(people) == 1:
         text += f" One person ({_names(people)}) wrote or reviewed all of them"
     else:
-        text += f" {len(people)} people ({_names(people)}) wrote or reviewed them"
+        text += f" {_n(len(people))} people ({_names(people)}) wrote or reviewed them"
     agents = result.agents
     if len(agents) == 1:
         text += f", working with one agent account ({_names(agents)})"
     elif agents:
-        text += f", working with {len(agents)} agent accounts ({_names(agents)})"
+        text += f", working with {_n(len(agents))} agent accounts ({_names(agents)})"
     return text + "."
 
 
@@ -753,7 +762,7 @@ def _who_was_counted(report: _Report) -> list:
         parts = []
         for key, count in sorted(group.involvement_counts.items()):
             one, many = _REASONS[key]
-            parts.append(f"{count} {one if count == 1 else many}")
+            parts.append(_plural(count, one, many))
         where = f" ({report.team_name(group)})" if report.several else ""
         listed = _and(parts) if len(parts) < 3 else f"{', '.join(parts[:-1])}, and {parts[-1]}"
         body += [f"How AI involvement was declared{where}: {listed}.", ""]
@@ -864,8 +873,8 @@ def _depth_list(title: str, readings: tuple, report: _Report) -> list:
     shown = [_depth_line(r, report) for r in readings[:MAX_LISTED_PRS]]
     more = len(readings) - MAX_LISTED_PRS
     if more > 0:
-        shown.append(f"  - and {more} more")
-    return [f"- {title} ({len(readings)}):"] + shown
+        shown.append(f"  - and {_n(more)} more")
+    return [f"- {title} ({_n(len(readings))}):"] + shown
 
 
 def _quick_approvals(report: _Report) -> list:
@@ -991,8 +1000,31 @@ def _file_patterns(result: SkeletonAssessment) -> list:
     return _details("File patterns used", body + _agent_config_part(result) + _size_part(result))
 
 
-def render(result: SkeletonAssessment) -> str:
-    """The whole report as markdown."""
+def _run_line(ran_at: datetime, commit: str | None, local_changes: bool) -> str:
+    """When the scan ran, in ran_at's own time zone (it must have one), and which commit of Aints
+    ran it. AM and PM are written here, not by the machine's locale.
+    """
+    hour = ran_at.hour % 12 or 12
+    noon = "AM" if ran_at.hour < 12 else "PM"
+    line = (
+        f"Run on {ran_at:%B} {ran_at.day}, {ran_at.year} at {hour}:{ran_at:%M} {noon} {ran_at:%Z}"
+    )
+    if commit:
+        line += f", by Aints at commit {commit}"
+        if local_changes:
+            line += ", with local changes"
+    return line + "."
+
+
+def render(
+    result: SkeletonAssessment,
+    ran_at: datetime | None = None,
+    commit: str | None = None,
+    local_changes: bool = False,
+) -> str:
+    """The whole report as markdown. With ran_at, a line under the title says when the scan ran
+    and, given a commit, which version of Aints ran it. The caller reads the clock and git.
+    """
     report = _Report(result)
     built = len(COUNTING_SIGNALS) - len(NOT_BUILT_COUNTING)
     callout = (
@@ -1006,6 +1038,10 @@ def render(result: SkeletonAssessment) -> str:
     out = [
         f"# Aints report: {result.repository}",
         "",
+    ]
+    if ran_at is not None:
+        out += [_run_line(ran_at, commit, local_changes), ""]
+    out += [
         "**About this report.** A starting point for a coach's conversation with a team about "
         "how it works with AI agents. Read **At a glance** and **Where to start**, take the "
         "questions into the conversation, and record what the team says. It isn't a score, and "

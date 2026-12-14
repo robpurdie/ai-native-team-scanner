@@ -21,6 +21,7 @@ from scanner.v4.models import (
     TeamLevel,
     Threshold,
 )
+from scanner.v4.numbers import with_commas
 from scanner.v4.thresholds import MIN_AGENT_INVOLVED_PRS
 
 # The nine signals that count toward a level, from METHODOLOGY.md's table of conditions.
@@ -136,7 +137,8 @@ def _keys(results: dict, status: SignalStatus) -> tuple:
 def _delegation_unknown_reason(results: dict, agent_involved_count: int) -> str:
     if agent_involved_count < MIN_AGENT_INVOLVED_PRS.value:
         return (
-            f"{agent_involved_count} merged PRs show declared AI involvement, fewer than the "
+            f"{with_commas(agent_involved_count)} merged PRs show declared AI involvement, fewer "
+            f"than the "
             f"{MIN_AGENT_INVOLVED_PRS.value} needed"
         )
     review, verification = results["1"].status, results["2"].status
