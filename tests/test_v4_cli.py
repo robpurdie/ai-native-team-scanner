@@ -60,6 +60,45 @@ class TestMain:
         assert "Everything here is provisional." in text
         assert "@example-org/payments" in text
 
+    def test_report_says_when_it_ran_and_which_commit(self, monkeypatch, capsys):
+        monkeypatch.setenv("GITHUB_TOKEN", "t")
+        code = cli.main(
+            ["example-org/example-repo"],
+            client_factory=Mock(return_value=fake_client()),
+            now=WINDOW_END,
+            commit_reader=lambda: ("494a8a2", False),
+        )
+        assert code == 0
+        local = WINDOW_END.astimezone()
+        hour = local.hour % 12 or 12
+        noon = "AM" if local.hour < 12 else "PM"
+        assert (
+            f"Run on {local:%B} {local.day}, {local.year} at {hour}:{local:%M} {noon} "
+            f"{local:%Z}, by Aints at commit 494a8a2."
+        ) in capsys.readouterr().out
+
+    def test_report_says_when_the_code_had_local_changes(self, monkeypatch, capsys):
+        monkeypatch.setenv("GITHUB_TOKEN", "t")
+        cli.main(
+            ["example-org/example-repo"],
+            client_factory=Mock(return_value=fake_client()),
+            now=WINDOW_END,
+            commit_reader=lambda: ("494a8a2", True),
+        )
+        assert ", by Aints at commit 494a8a2, with local changes." in capsys.readouterr().out
+
+    def test_without_a_commit_the_report_leaves_the_version_out(self, monkeypatch, capsys):
+        monkeypatch.setenv("GITHUB_TOKEN", "t")
+        cli.main(
+            ["example-org/example-repo"],
+            client_factory=Mock(return_value=fake_client()),
+            now=WINDOW_END,
+            commit_reader=lambda: None,
+        )
+        out = capsys.readouterr().out
+        assert "Run on " in out
+        assert "by Aints" not in out
+
     def test_prints_report_without_report_path(self, monkeypatch, capsys):
         monkeypatch.setenv("GITHUB_TOKEN", "t")
         code = cli.main(
