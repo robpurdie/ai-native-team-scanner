@@ -24,7 +24,7 @@ from scanner.v4.config import (
     load_test_patterns,
 )
 from scanner.v4.github_source import fetch_agent_config, fetch_codeowners, fetch_merged_prs
-from scanner.v4.record import build_records, is_blank, records_folder
+from scanner.v4.record import build_records, can_overwrite, records_folder
 from scanner.v4.reporter import render
 from scanner.v4.version import aints_commit
 
@@ -114,9 +114,9 @@ def main(
         return 0
     folder = records_folder(args.report)
     records = build_records(result, ran_at, commit=commit, local_changes=local_changes)
-    for name, _ in records:
+    for name, record in records:
         existing = folder / name
-        if existing.exists() and not is_blank(_read(existing)):
+        if existing.exists() and not can_overwrite(_read(existing), record):
             print(
                 "A conversation record that's been filled in, or can't be read, is already at "
                 f"{existing}. Move it somewhere safe, or give --report a different path. Nothing "
@@ -136,7 +136,7 @@ def main(
 
 
 def _read(path: Path) -> str:
-    """A file's text, or "" (never blank to is_blank) if it can't be read as UTF-8."""
+    """A file's text, or "" (never overwritten by can_overwrite) if it can't be read as UTF-8."""
     try:
         return path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
