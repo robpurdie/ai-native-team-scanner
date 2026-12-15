@@ -1,0 +1,302 @@
+"""Reading conversation records back (DECISIONS.md, decision 33). Record-reading only: building
+records is record.py's, and what a record does to a level isn't built yet.
+
+Every record in the folder is checked before any is used. A record that can't be used stops the
+scan, naming the file and the problem. A record for a team this scan doesn't find, or a finding it
+doesn't produce, isn't an error: it's listed in the report.
+
+What the scan observed when the record was written is compared with what it observes now, using
+the record this scan would write, so both sides are the same plain values. Only status, level and
+counts are compared, never lists of PR numbers, which change with every merged PR.
+"""
+
+import tomllib
+from datetime import date, datetime
+from pathlib import Path
+
+from scanner.v4.models import RecordedOutcome, RecordedTeam, RecordsRead, SkeletonAssessment
+from scanner.v4.record import FORMAT_VERSION, build_records
+from scanner.v4.reporter import team_name
+from scanner.v4.thresholds import COMPREHENSION_LAYERS
+
+FINDING_OUTCOMES = ("confirmed", "revised", "disproved")
+LEVEL_OUTCOMES = ("confirmed", "changed")
+LEVELS = ("exploring", "practicing", "sharing")
+YES_NO = ("yes", "no")
+UNDERSTOOD_BY = ("people", "agents", "written artifacts")
+
+# Signals 8 and 10's tables in a record, by the report's key.
+SIGNAL_TABLES = {"8": "ownership_spread", "10": "review_depth"}
+
+# What's compared between then and now. Signals 8 and 10 name their counts for what they count;
+# they're compared as met and total.
+_COMPARED = ("status", "level", "met", "total", "people", "agent_involved", "merged")
+_RENAMED = {
+    "areas_with_two_or_more_people": "met",
+    "areas": "total",
+    "quick_approvals": "met",
+    "reviewed_prs": "total",
+}
+
+
+class RecordError(ValueError):
+    """A record, or the records folder, that can't be used. The message names it and says why."""
+
+
+class _Problem(Exception):
+    """A problem with one record, before the file's name is added."""
+
+
+# ---------------------------------------------------------------------------- checking
+
+
+def _shown(value: object) -> str:
+    """A value as the coach wrote it in TOML."""
+    if isinstance(value, str):
+        return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
+
+
+def _or(values: tuple[str, ...]) -> str:
+    return ", ".join(values[:-1]) + " or " + values[-1]
+
+
+def _field(table: object, key: str, name: str) -> object:
+    if not isinstance(table, dict) or key not in table:
+        raise _Problem(f"it has no {name}")
+    return table[key]
+
+
+def _choice(table: object, key: str, name: str, allowed: tuple) -> str:
+    """A coach field that's blank or one of its allowed values, lowercased and trimmed."""
+    value = _field(table, key, name)
+    if isinstance(value, str):
+        cleaned = value.strip().lower()
+        if cleaned == "" or cleaned in allowed:
+            return cleaned
+    raise _Problem(f"{name} is {_shown(value)}; it can be {_or(allowed)}, or blank")
+
+
+def _understood_by(table: object, name: str) -> None:
+    value = _field(table, "understood_by", f"{name}.understood_by")
+    if isinstance(value, str):
+        if value.strip() == "":
+            return
+        parts = [part.strip().lower() for part in value.split(",")]
+        if all(part in UNDERSTOOD_BY for part in parts):
+            return
+    raise _Problem(
+        f"{name}.understood_by is {_shown(value)}; it can be any of {_or(UNDERSTOOD_BY)}, "
+        "separated by commas, or blank"
+    )
+
+
+def _explanation(table: object, name: str) -> str:
+    value = _field(table, "explanation", name)
+    if not isinstance(value, str):
+        raise _Problem(f"{name} is {_shown(value)}; it must be text in quotes")
+    return value
+
+
+def _has_coach_fields(table: dict) -> bool:
+    """Whether the scan wrote coach fields in signal 8 or 10's table: when it raised its
+    question, or was unknown. A table without raises_question was written before they existed.
+    """
+    return table.get("raises_question") is True or table.get("status") == "unknown"
+
+
+def _check_level_and_comprehension(record: dict) -> None:
+    level = _field(record, "level", "level.outcome")
+    _choice(level, "outcome", "level.outcome", LEVEL_OUTCOMES)
+    _choice(level, "changed_to", "level.changed_to", LEVELS)
+    comprehension = _field(record, "comprehension", "comprehension.level")
+    _choice(comprehension, "level", "comprehension.level", LEVELS)
+    for layer, _ in COMPREHENSION_LAYERS:
+        name = f"comprehension.{layer.lower()}"
+        fields = _field(comprehension, layer.lower(), f"{name}.understood_by")
+        _understood_by(fields, name)
+        _choice(fields, "more_than_one_person", f"{name}.more_than_one_person", YES_NO)
+        _choice(fields, "covered_in_review", f"{name}.covered_in_review", YES_NO)
+
+
+def _signal_tables(record: dict) -> dict:
+    """Signals 8 and 10's outcomes: report key to (outcome, explanation, table)."""
+    comprehension = record["comprehension"]
+    out = {}
+    for key, name in SIGNAL_TABLES.items():
+        table = comprehension.get(name)
+        if not isinstance(table, dict):
+            continue
+        full = f"comprehension.{name}"
+        if _has_coach_fields(table) or "outcome" in table:
+            outcome = _choice(table, "outcome", f"{full}.outcome", FINDING_OUTCOMES)
+            explanation = _explanation(table, f"{full}.explanation")
+            out[key] = (outcome, explanation, table)
+    return out
+
+
+def _findings(record: dict) -> dict:
+    """Each finding's outcome: finding id to (outcome, explanation, table)."""
+    findings = record.get("finding", [])
+    if not isinstance(findings, list):
+        raise _Problem("its findings aren't [[finding]] tables")
+    out: dict = {}
+    for finding in findings:
+        if not isinstance(finding, dict) or not isinstance(finding.get("id"), str):
+            raise _Problem("a finding has no id")
+        name = f'finding "{finding["id"]}"'
+        if finding["id"] in out:
+            raise _Problem(f'it has two findings with the id "{finding["id"]}"')
+        outcome = _choice(finding, "outcome", f"outcome of {name}", FINDING_OUTCOMES)
+        explanation = _explanation(finding, f"explanation of {name}")
+        if "meets_sharing" in finding or finding.get("status") == "unknown":
+            _choice(finding, "meets_sharing", f"meets_sharing of {name}", YES_NO)
+        out[finding["id"]] = (outcome, explanation, finding)
+    return out
+
+
+def _recorded_on(record: dict) -> date:
+    ran_at = _field(record, "ran_at", "ran_at")
+    if isinstance(ran_at, datetime):
+        return ran_at.date()
+    if isinstance(ran_at, date):
+        return ran_at
+    raise _Problem(f"ran_at is {_shown(ran_at)}; it must be a date and time")
+
+
+class _Record:
+    """One record, checked."""
+
+    def __init__(self, path: Path, repository: str):
+        self.path = path
+        try:
+            text = path.read_bytes().decode("utf-8")
+        except UnicodeDecodeError:
+            raise _Problem("it isn't UTF-8 text") from None
+        except OSError as error:
+            raise _Problem(f"it can't be read ({error.strerror or error})") from None
+        try:
+            record = tomllib.loads(text)
+        except tomllib.TOMLDecodeError as error:
+            raise _Problem(f"it isn't valid TOML ({error})") from None
+        version = _field(record, "format_version", "format_version")
+        if version != FORMAT_VERSION or isinstance(version, bool):
+            raise _Problem(
+                f"its format_version is {_shown(version)}, and this version of Aints reads "
+                f"format_version {FORMAT_VERSION}"
+            )
+        recorded_for = _field(record, "repository", "repository")
+        if recorded_for != repository:
+            raise _Problem(f"it's for {recorded_for}, but this scan is of {repository}")
+        team = _field(record, "team", "team")
+        if not isinstance(team, str):
+            raise _Problem(f"team is {_shown(team)}; it must be text in quotes")
+        self.team = team
+        self.recorded_on = _recorded_on(record)
+        _check_level_and_comprehension(record)
+        self.signals = _signal_tables(record)
+        self.findings = _findings(record)
+
+
+# ---------------------------------------------------------------------------- then and now
+
+
+def _observed(table: dict) -> dict:
+    """What the scan observed, as compared: status, level and counts, never lists of PRs."""
+    values = {_RENAMED.get(key, key): value for key, value in table.items()}
+    out = {key: values[key] for key in _COMPARED if key in values}
+    prs = table.get("prs")
+    if isinstance(prs, list):
+        out["prs"] = len(prs)
+    return out
+
+
+def _key(finding_id: str) -> str:
+    """A finding id as the report's key: "signal-6" is "6", "delegation-unknown" is
+    "delegation"."""
+    if finding_id == "delegation-unknown":
+        return "delegation"
+    return finding_id.removeprefix("signal-")
+
+
+def _outcome(key: str, recorded_on: date, found: tuple, now: dict) -> RecordedOutcome:
+    outcome, explanation, table = found
+    then_values, now_values = _observed(table), _observed(now)
+    return RecordedOutcome(
+        key=key,
+        outcome=outcome,
+        explanation=explanation,
+        recorded_on=recorded_on,
+        then=then_values,
+        now=now_values,
+        changed=then_values != now_values,
+    )
+
+
+def _match(record: _Record, fresh: dict) -> tuple:
+    """(outcomes by report key, finding ids this scan doesn't produce)."""
+    outcomes = {}
+    tables = fresh["comprehension"]
+    for key, found in record.signals.items():
+        if found[0]:
+            outcomes[key] = _outcome(key, record.recorded_on, found, tables[SIGNAL_TABLES[key]])
+    now = {f["id"]: f for f in fresh.get("finding", [])}
+    unmatched = []
+    for finding_id, found in record.findings.items():
+        if finding_id not in now:
+            unmatched.append(finding_id)
+        elif found[0]:
+            outcomes[_key(finding_id)] = _outcome(
+                _key(finding_id), record.recorded_on, found, now[finding_id]
+            )
+    return outcomes, unmatched
+
+
+# ---------------------------------------------------------------------------- the folder
+
+
+def read_records(folder: str | Path, result: SkeletonAssessment) -> RecordsRead:
+    """Every .toml record in folder, checked, then matched to this scan's teams and findings.
+    Raises RecordError, naming the file and the problem, if any record can't be used.
+    """
+    folder = Path(folder)
+    if not folder.is_dir():
+        raise RecordError(f"Can't read the records folder {folder}: it isn't a folder.")
+    records = []
+    first_with_team: dict = {}
+    for path in sorted(folder.glob("*.toml")):
+        try:
+            record = _Record(path, result.repository)
+        except _Problem as problem:
+            raise RecordError(f"Can't use the record {path}: {problem}.") from None
+        if record.team in first_with_team:
+            raise RecordError(
+                f"Can't use the record {path}: its team, {record.team}, is the same as in "
+                f"{first_with_team[record.team].name}."
+            )
+        first_with_team[record.team] = path
+        records.append(record)
+
+    fresh_texts = build_records(result, result.window_end)
+    fresh = {
+        team_name(result, group): tomllib.loads(text)
+        for group, (_, text) in zip(result.groups, fresh_texts)
+    }
+    teams, unmatched_teams, unmatched_findings = [], [], []
+    for record in records:
+        name = record.path.name
+        if record.team not in fresh:
+            unmatched_teams.append((name, record.team))
+            continue
+        outcomes, unmatched = _match(record, fresh[record.team])
+        teams.append(RecordedTeam(file=name, team=record.team, outcomes=outcomes))
+        unmatched_findings += [(name, record.team, finding_id) for finding_id in unmatched]
+    return RecordsRead(
+        folder=str(folder),
+        teams=tuple(teams),
+        unmatched_teams=tuple(unmatched_teams),
+        unmatched_findings=tuple(unmatched_findings),
+        files=len(records),
+    )

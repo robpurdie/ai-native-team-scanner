@@ -25,6 +25,7 @@ from scanner.v4.config import (
 )
 from scanner.v4.github_source import fetch_agent_config, fetch_codeowners, fetch_merged_prs
 from scanner.v4.record import build_records, can_overwrite, records_folder
+from scanner.v4.record_read import RecordError, read_records
 from scanner.v4.reporter import render
 from scanner.v4.version import aints_commit
 
@@ -64,7 +65,22 @@ def main(
             "agent_config_patterns and size_excluded_patterns"
         ),
     )
+    parser.add_argument(
+        "--record",
+        metavar="FOLDER",
+        help=(
+            "An earlier scan's conversation records folder, filled in after the conversation: "
+            "the report shows what each one recorded beside its finding"
+        ),
+    )
     args = parser.parse_args(argv)
+    if args.record and args.report and _same_folder(args.record, records_folder(args.report)):
+        print(
+            "--record and --report point to the same records folder. Give --report a new name. "
+            "Nothing was written.",
+            file=sys.stderr,
+        )
+        return 2
 
     token = resolve_token(os.environ)
     if not token:
@@ -107,8 +123,17 @@ def main(
     )
     version = commit_reader()
     commit, local_changes = version if version else (None, False)
+    recorded = None
+    if args.record:
+        try:
+            recorded = read_records(args.record, result)
+        except RecordError as error:
+            print(f"{error} Nothing was written.", file=sys.stderr)
+            return 2
     ran_at = end.astimezone()
-    text = render(result, ran_at=ran_at, commit=commit, local_changes=local_changes)
+    text = render(
+        result, ran_at=ran_at, commit=commit, local_changes=local_changes, recorded=recorded
+    )
     if not args.report:
         print(text)
         return 0
@@ -133,6 +158,10 @@ def main(
     print(f"Report saved to: {args.report}")
     print(f"Conversation records saved to: {folder}/ (one per team)")
     return 0
+
+
+def _same_folder(first: str | Path, second: str | Path) -> bool:
+    return Path(first).resolve() == Path(second).resolve()
 
 
 def _read(path: Path) -> str:

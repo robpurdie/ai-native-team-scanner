@@ -1,7 +1,7 @@
 """Data models for Aints v4. Data only, no logic."""
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 
 
@@ -491,3 +491,43 @@ class SkeletonAssessment:
     pr_titles: dict = field(default_factory=dict)  # every counted PR's title, by number
     merged_pr_count: int = 0  # counted PRs, each once, whichever teams own it
     agent_involved_pr_count: int = 0  # of those, the ones with declared AI involvement
+
+
+# ---------------------------------------------------------------------------- conversation records
+
+
+@dataclass(frozen=True)
+class RecordedOutcome:
+    """What a conversation record says about one finding, or signal 8 or 10 (decision 33), and
+    what the scan observed when the record was written (then) and now. Then and now hold only
+    status, level and counts, never lists of PRs: status, level, met, total, and for signal 4
+    prs (how many) and people, or for delegation and enough-data agent_involved and merged.
+    """
+
+    key: str  # the report's key: "2", "4", "5a", "6", "8", "10", "delegation" or "enough-data"
+    outcome: str  # confirmed, revised or disproved
+    explanation: str  # as the coach typed it
+    recorded_on: date  # the record's ran_at
+    then: dict = field(default_factory=dict)
+    now: dict = field(default_factory=dict)
+    changed: bool = False  # then and now differ
+
+
+@dataclass(frozen=True)
+class RecordedTeam:
+    """A record matched to a team this scan found."""
+
+    file: str  # the record's file name
+    team: str  # the team's name, as the report shows it
+    outcomes: dict = field(default_factory=dict)  # report key to RecordedOutcome
+
+
+@dataclass(frozen=True)
+class RecordsRead:
+    """What --record read: the folder, each record matched to a team, and what didn't match."""
+
+    folder: str
+    teams: tuple = ()  # RecordedTeam, in file name order
+    unmatched_teams: tuple = ()  # (file, team): a team this scan didn't find
+    unmatched_findings: tuple = ()  # (file, team, finding id): one this scan didn't produce
+    files: int = 0  # how many records the folder held
