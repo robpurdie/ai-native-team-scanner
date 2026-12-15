@@ -13,6 +13,7 @@ from scanner.v4.assessment import assess
 from scanner.v4.models import AccountLists, AgentConfigSource, CiResult
 from scanner.v4.record import build_records, file_names, is_blank, records_folder, toml_string
 from scanner.v4.reporter import render, team_findings
+from scanner.v4.thresholds import REVIEW_DEPTH
 from tests.v4_helpers import MERGED_AT, NO_CODEOWNERS, WINDOW, codeowners, pr, prs, review
 
 EST = timezone(timedelta(hours=-5))
@@ -24,6 +25,15 @@ LISTS = AccountLists(agent_accounts=frozenset({"agent-xyz"}), machine_accounts=f
 
 COACH_LAYER_FIELDS = ("understood_by", "more_than_one_person", "covered_in_review")
 EXPLANATION_COMMENT = "# the team's explanation, never who said it"
+# What signals 8 and 10 add to their tables for the coach (signal 10's expected values below).
+NEW_FIELDS = (
+    "raises_question",
+    "hypothesis",
+    "would_prove_wrong",
+    "question",
+    "outcome",
+    "explanation",
+)
 
 
 def checked(count, start=1, **kwargs):
@@ -199,8 +209,9 @@ class TestComprehension:
         comprehension = parsed(assess("o/r", WINDOW, pulls, NO_CODEOWNERS, LISTS))["comprehension"]
         spread = comprehension["ownership_spread"]
         depth = comprehension["review_depth"]
-        assert set(spread) == {"status", "areas_with_two_or_more_people", "areas"}
-        assert set(depth) <= {"status", "quick_approvals", "reviewed_prs", "quick"}
+        assert {"status", "areas_with_two_or_more_people", "areas"} <= set(spread)
+        assert set(spread) <= {"status", "areas_with_two_or_more_people", "areas", *NEW_FIELDS}
+        assert set(depth) <= {"status", "quick_approvals", "reviewed_prs", "quick", *NEW_FIELDS}
         for observed in (spread, depth):
             assert "met" not in observed and "total" not in observed
 
@@ -211,7 +222,12 @@ class TestComprehension:
         )
         group = parsed(assess("o/r", WINDOW, pulls, source, LISTS))
         spread = group["comprehension"]["ownership_spread"]
-        assert spread == {"status": "assessed", "areas_with_two_or_more_people": 1, "areas": 1}
+        assert spread == {
+            "status": "assessed",
+            "areas_with_two_or_more_people": 1,
+            "areas": 1,
+            "raises_question": False,
+        }
 
     def test_signal_10_values(self):
         big = (("src/app.py", 300, 0),)
@@ -233,12 +249,26 @@ class TestComprehension:
             "quick_approvals": 2,
             "reviewed_prs": 2,
             "quick": [1, 2],
+            "raises_question": True,
+            "hypothesis": REVIEW_DEPTH.hypothesis,
+            "would_prove_wrong": REVIEW_DEPTH.would_prove_wrong,
+            "question": REVIEW_DEPTH.question,
+            "outcome": "",
+            "explanation": "",
         }
 
     def test_unknown_signals_have_no_counts(self):
         comprehension = parsed(delegation_unknown_team())["comprehension"]
-        assert comprehension["ownership_spread"] == {"status": "unknown"}
-        assert comprehension["review_depth"] == {"status": "unknown"}
+        counts = {
+            "areas_with_two_or_more_people",
+            "areas",
+            "quick_approvals",
+            "reviewed_prs",
+            "quick",
+        }
+        for table in ("ownership_spread", "review_depth"):
+            assert comprehension[table]["status"] == "unknown"
+            assert not counts & set(comprehension[table])
 
 
 # ---------------------------------------------------------------------------- findings
