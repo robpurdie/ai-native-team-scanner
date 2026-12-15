@@ -1,7 +1,8 @@
 """The conversation record (DECISIONS.md, decision 33): one pre-filled TOML file per team, written
 alongside the report, for the coach to fill in after the conversation. Record-building only: no
 detection, no scoring. Every reading comes from the assessment, and each finding's wording from the
-report, so the coach answers the same words the team saw.
+report, so the coach answers the same words the team saw. Signals 8 and 10 have no finding of their
+own in the report, so their wording comes from thresholds.py, as SIGNALS.md gives it.
 
 A record holds what the team explained, never who said it: what was observed is kept as plain
 values (statuses, levels, counts and PR numbers), never the report's text, which names people.
@@ -17,9 +18,16 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 
-from scanner.v4.models import Level, SignalResult, SignalStatus, SkeletonAssessment, TeamGroup
+from scanner.v4.models import (
+    Level,
+    SignalResult,
+    SignalStatus,
+    SkeletonAssessment,
+    TeamGroup,
+    Threshold,
+)
 from scanner.v4.reporter import team_findings, team_name
-from scanner.v4.thresholds import COMPREHENSION_LAYERS
+from scanner.v4.thresholds import COMPREHENSION_LAYERS, OWNERSHIP_SPREAD, REVIEW_DEPTH
 
 FORMAT_VERSION = 1
 RECORDED_BY = "coach"
@@ -28,6 +36,7 @@ RECORDED_BY = "coach"
 MAX_FILE_NAME = 80
 
 EXPLANATION_COMMENT = "# the team's explanation, never who said it"
+OUTCOME_LINE = 'outcome = ""      # confirmed, revised or disproved'
 
 _HEADER = (
     "# Aints conversation record, written by the scan before the conversation.",
@@ -167,35 +176,61 @@ def _signal(group: TeamGroup, key: str) -> SignalResult:
     return signal
 
 
-def _observed_spread(group: TeamGroup) -> list:
-    """Signal 8, each count named for what it counts."""
-    signal = _signal(group, "8")
-    lines = ["", "[comprehension.ownership_spread]  # signal 8, observed. Leave as is."]
-    lines.append(f"status = {toml_string(signal.status.value)}")
-    if signal.status is SignalStatus.ASSESSED:
+def _question_table(
+    name: str, signal: SignalResult, observed: list, threshold: Threshold, question: str
+) -> list:
+    """Signal 8 or 10's table: what was observed, then, when the report asks the signal's
+    question (it raised it, or the signal is unknown), its hypothesis and the coach's outcome.
+    """
+    lines = [
+        "",
+        f"[comprehension.{name}]  # signal {signal.key}",
+        "# What the scan observed. Leave as is.",
+        f"status = {toml_string(signal.status.value)}",
+        *observed,
+        f"raises_question = {'true' if signal.raises_question else 'false'}",
+    ]
+    if signal.raises_question or signal.status is SignalStatus.UNKNOWN:
         lines += [
-            f"areas_with_two_or_more_people = {signal.met}",
-            f"areas = {signal.total}",
+            f"hypothesis = {toml_string(threshold.hypothesis)}",
+            f"would_prove_wrong = {toml_string(threshold.would_prove_wrong)}",
+            f"question = {toml_string(question)}",
+            "# For the coach:",
+            OUTCOME_LINE,
+            EXPLANATION_COMMENT,
+            'explanation = ""',
         ]
     return lines
 
 
-def _observed_depth(group: TeamGroup) -> list:
+def _ownership_spread(group: TeamGroup, days: int) -> list:
+    """Signal 8, each count named for what it counts."""
+    signal = _signal(group, "8")
+    observed = []
+    if signal.status is SignalStatus.ASSESSED:
+        observed = [
+            f"areas_with_two_or_more_people = {signal.met}",
+            f"areas = {signal.total}",
+        ]
+    question = OWNERSHIP_SPREAD.question.format(days=days)
+    return _question_table("ownership_spread", signal, observed, OWNERSHIP_SPREAD, question)
+
+
+def _review_depth(group: TeamGroup) -> list:
     """Signal 10, each count named for what it counts: quick approvals are the warning sign."""
     signal = _signal(group, "10")
-    lines = ["", "[comprehension.review_depth]  # signal 10, observed. Leave as is."]
-    lines.append(f"status = {toml_string(signal.status.value)}")
+    observed = []
     if signal.status is SignalStatus.ASSESSED:
         quick = tuple(r.number for r in group.review_depth.quick) if group.review_depth else ()
-        lines += [
+        observed = [
             f"quick_approvals = {signal.met}",
             f"reviewed_prs = {signal.total}",
             f"quick = {_numbers(quick)}",
         ]
-    return lines
+    return _question_table("review_depth", signal, observed, REVIEW_DEPTH, REVIEW_DEPTH.question)
 
 
-def _comprehension(group: TeamGroup) -> list:
+def _comprehension(group: TeamGroup, days: int) -> list:
     anchor = group.anchor
     lines = ["", "[comprehension]"]
     if anchor is not None:
@@ -225,7 +260,7 @@ def _comprehension(group: TeamGroup) -> list:
             f'covered_in_review = ""     # yes or no: did the team\'s review of {reviewed} cover '
             "this layer?",
         ]
-    return lines + _observed_spread(group) + _observed_depth(group)
+    return lines + _ownership_spread(group, days) + _review_depth(group)
 
 
 def _finding_id(key: str) -> str:
@@ -280,7 +315,7 @@ def _findings(result: SkeletonAssessment, group: TeamGroup) -> list:
             "# What the scan observed. Leave as is.",
             *observed,
             "# For the coach:",
-            'outcome = ""      # confirmed, revised or disproved',
+            OUTCOME_LINE,
         ]
         if unknown:
             lines.append(
@@ -299,7 +334,7 @@ def _record_text(
 ) -> str:
     lines = _header(result, group, ran_at, commit, local_changes)
     lines += _level_table(group)
-    lines += _comprehension(group)
+    lines += _comprehension(group, (result.window_end - result.window_start).days)
     lines += _findings(result, group)
     return "\n".join(lines) + "\n"
 
@@ -323,6 +358,19 @@ def build_records(
 # ---------------------------------------------------------------------------- blank or filled in
 
 
+# Signals 8 and 10's tables. A record without raises_question in both was written before they had
+# coach fields, so it can't be told apart from one the coach filled in: it counts as filled in.
+_QUESTION_TABLES = ("ownership_spread", "review_depth")
+_QUESTION_KEYS = (
+    "raises_question",
+    "hypothesis",
+    "would_prove_wrong",
+    "question",
+    "outcome",
+    "explanation",
+)
+
+
 def _coach_values(record: dict) -> list:
     """Every field the coach fills in. Raises KeyError, TypeError or AttributeError when the
     record isn't shaped like one.
@@ -337,6 +385,13 @@ def _coach_values(record: dict) -> list:
             fields["more_than_one_person"],
             fields["covered_in_review"],
         ]
+    for name in _QUESTION_TABLES:
+        table = comprehension[name]
+        raised = table["raises_question"]
+        if not isinstance(raised, bool):
+            raise TypeError(f"raises_question in {name} isn't true or false")
+        if raised or table["status"] == "unknown":
+            values += [table["outcome"], table["explanation"]]
     for finding in record.get("finding", []):
         values += [finding["outcome"], finding["explanation"]]
         if "meets_sharing" in finding or finding.get("status") == "unknown":
@@ -374,8 +429,12 @@ _SCHEMA: dict = {
         "anchor_agent_involved": None,
         "level": None,
         **{layer.lower(): _LAYER_KEYS for layer, _ in COMPREHENSION_LAYERS},
-        "ownership_spread": dict.fromkeys(("status", "areas_with_two_or_more_people", "areas")),
-        "review_depth": dict.fromkeys(("status", "quick_approvals", "reviewed_prs", "quick")),
+        "ownership_spread": dict.fromkeys(
+            ("status", "areas_with_two_or_more_people", "areas", *_QUESTION_KEYS)
+        ),
+        "review_depth": dict.fromkeys(
+            ("status", "quick_approvals", "reviewed_prs", "quick", *_QUESTION_KEYS)
+        ),
     },
     "finding": [
         dict.fromkeys(
