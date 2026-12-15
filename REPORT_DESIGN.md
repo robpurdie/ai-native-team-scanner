@@ -183,8 +183,9 @@ Other questions:
 Also not yet built:
 - Issues assigned to agents
 - GitHub team membership
-- The record of the conversation, which is how a provisional level becomes confirmed and
-  Comprehension is set
+- Reading the conversation record back: the scan writes a record for each team, for the coach
+  to fill in after the conversation, but doesn't read it yet, so no level is confirmed and
+  Comprehension isn't set
 
 ## How this scan works
 
