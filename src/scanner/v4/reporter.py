@@ -4,7 +4,7 @@ question is quoted from thresholds.py, which quotes the docs.
 """
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime
 
 from scanner.v4.areas import ROOT_AREA
@@ -27,6 +27,8 @@ from scanner.v4.models import (
     Level,
     LevelThreshold,
     PrReviewDepth,
+    RecordedOutcome,
+    RecordsRead,
     SignalResult,
     SignalStatus,
     SkeletonAssessment,
@@ -148,11 +150,19 @@ def _level_name(level: Level | None) -> str:
 class _Report:
     """Everything one rendering needs to know about the scan as a whole."""
 
-    def __init__(self, result: SkeletonAssessment):
+    def __init__(self, result: SkeletonAssessment, recorded: RecordsRead | None = None):
         self.result = result
         self.days = (result.window_end - result.window_start).days
         self.titles = result.pr_titles
         self.several = len(result.groups) > 1
+        self.recorded = recorded
+        self._teams = {team.team: team for team in recorded.teams} if recorded else {}
+
+    def recorded_text(self, group: TeamGroup, key: str) -> str:
+        """What the team's conversation record says about one finding, or "" if nothing."""
+        team = self._teams.get(self.team_name(group))
+        found = team.outcomes.get(key) if team else None
+        return _recorded_text(found) if found else ""
 
     def pr(self, number: int) -> str:
         title = display_title(self.titles.get(number, ""))
@@ -212,7 +222,10 @@ class _Block:
         )
         return self
 
-    def render(self, heading: str) -> list:
+    def render(self, heading: str, recorded: str = "") -> list:
+        """The finding's parts. recorded, what the conversation record says, follows the
+        question.
+        """
         return [
             f"{heading} {self.title}",
             "",
@@ -224,6 +237,7 @@ class _Block:
             "",
             f"💬 **Question:** {self.question}",
             "",
+            *([recorded, ""] if recorded else []),
             f"**This team:** {self.team}",
             "",
         ]
@@ -579,7 +593,8 @@ def _comprehension(group: TeamGroup, report: _Report, h: str) -> list:
         "against the team.",
         "",
         f"**What we saw:** {_anchor(group, report)[1]}{_spread(group, report)}"
-        f"{_depth(group, report)}",
+        f"{_inline(report.recorded_text(group, '8'))}{_depth(group, report)}"
+        f"{_inline(report.recorded_text(group, '10'))}",
         "",
         f"**What it might mean:** {_lower_first(COMPREHENSION.hypothesis)}",
         "",
@@ -597,7 +612,11 @@ def _comprehension(group: TeamGroup, report: _Report, h: str) -> list:
     return out
 
 
-def _explore(group: TeamGroup, explore: dict, h: str) -> list:
+def _inline(recorded: str) -> str:
+    return f" {recorded}" if recorded else ""
+
+
+def _explore(group: TeamGroup, explore: dict, h: str, report: _Report) -> list:
     out = [f"{h} 🔍 Questions to explore", ""]
     if not group.enough_data:
         out += [
@@ -612,12 +631,12 @@ def _explore(group: TeamGroup, explore: dict, h: str) -> list:
         if any("unknown" in block.team for block in explore.values()):
             intro += " Unknowns are here too: they count neither for nor against the team."
         out += [intro, ""]
-    for block in explore.values():
-        out += block.render(h + "#")
+    for key, block in explore.items():
+        out += block.render(h + "#", report.recorded_text(group, key))
     return out
 
 
-def _working(working: dict, h: str) -> list:
+def _working(group: TeamGroup, working: dict, h: str, report: _Report) -> list:
     out = [
         f"{h} {SPOTLIGHT_HEADING}",
         "",
@@ -627,8 +646,8 @@ def _working(working: dict, h: str) -> list:
     ]
     if not working:
         out += ["Nothing yet: no signal this version checks meets the bar for Sharing.", ""]
-    for block in working.values():
-        out += block.render(h + "#")
+    for key, block in working.items():
+        out += block.render(h + "#", report.recorded_text(group, key))
     return out
 
 
@@ -638,9 +657,9 @@ def _team_sections(group: TeamGroup, report: _Report) -> list:
     explore, working = _blocks(group, report)
     out += _where_to_start(group, explore, working, report, h)
     out += _comprehension(group, report, h)
-    out += _explore(group, explore, h)
+    out += _explore(group, explore, h, report)
     if group.enough_data:
-        out += _working(working, h)
+        out += _working(group, working, h, report)
     return out
 
 
@@ -1018,6 +1037,142 @@ def _file_patterns(result: SkeletonAssessment) -> list:
     return _details("File patterns used", body + _agent_config_part(result) + _size_part(result))
 
 
+# ---------------------------------------------------------------------------- conversation records
+
+# Characters a coach's text could use to make markdown or HTML: each is shown as typed.
+_MARKUP = set("\\`*_[]<>#|~&")
+
+
+def plain(text: str) -> str:
+    """Text a coach typed, shown as plain text in markdown: runs of whitespace, newlines included,
+    become one space, so it can't start a heading, list or table, and every character that could
+    make markdown or HTML is escaped.
+    """
+    return "".join(f"\\{char}" if char in _MARKUP else char for char in " ".join(text.split()))
+
+
+def _of(one: str, many: str) -> Callable[[dict], str]:
+    """A phrase for "met of total", its noun singular or plural by the total."""
+    return lambda v: f"{with_commas(v['met'])} of {_plural(v['total'], one, many)}"
+
+
+# What each finding's reading counted, in the report's words: the counts it needs, and its phrase.
+_COUNTED: dict[str, tuple[tuple[str, ...], Callable[[dict], str]]] = {
+    "2": (
+        ("met", "total"),
+        lambda v: "checks ran and passed on "
+        + _of(
+            "pull request with declared AI involvement",
+            "pull requests with declared AI involvement",
+        )(v),
+    ),
+    "4": (
+        ("prs", "people"),
+        lambda v: f"agent instructions changed in "
+        f"{_plural(v['prs'], 'pull request', 'pull requests')} by "
+        f"{_plural(v['people'], 'person', 'people')}",
+    ),
+    "5a": (
+        ("met", "total"),
+        lambda v: "checks ran on " + _of("merged pull request", "merged pull requests")(v),
+    ),
+    "6": (
+        ("met", "total"),
+        _of(
+            "merged pull request that changed code also added or changed tests",
+            "merged pull requests that changed code also added or changed tests",
+        ),
+    ),
+    "8": (
+        ("met", "total"),
+        _of(
+            "area of the code with two or more people working on it",
+            "areas of the code with two or more people working on them",
+        ),
+    ),
+    "10": (
+        ("met", "total"),
+        lambda v: f"{_plural(v['met'], 'quick approval', 'quick approvals')} of "
+        f"{_plural(v['total'], 'pull request', 'pull requests')} a person approved",
+    ),
+    "delegation": (
+        ("agent_involved", "merged"),
+        lambda v: f"{with_commas(v['agent_involved'])} of "
+        f"{_plural(v['merged'], 'merged pull request', 'merged pull requests')} with declared AI "
+        "involvement",
+    ),
+    "enough-data": (
+        ("merged",),
+        lambda v: _plural(v["merged"], "merged pull request", "merged pull requests"),
+    ),
+}
+
+
+def _counted(key: str, values: dict) -> str:
+    """What one reading counted, in the report's words, or "" when its counts aren't there."""
+    needed, phrase = _COUNTED[key]
+    if not all(isinstance(values.get(n), int) for n in needed):
+        return ""
+    return phrase(values)
+
+
+def _observed(key: str, values: dict) -> str:
+    """What the scan observed, then or now, in the report's words."""
+    if values.get("status") == "unknown" and key != "delegation":
+        return "an unknown reading"
+    level = values.get("level")
+    level = level.title() if isinstance(level, str) and level != "unknown" else ""
+    counted = _counted(key, values)
+    if counted and level:
+        return f"{counted}, {level}"
+    return counted or level or "a reading without counts"
+
+
+def _recorded_text(found: RecordedOutcome) -> str:
+    """What the conversation record says about one finding, and, when what the scan observes has
+    changed since, what it saw then and sees now.
+    """
+    day = found.recorded_on
+    text = f"**Recorded in conversation ({day:%B} {day.day}, {day.year}):** {found.outcome}."
+    if found.explanation.strip():
+        text += f" {plain(found.explanation)}"
+    if found.changed:
+        text += (
+            f" Recorded when the scan saw {_observed(found.key, found.then)}; it now sees "
+            f"{_observed(found.key, found.now)}."
+        )
+    return text
+
+
+def _conversation_records(recorded: RecordsRead | None) -> list:
+    if recorded is None:
+        return _details(
+            "Conversation records",
+            [
+                "No conversation records were read. To show what a conversation recorded beside "
+                "each finding, give the scan an earlier scan's records folder with --record.",
+            ],
+        )
+    body = [f"Read from the records folder {plain(recorded.folder)}."]
+    if not recorded.files:
+        body[0] += " It held no records."
+    if recorded.teams:
+        body += ["", "Each record and its team:"]
+        body += [f"- {plain(team.file)}: {plain(team.team)}" for team in recorded.teams]
+    if recorded.unmatched_teams or recorded.unmatched_findings:
+        body += ["", "Not matched:"]
+        body += [
+            f"- {plain(file)}: the team {plain(team)}, which this scan didn't find"
+            for file, team in recorded.unmatched_teams
+        ]
+        body += [
+            f"- {plain(file)}: the finding {plain(finding)} for {plain(team)}, which this scan "
+            "didn't produce"
+            for file, team, finding in recorded.unmatched_findings
+        ]
+    return _details("Conversation records", body)
+
+
 def _run_line(ran_at: datetime, commit: str | None, local_changes: bool) -> str:
     """When the scan ran, in ran_at's own time zone (it must have one), and which commit of Aints
     ran it. AM and PM are written here, not by the machine's locale.
@@ -1039,11 +1194,14 @@ def render(
     ran_at: datetime | None = None,
     commit: str | None = None,
     local_changes: bool = False,
+    recorded: RecordsRead | None = None,
 ) -> str:
     """The whole report as markdown. With ran_at, a line under the title says when the scan ran
-    and, given a commit, which version of Aints ran it. The caller reads the clock and git.
+    and, given a commit, which version of Aints ran it. The caller reads the clock and git. With
+    recorded, the conversation records an earlier scan wrote, each outcome is shown beside its
+    finding; nothing else changes.
     """
-    report = _Report(result)
+    report = _Report(result, recorded)
     built = len(COUNTING_SIGNALS) - len(NOT_BUILT_COUNTING)
     callout = (
         "> ⏳ **Everything here is provisional.** Each level and finding is a hypothesis to test "
@@ -1092,4 +1250,5 @@ def render(
     out += _quick_approvals(report)
     out += _how_levels()
     out += _file_patterns(result)
+    out += _conversation_records(recorded)
     return "\n".join(out)
