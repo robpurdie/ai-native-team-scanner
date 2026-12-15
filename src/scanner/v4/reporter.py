@@ -30,9 +30,11 @@ from scanner.v4.models import (
     SignalResult,
     SignalStatus,
     SkeletonAssessment,
+    TeamFinding,
     TeamGroup,
     Threshold,
 )
+from scanner.v4.numbers import with_commas
 from scanner.v4.thresholds import (
     AGENT_CONFIG_MAINTAINED,
     AGENT_CONFIG_ONE_PERSON,
@@ -103,13 +105,8 @@ def _patterns(patterns: Iterable[str]) -> str:
     return ", ".join(f"`{p}`" for p in patterns) if patterns else "none"
 
 
-def _n(number: int) -> str:
-    """A count as the report writes it: 1,000 and up with commas. Never for PR numbers."""
-    return f"{number:,}"
-
-
 def _plural(number: int, one: str, many: str) -> str:
-    return f"{_n(number)} {one if number == 1 else many}"
+    return f"{with_commas(number)} {one if number == 1 else many}"
 
 
 def _lower_first(text: str) -> str:
@@ -164,7 +161,7 @@ class _Report:
     def pr_list(self, numbers: tuple) -> str:
         listed = [self.pr(n) for n in numbers[:MAX_LISTED_PRS]]
         more = len(numbers) - MAX_LISTED_PRS
-        return ", ".join(listed) + (f" and {_n(more)} more" if more > 0 else "")
+        return ", ".join(listed) + (f" and {with_commas(more)} more" if more > 0 else "")
 
     def exceptions(self, numbers: tuple) -> str:
         if not numbers:
@@ -174,9 +171,14 @@ class _Report:
         return f" The exceptions are {self.pr_list(numbers)}."
 
     def team_name(self, group: TeamGroup) -> str:
-        if group.name != NO_DECLARED_OWNER:
-            return group.name
-        return WHOLE_REPOSITORY if self.result.codeowners.status == "missing" else NO_NAMED_OWNER
+        return team_name(self.result, group)
+
+
+def team_name(result: SkeletonAssessment, group: TeamGroup) -> str:
+    """A team's name as the report shows it."""
+    if group.name != NO_DECLARED_OWNER:
+        return group.name
+    return WHOLE_REPOSITORY if result.codeowners.status == "missing" else NO_NAMED_OWNER
 
 
 # ---------------------------------------------------------------------------- signal findings
@@ -233,8 +235,9 @@ def _texts(threshold: Threshold | LevelThreshold) -> tuple:
 
 def _count_phrase(met: int, total: int, the: bool = True) -> str:
     if met == total:
-        return f"all {_n(total)}"
-    return f"{_n(met)} of the {_n(total)}" if the else f"{_n(met)} of {_n(total)}"
+        return f"all {with_commas(total)}"
+    of = "of the" if the else "of"
+    return f"{with_commas(met)} {of} {with_commas(total)}"
 
 
 def _rate_team(signal: SignalResult, threshold: LevelThreshold) -> str:
@@ -321,34 +324,33 @@ def _config_block(signal: SignalResult, report: _Report, title: str) -> _Block:
                 "It changed only those files." if only else "It changed them alongside other work."
             )
         elif only == changes:
-            split = f"All {_n(changes)} changed only those files."
+            split = f"All {with_commas(changes)} changed only those files."
         elif only == 0:
-            split = f"All {_n(changes)} also changed other work."
+            split = f"All {with_commas(changes)} also changed other work."
         else:
             split = (
-                f"{_n(only)} changed only those files; {_n(changes - only)} changed them "
-                "alongside "
-                "other work."
+                f"{with_commas(only)} changed only those files; "
+                f"{with_commas(changes - only)} changed them alongside other work."
             )
         who = {0: "No person wrote or approved them: only agents or bots did."}.get(
             people,
             (
                 "One person wrote or approved all of them."
                 if people == 1
-                else f"{_n(people)} people wrote or approved them."
+                else f"{with_commas(people)} people wrote or approved them."
             ),
         )
         saw = (
             f"{files} changed in {_plural(changes, 'pull request', 'pull requests')}. {split} {who}"
         )
-        by = {0: "no person", 1: "one person"}.get(people, f"{_n(people)} people")
+        by = {0: "no person", 1: "one person"}.get(people, f"{with_commas(people)} people")
         summary = (
             "The files the agents take their instructions from changed in "
             f"{_plural(changes, 'pull request', 'pull requests')}"
             + {
                 0: ", none of them written or approved by a person.",
                 1: ", always written or approved by the same person.",
-            }.get(people, f", written or approved by {_n(people)} people.")
+            }.get(people, f", written or approved by {with_commas(people)} people.")
         )
         if people == 1:
             texts = _texts(AGENT_CONFIG_ONE_PERSON)
@@ -381,8 +383,8 @@ def _config_block(signal: SignalResult, report: _Report, title: str) -> _Block:
 def _delegation_block(group: TeamGroup, report: _Report) -> _Block:
     involved = group.agent_involved_count
     saw = (
-        f"{_n(involved)} of the {_n(group.pr_count)} merged pull requests show declared AI "
-        "involvement, "
+        f"{with_commas(involved)} of the {with_commas(group.pr_count)} merged pull requests "
+        "show declared AI involvement, "
         f"fewer than the {MIN_AGENT_INVOLVED_PRS.value} needed to look at how agent work is "
         "governed. That's unknown, not low: agent work done under a person's own account often "
         "leaves no trace."
@@ -428,6 +430,20 @@ def _blocks(group: TeamGroup, report: _Report) -> tuple:
             threshold.sharing_reading, threshold.healthy_would_prove_wrong
         )
     return explore, working
+
+
+def team_findings(result: SkeletonAssessment, group: TeamGroup) -> list:
+    """A team's findings as the report words them, in the report's order: to explore, then
+    what's working. Only the wording, never what was observed, which can name people.
+    """
+    explore, working = _blocks(group, _Report(result))
+    return [
+        TeamFinding(
+            key, section, block.title, block.hypothesis, block.would_prove_wrong, block.question
+        )
+        for section, blocks in (("explore", explore), ("working", working))
+        for key, block in blocks.items()
+    ]
 
 
 # ---------------------------------------------------------------------------- team sections
@@ -493,12 +509,12 @@ def _spread(group: TeamGroup, report: _Report) -> str:
     if met == 0 and all(len(a.people) == 1 for a in group.areas):
         return (
             f" Every area of the code changed in the {days} days had one person working on it: "
-            f"none of the {_n(total)} areas had two or more."
+            f"none of the {with_commas(total)} areas had two or more."
         )
     if met == 0:
         return (
-            f" None of the {_n(total)} areas of the code changed in the {days} days had two or "
-            "more people working on it."
+            f" None of the {with_commas(total)} areas of the code changed in the {days} days had "
+            "two or more people working on it."
         )
     count = _upper_first(_count_phrase(met, total))
     return (
@@ -535,16 +551,18 @@ def _depth(group: TeamGroup, report: _Report) -> str:
         return f" The one pull request a person approved {was}: {QUICK_APPROVAL}."
     if met == 0:
         return (
-            f" None of the {_n(total)} pull requests a person approved was a quick approval: "
-            f"{QUICK_APPROVAL}."
+            f" None of the {with_commas(total)} pull requests a person approved was a quick "
+            f"approval: {QUICK_APPROVAL}."
         )
     if met == total:
         return (
-            f" All {_n(total)} pull requests a person approved were quick approvals: "
+            f" All {with_commas(total)} pull requests a person approved were quick approvals: "
             f"{QUICK_APPROVAL}."
         )
-    were = "1 was a quick approval" if met == 1 else f"{_n(met)} were quick approvals"
-    return f" Of the {_n(total)} pull requests a person approved, {were}: {QUICK_APPROVAL}."
+    were = "1 was a quick approval" if met == 1 else f"{with_commas(met)} were quick approvals"
+    return (
+        f" Of the {with_commas(total)} pull requests a person approved, {were}: {QUICK_APPROVAL}."
+    )
 
 
 def _comprehension(group: TeamGroup, report: _Report, h: str) -> list:
@@ -670,7 +688,7 @@ def _counts(report: _Report) -> str:
         return f"No merged pull requests in the {report.days} days."
     text = (
         f"{_plural(merged, 'merged pull request', 'merged pull requests')}, "
-        f"{_n(result.agent_involved_pr_count)} of them with declared AI involvement."
+        f"{with_commas(result.agent_involved_pr_count)} of them with declared AI involvement."
     )
     people = result.people
     if not people:
@@ -678,12 +696,12 @@ def _counts(report: _Report) -> str:
     elif len(people) == 1:
         text += f" One person ({_names(people)}) wrote or reviewed all of them"
     else:
-        text += f" {_n(len(people))} people ({_names(people)}) wrote or reviewed them"
+        text += f" {with_commas(len(people))} people ({_names(people)}) wrote or reviewed them"
     agents = result.agents
     if len(agents) == 1:
         text += f", working with one agent account ({_names(agents)})"
     elif agents:
-        text += f", working with {_n(len(agents))} agent accounts ({_names(agents)})"
+        text += f", working with {with_commas(len(agents))} agent accounts ({_names(agents)})"
     return text + "."
 
 
@@ -873,8 +891,8 @@ def _depth_list(title: str, readings: tuple, report: _Report) -> list:
     shown = [_depth_line(r, report) for r in readings[:MAX_LISTED_PRS]]
     more = len(readings) - MAX_LISTED_PRS
     if more > 0:
-        shown.append(f"  - and {_n(more)} more")
-    return [f"- {title} ({_n(len(readings))}):"] + shown
+        shown.append(f"  - and {with_commas(more)} more")
+    return [f"- {title} ({with_commas(len(readings))}):"] + shown
 
 
 def _quick_approvals(report: _Report) -> list:

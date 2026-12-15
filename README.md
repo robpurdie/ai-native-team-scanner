@@ -115,7 +115,7 @@ Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice 
 | One repository = one team | Work grouped by owning team, from CODEOWNERS | Built |
 | *(new)* | Work grouped by GitHub team membership | Designed |
 | *(new)* | System findings reported separately from team findings | Designed |
-| *(new)* | Findings reported as labeled hypotheses; levels provisional until the conversation, recorded as confirmed, revised or disproved | Designed |
+| *(new)* | Findings reported as labeled hypotheses; levels provisional until the conversation, recorded as confirmed, revised or disproved | Designed (the preview writes a pre-filled conversation record for each team; reading it back isn't built yet) |
 | *(new)* | A report that opens with each team's level and where to start the conversation, chosen by a fixed rule: Comprehension first, then one thing to explore, then one practice that's working, asked about with a spotlight question ([METHODOLOGY.md](METHODOLOGY.md#where-to-start-the-conversation)) | Built |
 
 *Designed* means decided and documented, not yet in the scanner. *Built* means implemented and tested in the v4 preview (`python -m scanner.v4`); the main scanner still runs the v3 signals. Items move to *Built* only when they're fully implemented and tested.
@@ -156,6 +156,8 @@ The v4 preview runs alongside v3. Its report, laid out in [REPORT_DESIGN.md](REP
 export GITHUB_TOKEN=your_token_here   # or GH_TOKEN; v4 never reads .env
 python3 -m scanner.v4 owner/repo --config aints.toml --report results/v4.md
 ```
+
+With `--report`, the scan also writes a pre-filled conversation record for each team, one TOML file per team in a folder named after the report (`results/v4-records/` for `results/v4.md`). After the conversation, the coach fills in each finding's outcome, the Comprehension questions and whether the level is confirmed or changed ([METHODOLOGY.md](METHODOLOGY.md#closing-the-loop-the-conversation-record)). Records are about real teams, so keep them in your organization's private repository, never in this one. The scan won't overwrite a record that's been filled in, or that holds anything it didn't write, such as a coach's own comments or notes. This version writes records but doesn't read them back yet.
 
 `aints.toml` lists the accounts that aren't people: `agent_accounts` (agents work under them, so their PRs count as agent-involved) and `machine_accounts` (other automation). It can also add `test_patterns`: gitignore-style patterns for test files the built-in ones miss, which signal 6 uses; and `agent_config_patterns`: paths of agent instructions and settings the built-in ones miss, which signal 4 uses. The report lists every pattern it looked for. This repository's own [aints.toml](aints.toml) lists its agent account.
 

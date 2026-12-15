@@ -109,8 +109,8 @@ NOT_YET_CHECKED = [
     "Signal 12: Rework of agent changes",
     "Signal 13: Intent written down",
     "System signals S1 to S4",
-    "The record of the conversation with the team, which is how a provisional level is "
-    "confirmed or changed",
+    "Reading back the record of the conversation with the team, which is how a provisional "
+    "level is confirmed or changed (records are written, not yet read)",
 ]
 
 # The counting signals this version doesn't check yet.
@@ -134,8 +134,9 @@ NOT_YET_CHECKED_GROUPS = (
         (
             "Issues assigned to agents",
             "GitHub team membership",
-            "The record of the conversation, which is how a provisional level becomes confirmed "
-            "and Comprehension is set",
+            "Reading the conversation record back: the scan writes a record for each team, for "
+            "the coach to fill in after the conversation, but doesn't read it yet, so no level is "
+            "confirmed and Comprehension isn't set",
         ),
     ),
 )

@@ -429,6 +429,20 @@ class StartingPoint:
     key: str = ""
 
 
+@dataclass(frozen=True)
+class TeamFinding:
+    """One of a team's findings as the report words it, without what was observed, which can name
+    people. key: the signal's key, "delegation" or "enough-data". section: "explore" or "working".
+    """
+
+    key: str
+    section: str
+    title: str
+    hypothesis: str
+    would_prove_wrong: str
+    question: str
+
+
 @dataclass
 class TeamGroup:
     """The merged PRs owned by one team (or no declared owner) in the window."""
