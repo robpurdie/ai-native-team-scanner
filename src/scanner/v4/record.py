@@ -9,7 +9,7 @@ values (statuses, levels, counts and PR numbers), never the report's text, which
 Only `repository` and `team` can name an account, because they say which team the record is for.
 
 The TOML is written by hand so that every field the coach fills in carries a comment listing its
-allowed values. Reading records back is not built yet.
+allowed values. Reading records back is record_read.py's.
 """
 
 import re
@@ -46,7 +46,7 @@ _HEADER = (
     "# Only `repository` and `team` can name an account, because they say which team the record "
     "is for.",
     "# Keep records in your organization's private repository, never in Aints' own.",
-    "# This version of Aints writes records but doesn't read them back yet.",
+    "# Give this folder to the next scan with --record.",
 )
 
 # The control characters TOML has a short escape for; every other one is written as \uXXXX.
