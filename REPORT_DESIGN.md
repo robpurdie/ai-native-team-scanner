@@ -50,10 +50,13 @@ To be confirmed in conversation. The scan never sets it, and until then it count
 for nor against the team.
 
 **What we saw:** the most recent change an agent helped write is #51 (Comprehension as a
-third dimension). Every area of the code changed in the 90 days had one person working on
-it: none of the 8 areas had two or more. Of the 18 pull requests a person approved, 9 were
-quick approvals: 200 lines or more, approved within 10 minutes of the last change, with no
-comments from people.
+third dimension).
+
+**People per area:** Every area of the code changed in the 90 days had one person working on
+it: none of the 8 areas had two or more.
+
+**Quick approvals:** Of the 18 pull requests a person approved, 9 were quick approvals: 200
+lines or more, approved within 10 minutes of the last change, with no comments from people.
 
 **What it might mean:** a repository can't show understanding, only the conditions for it.
 Where agents write the code, part of a change may be understood by only one person, or only

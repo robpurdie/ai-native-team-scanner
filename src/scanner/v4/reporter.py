@@ -4,7 +4,7 @@ question is quoted from thresholds.py, which quotes the docs.
 """
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from datetime import datetime
 
 from scanner.v4.areas import ROOT_AREA
@@ -162,7 +162,7 @@ class _Report:
         """What the team's conversation record says about one finding, or "" if nothing."""
         team = self._teams.get(self.team_name(group))
         found = team.outcomes.get(key) if team else None
-        return _recorded_text(found) if found else ""
+        return recorded_line(found) if found else ""
 
     def pr(self, number: int) -> str:
         title = display_title(self.titles.get(number, ""))
@@ -592,10 +592,10 @@ def _comprehension(group: TeamGroup, report: _Report, h: str) -> list:
         f"{TO_BE_CONFIRMED}. The scan never sets it, and until then it counts neither for nor "
         "against the team.",
         "",
-        f"**What we saw:** {_anchor(group, report)[1]}{_spread(group, report)}"
-        f"{_inline(report.recorded_text(group, '8'))}{_depth(group, report)}"
-        f"{_inline(report.recorded_text(group, '10'))}",
+        f"**What we saw:** {_anchor(group, report)[1]}",
         "",
+        *_signal_paragraph(SPREAD_LEAD, _spread(group, report), report.recorded_text(group, "8")),
+        *_signal_paragraph(DEPTH_LEAD, _depth(group, report), report.recorded_text(group, "10")),
         f"**What it might mean:** {_lower_first(COMPREHENSION.hypothesis)}",
         "",
         f"**What would prove it wrong:** {_lower_first(wrong)}",
@@ -612,8 +612,18 @@ def _comprehension(group: TeamGroup, report: _Report, h: str) -> list:
     return out
 
 
-def _inline(recorded: str) -> str:
-    return f" {recorded}" if recorded else ""
+# The lead-ins of signals 8 and 10's paragraphs in What we saw, so a reader can tell them apart.
+SPREAD_LEAD = "**People per area:**"
+DEPTH_LEAD = "**Quick approvals:**"
+
+
+def _signal_paragraph(lead: str, reading: str, recorded: str) -> list:
+    """Signal 8 or 10's reading as its own paragraph, and what the conversation record says about
+    it on its own line, or nothing when the signal has no reading.
+    """
+    if not reading:
+        return []
+    return [f"{lead} {reading.strip()}", "", *([recorded, ""] if recorded else [])]
 
 
 def _explore(group: TeamGroup, explore: dict, h: str, report: _Report) -> list:
@@ -1051,96 +1061,50 @@ def plain(text: str) -> str:
     return "".join(f"\\{char}" if char in _MARKUP else char for char in " ".join(text.split()))
 
 
-def _of(one: str, many: str) -> Callable[[dict], str]:
-    """A phrase for "met of total", its noun singular or plural by the total."""
-    return lambda v: f"{with_commas(v['met'])} of {_plural(v['total'], one, many)}"
+def _then(values: dict) -> str:
+    """What the scan concluded when the record was written, after "Recorded when the scan"."""
+    if values.get("status") == "unknown":
+        return "couldn't assess this"
+    level = _level_word(values)
+    return f"read this as {level}" if level else "could assess this"
 
 
-# What each finding's reading counted, in the report's words: the counts it needs, and its phrase.
-_COUNTED: dict[str, tuple[tuple[str, ...], Callable[[dict], str]]] = {
-    "2": (
-        ("met", "total"),
-        lambda v: "checks ran and passed on "
-        + _of(
-            "pull request with declared AI involvement",
-            "pull requests with declared AI involvement",
-        )(v),
-    ),
-    "4": (
-        ("prs", "people"),
-        lambda v: f"agent instructions changed in "
-        f"{_plural(v['prs'], 'pull request', 'pull requests')} by "
-        f"{_plural(v['people'], 'person', 'people')}",
-    ),
-    "5a": (
-        ("met", "total"),
-        lambda v: "checks ran on " + _of("merged pull request", "merged pull requests")(v),
-    ),
-    "6": (
-        ("met", "total"),
-        _of(
-            "merged pull request that changed code also added or changed tests",
-            "merged pull requests that changed code also added or changed tests",
-        ),
-    ),
-    "8": (
-        ("met", "total"),
-        _of(
-            "area of the code with two or more people working on it",
-            "areas of the code with two or more people working on them",
-        ),
-    ),
-    "10": (
-        ("met", "total"),
-        lambda v: f"{_plural(v['met'], 'quick approval', 'quick approvals')} of "
-        f"{_plural(v['total'], 'pull request', 'pull requests')} a person approved",
-    ),
-    "delegation": (
-        ("agent_involved", "merged"),
-        lambda v: f"{with_commas(v['agent_involved'])} of "
-        f"{_plural(v['merged'], 'merged pull request', 'merged pull requests')} with declared AI "
-        "involvement",
-    ),
-    "enough-data": (
-        ("merged",),
-        lambda v: _plural(v["merged"], "merged pull request", "merged pull requests"),
-    ),
-}
+def _now(values: dict) -> str:
+    """What the scan concludes now, after "it now"."""
+    if values.get("status") == "unknown":
+        return "can't assess it"
+    level = _level_word(values)
+    return f"reads it as {level}" if level else "can"
 
 
-def _counted(key: str, values: dict) -> str:
-    """What one reading counted, in the report's words, or "" when its counts aren't there."""
-    needed, phrase = _COUNTED[key]
-    if not all(isinstance(values.get(n), int) for n in needed):
-        return ""
-    return phrase(values)
-
-
-def _observed(key: str, values: dict) -> str:
-    """What the scan observed, then or now, in the report's words."""
-    if values.get("status") == "unknown" and key != "delegation":
-        return "an unknown reading"
+def _level_word(values: dict) -> str:
     level = values.get("level")
-    level = level.title() if isinstance(level, str) and level != "unknown" else ""
-    counted = _counted(key, values)
-    if counted and level:
-        return f"{counted}, {level}"
-    return counted or level or "a reading without counts"
+    return level.title() if isinstance(level, str) and level not in ("", "unknown") else ""
 
 
-def _recorded_text(found: RecordedOutcome) -> str:
-    """What the conversation record says about one finding, and, when what the scan observes has
-    changed since, what it saw then and sees now.
+def _what_changed(found: RecordedOutcome) -> str:
+    """What the scan concluded then and concludes now, in those terms: the status or level, or,
+    for signals 8 and 10, whether the signal raised its question.
+    """
+    then, now = found.then, found.now
+    if then.get("status") != now.get("status") or then.get("level") != now.get("level"):
+        return f"Recorded when the scan {_then(then)}; it now {_now(now)}."
+    if then.get("raises_question"):
+        return "Recorded when this raised its question; it no longer does."
+    return "Recorded when this didn't raise its question; it now does."
+
+
+def recorded_line(found: RecordedOutcome) -> str:
+    """What the conversation record says about one finding, and, only when what the scan
+    concludes has changed since, what it concluded then and concludes now. Counts alone never
+    show it: the finding already gives the current counts.
     """
     day = found.recorded_on
     text = f"**Recorded in conversation ({day:%B} {day.day}, {day.year}):** {found.outcome}."
     if found.explanation.strip():
         text += f" {plain(found.explanation)}"
     if found.changed:
-        text += (
-            f" Recorded when the scan saw {_observed(found.key, found.then)}; it now sees "
-            f"{_observed(found.key, found.now)}."
-        )
+        text += f" {_what_changed(found)}"
     return text
 
 

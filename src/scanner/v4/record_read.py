@@ -6,8 +6,11 @@ scan, naming the file and the problem. A record for a team this scan doesn't fin
 doesn't produce, isn't an error: it's listed in the report.
 
 What the scan observed when the record was written is compared with what it observes now, using
-the record this scan would write, so both sides are the same plain values. Only status, level and
-counts are compared, never lists of PR numbers, which change with every merged PR.
+the record this scan would write, so both sides are the same plain values. Only what the scan
+concludes is compared: a finding's status and level, and whether signal 8 or 10 raised its
+question. Counts never are: the finding already gives the current ones, and a recorded finding is
+raised again only when what Aints concludes changes (METHODOLOGY.md, "How the next scan uses the
+record").
 """
 
 import tomllib
@@ -28,15 +31,9 @@ UNDERSTOOD_BY = ("people", "agents", "written artifacts")
 # Signals 8 and 10's tables in a record, by the report's key.
 SIGNAL_TABLES = {"8": "ownership_spread", "10": "review_depth"}
 
-# What's compared between then and now. Signals 8 and 10 name their counts for what they count;
-# they're compared as met and total.
-_COMPARED = ("status", "level", "met", "total", "people", "agent_involved", "merged")
-_RENAMED = {
-    "areas_with_two_or_more_people": "met",
-    "areas": "total",
-    "quick_approvals": "met",
-    "reviewed_prs": "total",
-}
+# What's compared between then and now: what the scan concludes, never its counts.
+_COMPARED = ("status", "level")
+_COMPARED_8_10 = ("status", "raises_question")
 
 
 class RecordError(ValueError):
@@ -203,14 +200,23 @@ class _Record:
 # ---------------------------------------------------------------------------- then and now
 
 
-def _observed(table: dict) -> dict:
-    """What the scan observed, as compared: status, level and counts, never lists of PRs."""
-    values = {_RENAMED.get(key, key): value for key, value in table.items()}
-    out = {key: values[key] for key in _COMPARED if key in values}
-    prs = table.get("prs")
-    if isinstance(prs, list):
-        out["prs"] = len(prs)
-    return out
+def _observed(key: str, table: dict) -> dict:
+    """What the scan concluded, as compared: a finding's status and level, or signal 8 or 10's
+    status and whether it raised its question. Never counts or lists of PRs.
+    """
+    compared = _COMPARED_8_10 if key in SIGNAL_TABLES else _COMPARED
+    return {name: table[name] for name in compared if name in table}
+
+
+def _changed(key: str, then: dict, now: dict) -> bool:
+    """Whether what the scan concludes has changed. A signal 8 or 10 table written before
+    raises_question existed is compared on its status only.
+    """
+    if key in SIGNAL_TABLES:
+        if then.get("status") != now.get("status"):
+            return True
+        return "raises_question" in then and then["raises_question"] != now.get("raises_question")
+    return any(then.get(name) != now.get(name) for name in _COMPARED)
 
 
 def _key(finding_id: str) -> str:
@@ -223,7 +229,7 @@ def _key(finding_id: str) -> str:
 
 def _outcome(key: str, recorded_on: date, found: tuple, now: dict) -> RecordedOutcome:
     outcome, explanation, table = found
-    then_values, now_values = _observed(table), _observed(now)
+    then_values, now_values = _observed(key, table), _observed(key, now)
     return RecordedOutcome(
         key=key,
         outcome=outcome,
@@ -231,7 +237,7 @@ def _outcome(key: str, recorded_on: date, found: tuple, now: dict) -> RecordedOu
         recorded_on=recorded_on,
         then=then_values,
         now=now_values,
-        changed=then_values != now_values,
+        changed=_changed(key, then_values, now_values),
     )
 
 

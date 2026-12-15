@@ -147,8 +147,10 @@ def mix(quick, slow, start=1):
 
 
 def comprehension_saw(text):
+    """Signal 10's paragraph in Comprehension's What we saw."""
     section = text.split("## 🧠 Comprehension")[1].split("\n## ")[0]
-    return next(line for line in section.splitlines() if line.startswith("**What we saw:**"))
+    lead = "**Quick approvals:**"
+    return next(line for line in section.splitlines() if line.startswith(lead))
 
 
 QUICK_BLOCK = "<summary>Quick approvals (signal 10)</summary>"
