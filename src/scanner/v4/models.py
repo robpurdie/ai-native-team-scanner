@@ -499,9 +499,9 @@ class SkeletonAssessment:
 @dataclass(frozen=True)
 class RecordedOutcome:
     """What a conversation record says about one finding, or signal 8 or 10 (decision 33), and
-    what the scan observed when the record was written (then) and now. Then and now hold only
-    status, level and counts, never lists of PRs: status, level, met, total, and for signal 4
-    prs (how many) and people, or for delegation and enough-data agent_involved and merged.
+    what the scan concluded when the record was written (then) and now. Then and now hold only
+    what's compared, never counts: a finding's status and level, or signal 8 or 10's status and
+    raises_question. changed is true only when one of those differs.
     """
 
     key: str  # the report's key: "2", "4", "5a", "6", "8", "10", "delegation" or "enough-data"
@@ -510,7 +510,7 @@ class RecordedOutcome:
     recorded_on: date  # the record's ran_at
     then: dict = field(default_factory=dict)
     now: dict = field(default_factory=dict)
-    changed: bool = False  # then and now differ
+    changed: bool = False  # what the scan concludes has changed
 
 
 @dataclass(frozen=True)
