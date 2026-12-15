@@ -3,6 +3,7 @@ its finding. A record that can't be used stops the scan, and nothing is written.
 scan writes stay blank. Never the network.
 """
 
+import tomllib
 from unittest.mock import Mock
 
 import pytest
@@ -47,6 +48,14 @@ def earlier(tmp_path):
     return folder
 
 
+def recorded_day(path) -> str:
+    """The day a record says it was written, from its own ran_at, as the report spells it. The
+    scan writes ran_at in the machine's time zone, so the day depends on where the test runs.
+    """
+    day = tomllib.loads(path.read_text(encoding="utf-8"))["ran_at"].date()
+    return f"{day:%B} {day.day}, {day.year}"
+
+
 def files(folder):
     return {p.name: p.read_text(encoding="utf-8") for p in sorted(folder.rglob("*")) if p.is_file()}
 
@@ -56,9 +65,9 @@ class TestReadsRecords:
         assert run("--record", str(earlier)) == 0
         out = capsys.readouterr().out
         assert (
-            f"{RECORDED} (December 11, 2026):** revised. Most of its work is in another repo."
-            in out
-        )
+            f"{RECORDED} ({recorded_day(earlier / 'example-org-platform.toml')}):** revised. "
+            "Most of its work is in another repo."
+        ) in out
         assert f"Read from the records folder {plain(str(earlier))}." in out
 
     def test_shows_outcomes_in_the_saved_report(self, earlier, tmp_path):
