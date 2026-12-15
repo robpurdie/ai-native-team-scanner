@@ -347,8 +347,19 @@ class TestComprehensionInTheReport:
             )
 
     def comprehension_saw(self, pulls):
+        """Signal 8's paragraph, then signal 10's, from Comprehension's What we saw, without their
+        lead-ins, joined by a space.
+        """
         section = report(pulls).split("## 🧠 Comprehension")[1].split("\n## ")[0]
-        return next(line for line in section.splitlines() if line.startswith("**What we saw:**"))
+        leads = ("**People per area:** ", "**Quick approvals:** ")
+        paragraphs = [
+            line.removeprefix(lead)
+            for lead in leads
+            for line in section.splitlines()
+            if line.startswith(lead)
+        ]
+        assert len(paragraphs) == 2
+        return " ".join(paragraphs)
 
     def test_comprehension_says_what_signal_8_found(self):
         pulls = [pr(i, "alice", files=(f"a{i}/x.py",), reviews=()) for i in range(1, 11)]

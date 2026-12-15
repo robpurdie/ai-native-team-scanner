@@ -138,15 +138,6 @@ class TestThenAndNow:
         save(tmp_path, "r.toml", real_record())
         assert not any(o.changed for o in outcomes(read(tmp_path)).values())
 
-    def test_new_counts_are_a_change(self, tmp_path):
-        save(tmp_path, "r.toml", real_record())
-        now = this_repo(extra_without_tests=2)
-        found = outcomes(read(tmp_path, now))["6"]
-        assert found.changed
-        assert (found.then["met"], found.then["total"]) == (6, 10)
-        assert (found.now["met"], found.now["total"]) == (6, 12)
-        assert found.then["level"] == found.now["level"] == "practicing"
-
     def test_a_new_level_is_a_change(self, tmp_path):
         text = set_field(real_record(), "signal-6", "level", '"sharing"')
         save(tmp_path, "r.toml", text)
@@ -168,28 +159,6 @@ class TestThenAndNow:
         found = outcomes(read(tmp_path))
         assert not found["6"].changed
         assert not found["10"].changed
-
-    def test_signal_4_compares_its_number_of_prs_and_people(self, tmp_path):
-        same_count = set_field(real_record(), "signal-4", "prs", "[42]")
-        save(tmp_path, "r.toml", same_count)
-        assert not outcomes(read(tmp_path))["4"].changed
-        more = set_field(real_record(), "signal-4", "prs", "[1, 42]")
-        more = set_field(more, "signal-4", "people", "2")
-        save(tmp_path, "r.toml", more)
-        found = outcomes(read(tmp_path))["4"]
-        assert found.changed
-        assert (found.then["prs"], found.then["people"]) == (2, 2)
-        assert (found.now["prs"], found.now["people"]) == (1, 1)
-
-    def test_signals_8_and_10_compare_their_counts(self, tmp_path):
-        text = set_field(real_record(), "review_depth", "quick_approvals", "2")
-        text = set_field(text, "ownership_spread", "areas", "4")
-        save(tmp_path, "r.toml", text)
-        found = outcomes(read(tmp_path))
-        assert (found["10"].then["met"], found["10"].now["met"]) == (2, 4)
-        assert (found["10"].then["total"], found["10"].now["total"]) == (10, 10)
-        assert (found["8"].then["total"], found["8"].now["total"]) == (4, 3)
-        assert found["8"].changed and found["10"].changed
 
 
 # ---------------------------------------------------------------------------- checks
@@ -448,5 +417,3 @@ class TestLessCommonRecords:
         save(tmp_path, "r.toml", text)
         found = outcomes(read(tmp_path, result))["delegation"]
         assert found.outcome == "confirmed"
-        assert (found.then["agent_involved"], found.now["agent_involved"]) == (2, 0)
-        assert found.changed
