@@ -183,9 +183,8 @@ Other questions:
 Also not yet built:
 - Issues assigned to agents
 - GitHub team membership
-- Reading the conversation record back: the scan writes a record for each team, for the coach
-  to fill in after the conversation, but doesn't read it yet, so no level is confirmed and
-  Comprehension isn't set
+- Using the conversation record to change levels: the scan reads records back and shows each
+  outcome beside its finding, but doesn't yet change a level or set Comprehension
 
 ## How this scan works
 
@@ -266,5 +265,13 @@ level shown is Practicing.
 
 Add your own as `test_patterns`, `agent_config_patterns` or `size_excluded_patterns` in the
 configuration.
+
+</details>
+
+<details>
+<summary>Conversation records</summary>
+
+No conversation records were read. To show what a conversation recorded beside each finding,
+give the scan an earlier scan's records folder with --record.
 
 </details>
