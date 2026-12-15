@@ -205,7 +205,9 @@ def _comprehension(group: TeamGroup) -> list:
         ]
         reviewed = f"#{anchor.number}"
     else:
-        lines.append("# No merged pull request in the window to anchor the conversation.")
+        # On the table's own line, not a line of its own: a full-line comment the scan stops
+        # writing would read as the coach's note on the next run (can_overwrite).
+        lines[-1] += "  # no merged pull request in the window to anchor the conversation"
         reviewed = "the change discussed"
     lines += [
         "# For the coach:",
@@ -351,3 +353,81 @@ def is_blank(text: str) -> bool:
     except (tomllib.TOMLDecodeError, KeyError, TypeError, AttributeError):
         return False
     return all(isinstance(value, str) and value == "" for value in values)
+
+
+# Every key a scan can write, table by table, so that any other key is the coach's. A table is a
+# dict of its keys; "finding" is a list of tables, each with the keys below.
+_LAYER_KEYS = {"understood_by": None, "more_than_one_person": None, "covered_in_review": None}
+_SCHEMA: dict = {
+    "format_version": None,
+    "recorded_by": None,
+    "repository": None,
+    "team": None,
+    "window_start": None,
+    "window_end": None,
+    "ran_at": None,
+    "aints_commit": None,
+    "aints_local_changes": None,
+    "level": dict.fromkeys(("overall", "delegation", "engineering", "outcome", "changed_to")),
+    "comprehension": {
+        "anchor_pr": None,
+        "anchor_agent_involved": None,
+        "level": None,
+        **{layer.lower(): _LAYER_KEYS for layer, _ in COMPREHENSION_LAYERS},
+        "ownership_spread": dict.fromkeys(("status", "areas_with_two_or_more_people", "areas")),
+        "review_depth": dict.fromkeys(("status", "quick_approvals", "reviewed_prs", "quick")),
+    },
+    "finding": [
+        dict.fromkeys(
+            (
+                "id",
+                "section",
+                "title",
+                "hypothesis",
+                "would_prove_wrong",
+                "question",
+                "status",
+                "level",
+                "met",
+                "total",
+                "not_met",
+                "prs",
+                "people",
+                "agent_involved",
+                "merged",
+                "outcome",
+                "meets_sharing",
+                "explanation",
+            )
+        )
+    ],
+}
+
+
+def _only_known_keys(data: object, schema: object) -> bool:
+    """Whether data holds only keys the scan writes, each shaped as the scan writes it."""
+    if isinstance(schema, dict):
+        return isinstance(data, dict) and all(
+            key in schema and _only_known_keys(value, schema[key]) for key, value in data.items()
+        )
+    if isinstance(schema, list):
+        return isinstance(data, list) and all(_only_known_keys(item, schema[0]) for item in data)
+    return not isinstance(data, (dict, list)) or all(
+        not isinstance(item, (dict, list)) for item in data
+    )
+
+
+def _comment_lines(text: str) -> set:
+    return {line.strip() for line in text.splitlines() if line.strip().startswith("#")}
+
+
+def can_overwrite(existing: str, fresh: str) -> bool:
+    """Whether a record already on disk may be replaced by the one the scan is about to write for
+    the same team. Only if nothing in it is the coach's: every coach field blank (is_blank), no
+    key the scan doesn't write, and no full-line comment that isn't in the fresh record.
+    """
+    if not is_blank(existing):
+        return False
+    if not _comment_lines(existing) <= _comment_lines(fresh):
+        return False
+    return _only_known_keys(tomllib.loads(existing), _SCHEMA)
