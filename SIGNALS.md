@@ -406,7 +406,7 @@ conversation, not by this threshold.
 ## Comprehension
 
 Comprehension is the third dimension: whether the team still understands and owns what it ships
-(decision 32). It has three layers:
+(decisions 32 and 34). It has three layers:
 
 - **Intent:** why the change was made: its goals, constraints and rationale.
 - **Behavior:** what a change does, when it fails, and what its tests prove.
@@ -415,10 +415,9 @@ Comprehension is the third dimension: whether the team still understands and own
 A repository can't show understanding; that lives in people. It can show the conditions for it,
 and warning signs that it's missing. So **these signals never count toward a level, and the
 scanner never sets a Comprehension level**: it stays unknown until the conversation. There, the
-coach takes a recent agent-written change and, for each layer, asks who understands it (people,
-agents, written artifacts) and whether more than one person understands it. How the coach records
-the level is
-in [METHODOLOGY.md](METHODOLOGY.md#comprehension).
+coach takes a recent agent-written change and, for each layer, asks whether whoever directed or
+approved it understands it, and how many people on the team do. Only people's understanding
+counts. How the coach records the level is in [METHODOLOGY.md](METHODOLOGY.md#comprehension).
 
 ### 8. Ownership spread
 
@@ -515,9 +514,9 @@ in [METHODOLOGY.md](METHODOLOGY.md#comprehension).
   when they were accepted.
 - **Evidence:** agents produce code faster than people can understand it, and the gap can grow
   unnoticed. This gap is sometimes called *comprehension debt* (see [VISION.md](VISION.md)).
-  Over time, this signal also tests an assumption in decision 32: if changes approved on review
-  of behavior alone are reworked no more often than changes whose code was reviewed, that
-  weakens the case for implementation-level comprehension. GitHub can't tell which layer a
+  Over time, this signal also tests decision 34: if changes approved on review of behavior alone
+  are reworked no more often than changes whose implementation a person understood, requiring
+  implementation for Sharing is stricter than ownership needs. GitHub can't tell which layer a
   review covered, so that comparison comes from the conversation records, which do (see
   [METHODOLOGY.md](METHODOLOGY.md#calibrating-the-model)).
 - **What would prove it wrong:** rework that was planned, such as a quick first version replaced on

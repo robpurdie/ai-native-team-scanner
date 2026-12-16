@@ -123,12 +123,13 @@ class TestTheComprehensionText:
 
     def test_question_asks_about_each_layer_and_who_understands_it(self):
         question = COMPREHENSION.question
+        # Decision 34: the layers are asked about one by one in the report's table; the question
+        # asks whether whoever directed or approved the change understands each, and how many
+        # people do.
         for words in (
-            "Intent",
-            "Behavior",
-            "Implementation",
-            "who understands it",
-            "more than one",
+            "For each layer",
+            "whoever directed or approved the change",
+            "how many people on the team",
         ):
             assert words in question
 

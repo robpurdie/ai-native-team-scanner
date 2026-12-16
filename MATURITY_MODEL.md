@@ -68,9 +68,12 @@ understands how the code does it. So Comprehension has three layers:
 - **Implementation:** how the code does it.
 
 The question is no longer whether every person understands every line, a standard few teams met
-before AI. It's where each layer lives, and whether that holds up. An AI's understanding
-is real, but we assume it's fragile in three ways: it isn't kept between sessions, it may share
-blind spots with the agent that wrote the code, and someone has to check it.
+before AI. It's whether whoever directed or approved a change understands why it was made and
+what it does, and how many people on the team understand each layer. Only people's understanding
+counts toward Comprehension. An AI's understanding is real, but it belongs to how the team
+delegates and verifies its work (decision 34). A person understands implementation when they can
+explain how the code does what it does, and what would break if it changed. That doesn't mean
+they wrote it or read every line, and an AI can help them get there.
 
 A repository can't show understanding; that lives in people. It can show the conditions for it,
 and the warning signs that it's missing: how ownership is spread among people, changes small
@@ -83,8 +86,8 @@ So **the scanner never sets a Comprehension level.** Its signals raise questions
 Comprehension stays unknown until the conversation. The coach takes a recent agent-written
 change and, for each layer, asks:
 
-- **Who understands it?** People, agents, written artifacts, or some mix.
-- **Does more than one person understand it?**
+- **Does whoever directed or approved it understand it?**
+- **How many people on the team do?**
 
 ## The Three Levels
 
@@ -99,7 +102,8 @@ numbered: numbers turn roles into a ladder and invite averaging.
   (reported as unknown, not low)
 - **Engineering:** discipline lives mostly in intentions and documents rather than tooling;
   tests and checks are partial or optional
-- **Comprehension:** at least one layer isn't understood by anyone the team can point to
+- **Comprehension:** whoever directed or approved the change doesn't understand its intent or
+  its behavior
 - **Where a coach's help fits:** support. Check the system first: teams often explore because
   something around them, such as tooling access, admin settings or release rules, holds
   them back.
@@ -113,8 +117,8 @@ dimension.**
   over time, or across areas of the code
 - **Engineering:** some discipline is enforced by tooling; tests usually accompany changes;
   context exists but isn't always kept current
-- **Comprehension:** every layer is understood, but at least one only by a single person, or
-  only by an AI
+- **Comprehension:** whoever directed or approved the change understands its intent and
+  behavior. Implementation may be understood by one person or by none
 - **Where a coach's help fits:** making good practice consistent, and spreading ownership and
   understanding across the team
 
@@ -127,9 +131,8 @@ it ships.**
   weakening tests or checks without human approval; agent configuration is maintained by the
   team
 - **Engineering:** discipline is enforced by tooling; context is kept current
-- **Comprehension:** intent and behavior are each understood by more than one person, and
-  implementation by people, or by an AI whose work is checked independently. Confirmed
-  in conversation
+- **Comprehension:** more than one person on the team understands every layer, implementation
+  included. Confirmed in conversation
 - **Where a coach's help fits:** helping the team share its practices with others, if it wants
   to. No team is showcased without its agreement.
 

@@ -222,16 +222,17 @@ COMPREHENSION = Threshold(
     source="METHODOLOGY.md, Comprehension",
     hypothesis=(
         "A repository can't show understanding, only the conditions for it. Where agents write "
-        "the code, part of a change may be understood by only one person, or only by an AI."
+        "the code, whoever accepted a change may not understand why it was made or what it does, "
+        "and nobody may understand how the code does it."
     ),
+    # The report names the anchor PR in place of "the change".
     would_prove_wrong=(
-        "More than one person understands why the change was made, what it does and when it "
-        "fails. And people, or an AI whose work someone checks, understand how the code works."
+        "More than one person on the team, including whoever directed or approved the change, "
+        "understands why it was made, what it does and when it fails, and how the code does it."
     ),
     question=(
-        "For each layer, who understands it (people, agents, written artifacts), and is it more "
-        "than one person? Intent: why was the change made? Behavior: what does it do, when does "
-        "it fail, and what do its tests prove? Implementation: how does the code do it?"
+        "For each layer, does whoever directed or approved the change understand it, and how many "
+        "people on the team do?"
     ),
 )
 
@@ -242,25 +243,29 @@ COMPREHENSION_LAYERS = (
     ("Behavior", "What does it do, when does it fail, and what do its tests prove?"),
     ("Implementation", "How does the code do it?"),
 )
-COMPREHENSION_ANSWER_COLUMN = "Who understands it? More than one person?"
+COMPREHENSION_ANSWER_COLUMN = (
+    "Does whoever directed or approved it understand it? How many people on the team do?"
+)
 
-# What Comprehension needs at each level, set in conversation (METHODOLOGY.md, Comprehension).
+# What Comprehension needs at each level, set in conversation (DECISIONS.md, decision 34). Only
+# people's understanding counts.
 COMPREHENSION_LEVELS = {
-    "Exploring": "At least one layer isn't understood by anyone the team can point to",
+    "Exploring": (
+        "Whoever directed or approved the change doesn't understand its intent or its behavior"
+    ),
     "Practicing": (
-        "Every layer is understood, but at least one only by a single person, or only by an AI"
+        "Whoever directed or approved the change understands its intent and behavior. "
+        "Implementation may be understood by one person or by none"
     ),
-    "Sharing": (
-        "Intent and behavior are each understood by more than one person, and implementation "
-        "by people, or by an AI whose work is checked independently"
-    ),
+    "Sharing": "More than one person on the team understands every layer, implementation included",
 }
 
 # Where to start the conversation (METHODOLOGY.md): Comprehension's opening question, and the
 # one question asked of every practice that meets its Sharing value (decision 2).
 COMPREHENSION_OPENING = (
-    "Who understands why the change was made, what it does and when it fails, and how the code "
-    "does it? Does more than one person understand each of those?"
+    "Does whoever directed or approved it understand why the change was made, what it does and "
+    "when it fails, and how the code does it? How many people on the team understand each of "
+    "those?"
 )
 SPOTLIGHT_QUESTION = (
     "How does this practice help your team, and what advice would you give a team just starting "

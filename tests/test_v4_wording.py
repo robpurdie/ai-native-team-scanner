@@ -140,7 +140,7 @@ class TestComprehensionWording:
         assert list(COMPREHENSION_LEVELS) == ["Exploring", "Practicing", "Sharing"]
         for level, condition in COMPREHENSION_LEVELS.items():
             assert f"| {level} | {condition} |" in METHODOLOGY
-        assert COMPREHENSION_LEVELS["Exploring"].startswith("At least one layer")
+        assert COMPREHENSION_LEVELS["Exploring"].startswith("Whoever directed or approved")
 
     def test_opening_question_is_in_methodology(self):
         assert COMPREHENSION_OPENING in flat(METHODOLOGY)

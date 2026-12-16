@@ -617,10 +617,9 @@ class TestReport:
         pulls = mix(0, 9, start=2) + [big(1, lines=640, gap=4 * MINUTES, title="feat: Add X")]
         block = details(render(run(pulls)))
         assert "- Quick approvals (1):" in block
-        assert (
-            "  - #1 (Add X): 640 lines, approved 4 minutes after the last change "
-            "(clock: the first check on the final commit)"
-        ) in block
+        # Every entry uses the same clock, so it's stated once above the list, not on the entry.
+        assert "Every time below is measured from the first check on the final commit." in block
+        assert "  - #1 (Add X): 640 lines, approved 4 minutes after the last change\n" in block
         assert "- Approved before their last change, left out of both counts: none" in block
 
     def test_line_counts_of_a_thousand_or_more_have_commas(self):
@@ -835,8 +834,21 @@ class TestDocsAgree:
             assert rule in self.signals, rule
 
     def test_report_design_has_the_reports_definition(self):
-        block = flat(self.design.split(QUICK_BLOCK)[1].split("\n- ")[0])
-        reported = flat(details(render(run(mix(1, 1)))).split("\n- ")[0])
+        # The definition is the four bullets that open the section, before the clock line.
+        def definition(text):
+            bullets = text.split("\n\n")
+            return [flat(b) for b in bullets if b.lstrip().startswith("- **")]
+
+        block = definition(self.design.split(QUICK_BLOCK)[1].split("</details>")[0])
+        reported = definition(details(render(run(mix(1, 1)))))
+        assert len(reported) == 1
+        for label in (
+            "Which pull requests count:",
+            "What makes one quick:",
+            "What counts as a comment:",
+            "What the clock measures:",
+        ):
+            assert label in reported[0], label
         assert block == reported
 
     def test_report_design_has_the_comprehension_sentence(self):

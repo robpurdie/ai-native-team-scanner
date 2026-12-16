@@ -35,7 +35,13 @@ RECORDED_BY = "coach"
 # The longest a file name gets, before ".toml" and any suffix that tells two teams apart.
 MAX_FILE_NAME = 80
 
-EXPLANATION_COMMENT = "# the team's explanation, never who said it"
+EXPLANATION_COMMENT = (
+    "# the team's explanation, never who said it. Write it to make sense on its own: the report "
+    "shows it beside its finding"
+)
+# Comments earlier versions of the scan wrote, which a blank record may still carry: they don't
+# stop the scan replacing it.
+_FORMER_COMMENTS = frozenset({"# the team's explanation, never who said it"})
 OUTCOME_LINE = 'outcome = ""      # confirmed, revised or disproved'
 
 _HEADER = (
@@ -483,10 +489,11 @@ def _comment_lines(text: str) -> set:
 def can_overwrite(existing: str, fresh: str) -> bool:
     """Whether a record already on disk may be replaced by the one the scan is about to write for
     the same team. Only if nothing in it is the coach's: every coach field blank (is_blank), no
-    key the scan doesn't write, and no full-line comment that isn't in the fresh record.
+    key the scan doesn't write, and no full-line comment that isn't in the fresh record or one an
+    earlier version of the scan wrote.
     """
     if not is_blank(existing):
         return False
-    if not _comment_lines(existing) <= _comment_lines(fresh):
+    if not _comment_lines(existing) <= _comment_lines(fresh) | _FORMER_COMMENTS:
         return False
     return _only_known_keys(tomllib.loads(existing), _SCHEMA)

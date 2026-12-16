@@ -35,8 +35,9 @@ DECISIONS.md is the source of truth. The ones most often relevant when writing c
 - **Declared signals only:** never infer AI use from writing style.
 - **Missing AI signals mean unknown, not low.** Don't penalize a team for which tool it uses.
 - **Comprehension is a third dimension, set only in conversation:** the scan never sets a
-  Comprehension level. Its signals raise questions about who holds each layer (intent,
-  behavior, implementation); they don't answer them.
+  Comprehension level. Its signals raise questions about who understands each layer (intent,
+  behavior, implementation); they don't answer them. Only people's understanding counts, and
+  the layers set the level as decision 34 describes.
 - **Teams, not repositories:** group work by CODEOWNERS and GitHub team membership.
 - **Bot accounts are not human contributors.**
 - **A minimum number of PRs per team, not contributors:** a human working with agents is a

@@ -8,7 +8,7 @@ import re
 import pytest
 
 from scanner.v4.record_read import read_records
-from scanner.v4.reporter import plain, render
+from scanner.v4.reporter import render
 from tests.v4_record_scenario import (
     TESTS_EXPLANATION,
     blank_record,
@@ -55,7 +55,9 @@ class TestFindings:
         lines = [line for line in part.split("\n") if line]
         question = next(i for i, line in enumerate(lines) if line.startswith("💬 **Question:**"))
         assert lines[question + 1] == f"{RECORDED} revised. {TESTS_EXPLANATION}"
-        assert lines[question + 2].startswith("**This team:**")
+        assert question + 2 == len(lines)
+        this_team = next(i for i, line in enumerate(lines) if line.startswith("**This team:**"))
+        assert this_team < question
 
     def test_a_confirmed_outcome_without_explanation_ends_after_the_outcome(self, tmp_path):
         part = finding(report(tmp_path), "Agent changes pass their checks (signal 2)")
@@ -155,7 +157,8 @@ def records_section(text: str) -> str:
 class TestConversationRecordsSection:
     def test_names_the_folder_and_each_match(self, tmp_path):
         section = records_section(report(tmp_path))
-        assert f"Read from the records folder {plain(str(tmp_path / 'records'))}." in section
+        assert "Read from the records folder records." in section
+        assert str(tmp_path) not in section
         assert "- whole-repository.toml: Whole repository (no owners named)" in section
         assert "Not matched" not in section
 
@@ -180,7 +183,7 @@ class TestConversationRecordsSection:
         folder = tmp_path / "records"
         folder.mkdir()
         section = records_section(render(result, recorded=read_records(folder, result)))
-        assert f"Read from the records folder {plain(str(folder))}. It held no records." in section
+        assert "Read from the records folder records. It held no records." in section
 
     def test_without_records(self):
         section = records_section(render(this_repo()))

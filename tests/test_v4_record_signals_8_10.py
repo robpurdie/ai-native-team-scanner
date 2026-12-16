@@ -19,7 +19,10 @@ from scanner.v4.thresholds import OWNERSHIP_SPREAD, REVIEW_DEPTH
 from tests.v4_helpers import MERGED_AT, NO_CODEOWNERS, NO_LISTS, WINDOW, pr, prs, review
 
 RAN_AT = datetime(2026, 12, 14, 16, 31, tzinfo=timezone(timedelta(hours=-5)))
-EXPLANATION_COMMENT = "# the team's explanation, never who said it"
+EXPLANATION_COMMENT = (
+    "# the team's explanation, never who said it. Write it to make sense on its own: the report "
+    "shows it beside its finding"
+)
 OUTCOME_LINE = 'outcome = ""      # confirmed, revised or disproved'
 TABLES = {"8": "ownership_spread", "10": "review_depth"}
 WORDING = {

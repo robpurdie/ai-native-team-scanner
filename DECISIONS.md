@@ -79,6 +79,8 @@ conversation. The reasoning here stands.*
 **Rejected:** Comprehension as a weighted signal. Treating repo proxies as proof of understanding.
 
 ### 32. Comprehension is a third dimension, set only in conversation
+*Refined by decision 34: only people's understanding counts toward Comprehension, and the layers set its level as decision 34 describes.*
+
 *Wording updated in the other docs (#45): people and agents "understand" a layer rather than
 "hold" it; intent is "why the change was made"; and Exploring is "at least one layer isn't
 understood by anyone the team can point to". The decision is unchanged, and its text below
@@ -114,6 +116,47 @@ and no second human reads the code. By this decision, its Comprehension is not c
 a repository shows the conditions for understanding, not understanding). Requiring every
 person to understand every line, a standard few teams met before AI. Treating understanding
 held by an AI as either equal to a person's or worthless.
+
+### 34. How the layers set Comprehension's level
+*Refines decision 32.*
+
+**Decision:** Comprehension is about people's understanding. An AI's understanding counts
+toward how the team delegates and verifies its work, not toward Comprehension. For the change
+under discussion, Comprehension's level comes from its layers:
+- **Exploring:** whoever directed or approved the change doesn't understand its intent or its
+  behavior.
+- **Practicing:** whoever directed or approved the change understands its intent and behavior.
+  Implementation may be understood by one person or by none.
+- **Sharing:** more than one person on the team understands every layer, implementation
+  included.
+
+A person understands implementation when they can explain how the code does what it does, and
+what would break if it changed. That doesn't mean they wrote it or read every line. An AI can
+help them get there.
+
+**Why:** The definition (decision 4) asks for a team that understands what it ships so that it
+can own it, and agents can't be accountable (decision 30). When building is fast and cheap, so
+is building the wrong thing, so understanding intent matters more than before. Intent and
+behavior are what ownership needs first: they let a person decide what gets built, judge it
+and accept it. Accepting agent work you couldn't explain isn't ownership, even if someone else
+on the team, or outside it, knows why the change was made. Implementation is what makes
+ownership resilient: someone can fix or change the code without the agent. A team where one
+person understands intent and behavior, and only an agent understands the code, owns its work
+but has two gaps. If that person leaves, nobody owns the work. If the agent gets something
+wrong that a behavior review doesn't catch, nobody can tell. That team is Practicing. Sharing
+is decision 12 applied to every layer.
+
+**What would prove it wrong:** signal 12 and the records. If changes approved on review of
+behavior alone are reworked no more often than changes whose implementation a person
+understood, requiring implementation for Sharing is stricter than ownership needs. If they're
+reworked much more often, implementation belongs at Practicing too.
+
+**Rejected:** Counting an AI's understanding toward any layer, which decision 32 allowed (AI
+understanding isn't worthless; it belongs to delegation and verification). Making all three
+layers count equally, which would put a team whose owner can explain why each change was made
+and what it does at Exploring. Leaving implementation out of Comprehension, which would drop
+decision 12 for the code. Counting anyone the team can point to, which lets a team that only
+implements what it's told pass on intent by naming whoever told it.
 
 ### 12. One builder is fine; one owner isn't
 **Decision:** Every part of the system needs more than one human who understands it, however many agents a team runs.

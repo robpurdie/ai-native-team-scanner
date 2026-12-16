@@ -74,7 +74,7 @@ class TestMain:
         noon = "AM" if local.hour < 12 else "PM"
         assert (
             f"Run on {local:%B} {local.day}, {local.year} at {hour}:{local:%M} {noon} "
-            f"{local:%Z}, by Aints at commit 494a8a2."
+            f"{local:%Z}, by Aints v4 preview at commit 494a8a2."
         ) in capsys.readouterr().out
 
     def test_report_says_when_the_code_had_local_changes(self, monkeypatch, capsys):
@@ -85,7 +85,9 @@ class TestMain:
             now=WINDOW_END,
             commit_reader=lambda: ("494a8a2", True),
         )
-        assert ", by Aints at commit 494a8a2, with local changes." in capsys.readouterr().out
+        assert ", by Aints v4 preview at commit 494a8a2, with local changes." in (
+            capsys.readouterr().out
+        )
 
     def test_without_a_commit_the_report_leaves_the_version_out(self, monkeypatch, capsys):
         monkeypatch.setenv("GITHUB_TOKEN", "t")
