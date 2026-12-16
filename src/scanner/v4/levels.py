@@ -124,10 +124,13 @@ def _capped(level: Level | None, unbuilt: bool) -> Level | None:
     return Level.PRACTICING if level is Level.SHARING and unbuilt else level
 
 
-def _dimension(by_key: dict, dimension: str) -> Level | None:
+def _dimension(by_key: dict, dimension: str) -> tuple:
+    """(the dimension's level, whether it's held at Practicing only by signals not built yet)."""
     results = [r for r in by_key.values() if r.dimension == dimension]
     unbuilt = any(r.status is SignalStatus.NOT_BUILT for r in results)
-    return _capped(dimension_level(results), unbuilt)
+    uncapped = dimension_level(results)
+    level = _capped(uncapped, unbuilt)
+    return level, level is not uncapped
 
 
 def _keys(results: dict, status: SignalStatus) -> tuple:
@@ -160,10 +163,10 @@ def team_level(results: list, enough_data: bool, agent_involved_count: int) -> T
     by_key.update({r.key: r for r in results if r.key in _COUNTING_KEYS})
 
     reason = _delegation_unknown_reason(by_key, agent_involved_count)
-    delegation = None
+    delegation, delegation_held = None, False
     if not reason:
-        delegation = _dimension(by_key, DELEGATION)
-    engineering = _dimension(by_key, ENGINEERING)
+        delegation, delegation_held = _dimension(by_key, DELEGATION)
+    engineering, engineering_held = _dimension(by_key, ENGINEERING)
     unbuilt = _keys(by_key, SignalStatus.NOT_BUILT)
 
     no_level = ""
@@ -172,10 +175,15 @@ def team_level(results: list, enough_data: bool, agent_involved_count: int) -> T
     elif engineering is None:
         no_level = "Engineering Practices unknown: none of its signals could be read"
 
-    level = None
+    level, held = None, False
     if not no_level:
         known = [d for d in (delegation, engineering) if d is not None]
         level = _capped(min(known, key=lambda lv: lv.value), bool(unbuilt))
+        # Held back when every known dimension is Sharing on the signals it checks.
+        pairs = [(delegation, delegation_held), (engineering, engineering_held)]
+        held = level is Level.PRACTICING and all(
+            d is Level.SHARING or was_held for d, was_held in pairs if d is not None
+        )
 
     return TeamLevel(
         level=level,
@@ -187,4 +195,7 @@ def team_level(results: list, enough_data: bool, agent_involved_count: int) -> T
         not_built=unbuilt,
         delegation_unknown_reason=reason,
         no_level_reason=no_level,
+        held_back=held,
+        delegation_held_back=delegation_held,
+        engineering_held_back=engineering_held,
     )

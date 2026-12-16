@@ -6,6 +6,7 @@ question is quoted from thresholds.py, which quotes the docs.
 import re
 from collections.abc import Iterable
 from datetime import datetime
+from pathlib import PurePath
 
 from scanner.v4.areas import ROOT_AREA
 from scanner.v4.assessment import (
@@ -79,10 +80,6 @@ _REASONS = {
     "tool_in_subject": ("named an AI tool in a commit's title",) * 2,
 }
 
-# Starting values as the report says them: the two the design spells out in words, else a share.
-_SHARES = {0.5: "half", 0.75: "three quarters"}
-
-
 # ---------------------------------------------------------------------------- small pieces
 
 
@@ -140,7 +137,7 @@ def _upper_first(text: str) -> str:
 
 
 def _share(value: float) -> str:
-    return _SHARES.get(value, f"{value:.0%}")
+    return f"{value:.0%}"
 
 
 def _level_name(level: Level | None) -> str:
@@ -223,13 +220,15 @@ class _Block:
         return self
 
     def render(self, heading: str, recorded: str = "") -> list:
-        """The finding's parts. recorded, what the conversation record says, follows the
-        question.
+        """The finding's parts, ending with the question. recorded, what the conversation record
+        says, follows the question.
         """
         return [
             f"{heading} {self.title}",
             "",
             f"**What we saw:** {self.saw}",
+            "",
+            f"**This team:** {self.team}",
             "",
             f"**What it might mean:** {_lower_first(self.hypothesis)}",
             "",
@@ -238,8 +237,6 @@ class _Block:
             f"💬 **Question:** {self.question}",
             "",
             *([recorded, ""] if recorded else []),
-            f"**This team:** {self.team}",
-            "",
         ]
 
 
@@ -340,7 +337,10 @@ def _config_block(signal: SignalResult, report: _Report, title: str) -> _Block:
         elif only == changes:
             split = f"All {with_commas(changes)} changed only those files."
         elif only == 0:
-            split = f"All {with_commas(changes)} also changed other work."
+            split = (
+                f"All {with_commas(changes)} changed them alongside other work, never on their "
+                "own."
+            )
         else:
             split = (
                 f"{with_commas(only)} changed only those files; "
@@ -584,8 +584,9 @@ def _comprehension(group: TeamGroup, report: _Report, h: str) -> list:
     wrong = COMPREHENSION.would_prove_wrong
     questions = "💬 **Questions:**"
     if anchor is not None:
-        wrong = wrong.replace("why the change was made", f"why #{anchor.number} was made")
-        questions = f"💬 **Questions, using #{anchor.number}:**"
+        named = report.pr(anchor.number)
+        wrong = wrong.replace("approved the change", f"approved {named}")
+        questions = f"💬 **Questions, using {named}:**"
     out = [
         f"{h} 🧠 Comprehension",
         "",
@@ -684,13 +685,25 @@ def _window(report: _Report) -> str:
     return f"{first} to {end:%B} {end.day}, {end.year}"
 
 
+# Marks a level held at Practicing only because some counting signals aren't built yet.
+HELD_BACK = "🚧"
+HELD_BACK_NOTE = (
+    f"{HELD_BACK} Every signal checked meets Sharing. Shown as Practicing only because some "
+    "signals aren't checked yet (see *Not yet checked*)."
+)
+
+
+def _held(text: str, held_back: bool) -> str:
+    return f"{text} {HELD_BACK}" if held_back else text
+
+
 def _overall(group: TeamGroup) -> str:
     team = group.level
     if team is None:
         return "No level"
     if team.level is None:
         return "Not enough data" if not group.enough_data else "No level"
-    return f"**{_level_name(team.level)}** (provisional)"
+    return f"{_held(f'**{_level_name(team.level)}**', team.held_back)} (provisional)"
 
 
 def _dimensions(group: TeamGroup) -> tuple:
@@ -698,9 +711,11 @@ def _dimensions(group: TeamGroup) -> tuple:
     if team is None or not group.enough_data:
         return "—", "—"
     delegation = (
-        "Unknown, not low" if team.delegation_unknown_reason else _level_name(team.delegation)
+        "Unknown, not low"
+        if team.delegation_unknown_reason
+        else _held(_level_name(team.delegation), team.delegation_held_back)
     )
-    return delegation, _level_name(team.engineering)
+    return delegation, _held(_level_name(team.engineering), team.engineering_held_back)
 
 
 def _before_sharing(group: TeamGroup) -> str:
@@ -741,12 +756,13 @@ def _at_a_glance(report: _Report) -> list:
         "| Team | Overall | Delegation | Engineering | Comprehension |",
         "|---|---|---|---|---|",
     ]
+    marked = False
     for group in report.result.groups:
-        delegation, engineering = _dimensions(group)
-        out.append(
-            f"| {report.team_name(group)} | {_overall(group)} | {delegation} | {engineering} "
-            f"| {TO_BE_CONFIRMED} |"
-        )
+        levels = (_overall(group), *_dimensions(group))
+        marked = marked or any(HELD_BACK in cell for cell in levels)
+        out.append(f"| {report.team_name(group)} | {' | '.join(levels)} | {TO_BE_CONFIRMED} |")
+    if marked:
+        out += ["", HELD_BACK_NOTE]
     out += [
         "",
         "Delegation is AI Delegation & Governance, and Engineering is Engineering Practices. The "
@@ -812,7 +828,11 @@ def _who_was_counted(report: _Report) -> list:
             parts.append(_plural(count, one, many))
         where = f" ({report.team_name(group)})" if report.several else ""
         listed = _and(parts) if len(parts) < 3 else f"{', '.join(parts[:-1])}, and {parts[-1]}"
-        body += [f"How AI involvement was declared{where}: {listed}.", ""]
+        body += [
+            f"How AI involvement was declared{where}: {listed} (a pull request can count more "
+            "than once).",
+            "",
+        ]
     people = _findings(result, "people")
     question = people[0].question if people else ""
     body.append(f"💬 {question} If so, add them to the configuration.")
@@ -895,7 +915,19 @@ def _duration(minutes: float) -> str:
     return f"{whole // (24 * 60)} days"
 
 
-def _depth_line(reading: PrReviewDepth, report: _Report) -> str:
+def _timed(reading: PrReviewDepth) -> bool:
+    """Whether the reading's line says how long after the last change it was approved, and so
+    which clock stood for the last change.
+    """
+    return not (reading.basis == "commit" and reading.minutes is None) and not (
+        reading.before_checks
+    )
+
+
+def _depth_line(reading: PrReviewDepth, report: _Report, clock: str) -> str:
+    """One PR's line. clock, the one stated above the list, isn't repeated: only a different
+    clock is shown on the line.
+    """
     lines = "lines unknown" if reading.lines is None else _plural(reading.lines, "line", "lines")
     start = f"  - {report.pr(reading.number)}: {lines}, "
     if reading.basis == "commit" and reading.minutes is None:
@@ -911,33 +943,54 @@ def _depth_line(reading: PrReviewDepth, report: _Report) -> str:
         if minutes >= 0 and _duration(minutes) == "under a minute"
         else f"approved {_duration(minutes)} {when}"
     )
-    return start + f"{approved} the last change (clock: {reading.clock})"
+    own = f" (clock: {reading.clock})" if reading.clock != clock else ""
+    return start + f"{approved} the last change{own}"
 
 
-def _depth_list(title: str, readings: tuple, report: _Report) -> list:
+def _depth_list(title: str, readings: tuple, report: _Report, clock: str) -> list:
     if not readings:
         return [f"- {title}: none"]
-    shown = [_depth_line(r, report) for r in readings[:MAX_LISTED_PRS]]
+    shown = [_depth_line(r, report, clock) for r in readings[:MAX_LISTED_PRS]]
     more = len(readings) - MAX_LISTED_PRS
     if more > 0:
         shown.append(f"  - and {with_commas(more)} more")
     return [f"- {title} ({with_commas(len(readings))}):"] + shown
 
 
+def _shared_clock(readings: list) -> tuple:
+    """(the clock most of the listed lines use, or "" with none, and the sentence that states it
+    once above the lists). On a tie, the first listed wins.
+    """
+    clocks = [r.clock for r in readings if _timed(r)]
+    if not clocks:
+        return "", []
+    clock = max(dict.fromkeys(clocks), key=clocks.count)
+    if all(c == clock for c in clocks):
+        return clock, [f"Every time below is measured from {clock}.", ""]
+    return clock, [
+        f"Times below are measured from {clock}, unless an entry names another clock.",
+        "",
+    ]
+
+
 def _quick_approvals(report: _Report) -> list:
     body = [
-        "A pull request counts here if a person approved it after its last change. It's a "
-        f"quick approval if it changed {QUICK_APPROVAL_MIN_LINES} lines or more (lines added "
-        'plus lines removed, leaving out the files under "File patterns used"), the latest '
-        f"approval by a person came within {QUICK_APPROVAL_MINUTES} minutes of its last change, "
-        "and no person other than its author commented: on lines of code, in the conversation, "
-        "or in a review that commented or asked for changes. The text of an approval doesn't "
-        "count as a comment. The last change is when the first check started on the final "
-        "commit, or, with no checks, the final commit's date. Agents, bots and deleted "
-        "accounts never count. An approval of the final commit made before its first check "
-        "started counts as 0 minutes. A pull request whose latest approval by a person was of "
-        "an earlier commit is in neither count; where GitHub doesn't record which commit was "
-        "approved, one approved before its last change is in neither count.",
+        "- **Which pull requests count:** a pull request counts here if a person approved it "
+        "after its last change. A pull request whose latest approval by a person was of an "
+        "earlier commit is in neither count; where GitHub doesn't record which commit was "
+        "approved, one approved before its last change is in neither count. Agents, bots and "
+        "deleted accounts never count.",
+        "- **What makes one quick:** it's a quick approval if it changed "
+        f"{QUICK_APPROVAL_MIN_LINES} lines or more (lines added plus lines removed, leaving out "
+        'the files under "File patterns used"), the latest approval by a person came within '
+        f"{QUICK_APPROVAL_MINUTES} minutes of its last change, and no person other than its "
+        "author commented. An approval of the final commit made before its first check started "
+        "counts as 0 minutes.",
+        "- **What counts as a comment:** one on lines of code, in the conversation, or in a "
+        "review that commented or asked for changes. The text of an approval doesn't count as a "
+        "comment.",
+        "- **What the clock measures:** the last change. The last change is when the first check "
+        "started on the final commit, or, with no checks, the final commit's date.",
         "",
     ]
     groups = [g for g in report.result.groups if g.review_depth is not None and g.pr_count]
@@ -947,11 +1000,15 @@ def _quick_approvals(report: _Report) -> list:
         depth = group.review_depth
         if report.several:
             body += [f"**{report.team_name(group)}:**", ""]
-        body += _depth_list("Quick approvals", depth.quick, report)
+        listed = [*depth.quick[:MAX_LISTED_PRS], *depth.before_last_change[:MAX_LISTED_PRS]]
+        clock, stated = _shared_clock(listed)
+        body += stated
+        body += _depth_list("Quick approvals", depth.quick, report, clock)
         body += _depth_list(
             "Approved before their last change, left out of both counts",
             depth.before_last_change,
             report,
+            clock,
         )
         signal = next((s for s in group.signals if s.key == "10"), None)
         if signal is not None and signal.status is not SignalStatus.ASSESSED:
@@ -1117,7 +1174,7 @@ def _conversation_records(recorded: RecordsRead | None) -> list:
                 "each finding, give the scan an earlier scan's records folder with --record.",
             ],
         )
-    body = [f"Read from the records folder {plain(recorded.folder)}."]
+    body = [f"Read from the records folder {plain(PurePath(recorded.folder).name)}."]
     if not recorded.files:
         body[0] += " It held no records."
     if recorded.teams:
@@ -1147,7 +1204,7 @@ def _run_line(ran_at: datetime, commit: str | None, local_changes: bool) -> str:
         f"Run on {ran_at:%B} {ran_at.day}, {ran_at.year} at {hour}:{ran_at:%M} {noon} {ran_at:%Z}"
     )
     if commit:
-        line += f", by Aints at commit {commit}"
+        line += f", by Aints v4 preview at commit {commit}"
         if local_changes:
             line += ", with local changes"
     return line + "."
@@ -1174,7 +1231,10 @@ def render(
         "signals that count toward a level"
     )
     if NOT_BUILT_COUNTING:
-        callout += ", so levels can only stay the same or go down as more are built"
+        callout += (
+            ", so no level can be Sharing yet. As more are built, a level may go down, or rise "
+            "from Practicing to Sharing"
+        )
     out = [
         f"# Aints report: {result.repository}",
         "",
@@ -1182,12 +1242,13 @@ def render(
     if ran_at is not None:
         out += [_run_line(ran_at, commit, local_changes), ""]
     out += [
-        "**About this report.** A starting point for a coach's conversation with a team about "
-        "how it works with AI agents. Read **At a glance** and **Where to start**, take the "
+        "**About this report.** This report shows what this repository says about how its "
+        "teams work with AI agents, as hypotheses to test with each team, so a coach can see "
+        "where to focus their coaching. Read **At a glance** and **Where to start**, take the "
         "questions into the conversation, and record what the team says. It isn't a score, and "
         "it isn't for comparing teams.",
         "",
-        f"**What it looked at:** the last {report.days} days of work in this repository "
+        f"**What Aints looked at:** the last {report.days} days of work in this repository "
         f"({_window(report)}): merged pull requests, their reviews, comments and automated "
         "checks, and the repository's ownership and agent instruction files.",
         "",
@@ -1197,7 +1258,12 @@ def render(
     out += _at_a_glance(report)
     for group in result.groups:
         out += _team_sections(group, report)
-    out += ["## 🌫️ What this scan can't see", "", "Unknown, never absent.", ""]
+    out += [
+        "## 🌫️ What this scan can't see",
+        "",
+        "Unknown here, which isn't the same as absent.",
+        "",
+    ]
     out += [f"- {item}" for item in result.cant_see]
     out += [
         "",

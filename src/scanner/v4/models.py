@@ -370,6 +370,9 @@ class TeamLevel:
 
     upper_limit: the level is above Exploring while some counting signals aren't built yet, so
     they could still lower it.
+    held_back, delegation_held_back, engineering_held_back: the overall level, or the dimension's,
+    is Practicing only because some counting signals aren't built yet: every signal checked meets
+    Sharing.
     """
 
     level: Level | None
@@ -381,6 +384,9 @@ class TeamLevel:
     not_built: tuple
     delegation_unknown_reason: str = ""
     no_level_reason: str = ""
+    held_back: bool = False
+    delegation_held_back: bool = False
+    engineering_held_back: bool = False
 
 
 @dataclass(frozen=True)

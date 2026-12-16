@@ -130,7 +130,7 @@ Sharing that rests on unknowns isn't telling the coach much, and the rule should
 ## Comprehension
 
 Comprehension is the third dimension: whether the team still understands and owns what it ships
-(decision 32). It has three layers:
+(decisions 32 and 34). It has three layers:
 
 - **Intent:** why the change was made: its goals, constraints and rationale.
 - **Behavior:** what a change does, when it fails, and what its tests prove.
@@ -146,33 +146,36 @@ Instead, every scan raises one Comprehension finding for each team, anchored on 
 agent-involved PR, with what signal 8 found as context:
 
 - **Hypothesis:** A repository can't show understanding, only the conditions for it. Where agents
-  write the code, part of a change may be understood by only one person, or only by an AI.
-- **What would prove it wrong:** More than one person understands why the change was made, what
-  it does and when it fails. And people, or an AI whose work someone checks, understand how the
-  code works. Here, "the change" is the recent agent-involved PR the finding is anchored on.
-- **Question for the conversation:** For each layer, who understands it (people, agents, written
-  artifacts), and is it more than one person? Intent: why was the change made? Behavior: what
-  does it do, when does it fail, and what do its tests prove? Implementation: how does the code
-  do it?
+  write the code, whoever accepted a change may not understand why it was made or what it does,
+  and nobody may understand how the code does it.
+- **What would prove it wrong:** More than one person on the team, including whoever directed or
+  approved the change, understands why it was made, what it does and when it fails, and how the
+  code does it. Here, "the change" is the recent agent-involved PR the finding is anchored on, and
+  the report names it.
+- **Question for the conversation:** For each layer, does whoever directed or approved the change
+  understand it, and how many people on the team do?
 
 The report asks the question as a table, one row per layer, for the coach to fill in:
 
-| Layer | Ask | Who understands it? More than one person? |
+| Layer | Ask | Does whoever directed or approved it understand it? How many people on the team do? |
 |---|---|---|
 | Intent | Why was the change made? | |
 | Behavior | What does it do, when does it fail, and what do its tests prove? | |
 | Implementation | How does the code do it? | |
 
-In the conversation, the coach takes a recent agent-written change and, for each layer, asks who
-understands it (people, agents, written artifacts) and whether more than one person understands
-it. The coach then records Comprehension's level against these conditions, which, like every
-threshold, start as hypotheses (decision 21):
+In the conversation, the coach takes a recent agent-written change and, for each layer, asks
+whether whoever directed or approved it understands it, and how many people on the team do. Only
+people's understanding counts: an AI's understanding belongs to how the team delegates and
+verifies its work (decision 34). A person understands implementation when they can explain how
+the code does what it does, and what would break if it changed; they needn't have written it or
+read every line. The coach then records Comprehension's level against these conditions, which,
+like every threshold, start as hypotheses (decision 21):
 
 | Level | Comprehension |
 |---|---|
-| Exploring | At least one layer isn't understood by anyone the team can point to |
-| Practicing | Every layer is understood, but at least one only by a single person, or only by an AI |
-| Sharing | Intent and behavior are each understood by more than one person, and implementation by people, or by an AI whose work is checked independently |
+| Exploring | Whoever directed or approved the change doesn't understand its intent or its behavior |
+| Practicing | Whoever directed or approved the change understands its intent and behavior. Implementation may be understood by one person or by none |
+| Sharing | More than one person on the team understands every layer, implementation included |
 
 **Comprehension can cap a team's level, and that's intended.** Once the conversation sets it, it
 counts like the other dimensions: a team whose Comprehension is Practicing is recorded as
@@ -186,9 +189,10 @@ Each team's report opens with where to start: at most three things to ask about,
 fixed rule, so the choice is the same for every team and anyone can check it.
 
 1. **Comprehension, always first.** The report anchors it on the most recent agent-involved PR
-   in the window, or on the most recent PR if none shows declared AI involvement, and asks: "Who
-   understands why the change was made, what it does and when it fails, and how the code does
-   it? Does more than one person understand each of those?"
+   in the window, or on the most recent PR if none shows declared AI involvement, and asks:
+   "Does whoever directed or approved it understand why the change was made, what it does and
+   when it fails, and how the code does it? How many people on the team understand each of
+   those?"
 2. **Then one question about something to explore**, chosen this way:
    - From the counting signals below their Sharing value, take the dimension with the lowest
      level. If AI Delegation & Governance and Engineering Practices are at the same level,
@@ -257,10 +261,14 @@ minutes, without comments.
 In conversation, the coach takes a recent agent-written change and asks about each layer. Its
 intent is in the linked issue, and two people can say why the change was made. Two people can say
 what it does, when it fails and what its tests prove. The agent wrote the code, and a second
-person read it before approving. The team also shows that checks are required on its default
+person read it before approving: both they and the person who directed the agent can explain how
+it works and what would break if it changed. The team also shows that checks are required on its default
 branch. The coach records Comprehension as Sharing, the unknown as answered, and the level as
-**Sharing, confirmed**. Had only the agent understood the implementation, Comprehension would be
-Practicing, and so would the team. On the quick approvals, the team explains that it pairs on large changes, so the
+**Sharing, confirmed**. Had no person understood the implementation, only the agent,
+Comprehension would be Practicing, and so would the team: the people who directed and approved
+the change understand its intent and behavior, so they own it, but nobody could fix or change the
+code without the agent, or tell when it got something wrong that a behavior review missed
+(decision 34). On the quick approvals, the team explains that it pairs on large changes, so the
 review happens while the code is written. The coach records that hypothesis as **revised**, with
 the team's explanation, which the next report shows alongside the finding.
 
@@ -317,9 +325,9 @@ again, the signal is wrong, not the teams: its threshold or the signal itself ch
 (decision 21).
 
 For Comprehension, each record also says which layers the team's review of the anchored change
-covered: intent, behavior, implementation. That's what lets signal 12 test decision 32's
-assumption: whether changes approved on review of behavior alone are reworked more often than
-changes whose code was reviewed. GitHub can't tell which layer a review covered; the conversation
+covered: intent, behavior, implementation. That's what lets signal 12 test decision 34: whether
+changes approved on review of behavior alone are reworked more often than changes whose
+implementation a person understood. GitHub can't tell which layer a review covered; the conversation
 can.
 
 ## System findings and team findings
