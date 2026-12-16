@@ -24,7 +24,10 @@ PASSED = (CiResult("check runs", "ci", CHECKED, CHECKED, "success"),)
 LISTS = AccountLists(agent_accounts=frozenset({"agent-xyz"}), machine_accounts=frozenset())
 
 COACH_LAYER_FIELDS = ("understood_by", "more_than_one_person", "covered_in_review")
-EXPLANATION_COMMENT = "# the team's explanation, never who said it"
+EXPLANATION_COMMENT = (
+    "# the team's explanation, never who said it. Write it to make sense on its own: the report "
+    "shows it beside its finding"
+)
 # What signals 8 and 10 add to their tables for the coach (signal 10's expected values below).
 NEW_FIELDS = (
     "raises_question",

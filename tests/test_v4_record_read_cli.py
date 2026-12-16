@@ -68,7 +68,8 @@ class TestReadsRecords:
             f"{RECORDED} ({recorded_day(earlier / 'example-org-platform.toml')}):** revised. "
             "Most of its work is in another repo."
         ) in out
-        assert f"Read from the records folder {plain(str(earlier))}." in out
+        assert f"Read from the records folder {plain(earlier.name)}." in out
+        assert str(earlier.parent) not in out
 
     def test_shows_outcomes_in_the_saved_report(self, earlier, tmp_path):
         report = tmp_path / "second" / "v4.md"
