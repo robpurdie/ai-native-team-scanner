@@ -1,26 +1,31 @@
 # Aints report: robpurdie/ai-native-team-scanner
 
-Run on December 14, 2026 at 4:31 PM EST, by Aints at commit 494a8a2.
+Run on December 14, 2026 at 4:31 PM EST, by Aints v4 preview at commit 494a8a2.
 
-**About this report.** A starting point for a coach's conversation with a team about how it
-works with AI agents. Read **At a glance** and **Where to start**, take the questions into the
+**About this report.** This report shows what this repository says about how its teams work
+with AI agents, as hypotheses to test with each team, so a coach can see where to focus their
+coaching. Read **At a glance** and **Where to start**, take the questions into the
 conversation, and record what the team says. It isn't a score, and it isn't for comparing
 teams.
 
-**What it looked at:** the last 90 days of work in this repository (September 13 to
+**What Aints looked at:** the last 90 days of work in this repository (September 13 to
 December 12, 2026): merged pull requests, their reviews, comments and automated checks, and
 the repository's ownership and agent instruction files.
 
 > ⏳ **Everything here is provisional.** Each level and finding is a hypothesis to test with
 > the team. The scan never confirms a level, and it never sets Comprehension: only the
-> conversation can. This version checks 4 of the 9 signals that count toward a level, so
-> levels can only stay the same or go down as more are built.
+> conversation can. This version checks 4 of the 9 signals that count toward a level, so no
+> level can be Sharing yet. As more are built, a level may go down, or rise from Practicing to
+> Sharing.
 
 ## At a glance
 
 | Team | Overall | Delegation | Engineering | Comprehension |
 |---|---|---|---|---|
-| Whole repository (no owners named) | **Practicing** | Practicing | Practicing | To be confirmed in conversation |
+| Whole repository (no owners named) | **Practicing** (provisional) | Practicing | Practicing 🚧 | To be confirmed in conversation |
+
+🚧 Every signal checked meets Sharing. Shown as Practicing only because some signals aren't
+checked yet (see *Not yet checked*).
 
 Delegation is AI Delegation & Governance, and Engineering is Engineering Practices. The
 overall level is the lowest of the three.
@@ -31,9 +36,9 @@ wrote or reviewed all of them, working with one agent account (`agent-robpurdie`
 ## 💬 Where to start the conversation
 
 1. **Comprehension.** Take a recent change an agent helped write: pull request #51
-   (Comprehension as a third dimension). 💬 Who understands why the change was made, what it
-   does and when it fails, and how the code does it? Does more than one person understand
-   each of those?
+   (Comprehension as a third dimension). 💬 Does whoever directed or approved it understand
+   why the change was made, what it does and when it fails, and how the code does it? How many
+   people on the team understand each of those?
 2. **Agent instructions.** The files the agents take their instructions from changed in 13
    pull requests, always written or approved by the same person. 💬 Who decides what goes in
    them?
@@ -59,27 +64,27 @@ it: none of the 8 areas had two or more.
 lines or more, approved within 10 minutes of the last change, with no comments from people.
 
 **What it might mean:** a repository can't show understanding, only the conditions for it.
-Where agents write the code, part of a change may be understood by only one person, or only
-by an AI.
+Where agents write the code, whoever accepted a change may not understand why it was made or
+what it does, and nobody may understand how the code does it.
 
-**What would prove it wrong:** more than one person understands why #51 was made, what it
-does and when it fails. And people, or an AI whose work someone checks, understand how the
-code works.
+**What would prove it wrong:** more than one person on the team, including whoever directed or
+approved #51 (Comprehension as a third dimension), understands why it was made, what it does
+and when it fails, and how the code does it.
 
-💬 **Questions, using #51:**
+💬 **Questions, using #51 (Comprehension as a third dimension):**
 
-| Layer | Ask | Who understands it? More than one person? |
+| Layer | Ask | Does whoever directed or approved it understand it? How many people on the team do? |
 |---|---|---|
 | Intent | Why was the change made? | |
 | Behavior | What does it do, when does it fail, and what do its tests prove? | |
 | Implementation | How does the code do it? | |
 
 **What each level needs:**
-- Exploring: at least one layer isn't understood by anyone the team can point to.
-- Practicing: every layer is understood, but at least one only by a single person, or only
-  by an AI.
-- Sharing: intent and behavior are each understood by more than one person, and
-  implementation by people, or by an AI whose work is checked independently.
+- Exploring: whoever directed or approved the change doesn't understand its intent or its
+  behavior.
+- Practicing: whoever directed or approved the change understands its intent and behavior.
+  Implementation may be understood by one person or by none.
+- Sharing: more than one person on the team understands every layer, implementation included.
 
 ## 🔍 Questions to explore
 
@@ -88,9 +93,12 @@ Where the bar for Sharing isn't met yet.
 ### Agent instructions kept up to date (signal 4)
 
 **What we saw:** the files the agents take their instructions and settings from
-(`AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`) changed in 13 pull requests. A few were
-about the instructions themselves; most were other work that updated them along the way. One
-person wrote or approved all of them.
+(`.claude/settings.json`, `AGENTS.md`, `CLAUDE.md`) changed in 13 pull requests. All 13
+changed them alongside other work, never on their own. One person wrote or approved all of
+them.
+
+**This team:** changed, by one person. Practicing needs a change in the 90 days. Sharing
+needs a change, with two or more people writing or approving it.
 
 **What it might mean:** instructions the team keeps changing, together, are part of how it
 works. Kept by one person, they reflect one person's view of how the team works.
@@ -100,9 +108,6 @@ such as agreeing changes before one person makes them.
 
 💬 **Question:** When did your agent instructions last change, and who decides what goes in
 them?
-
-**This team:** changed, by one person. Practicing needs a change in the 90 days. Sharing
-needs a change, with two or more people writing or approving it.
 
 ## ✨ What's working
 
@@ -115,6 +120,8 @@ ones other teams can learn from.
 requests with declared AI involvement. The exception is #1 (v4 vision, README and decision
 log), from before the checks existed.
 
+**This team:** 29 of 30. Practicing needs 70%, Sharing needs 95%.
+
 **What it might mean:** agent output is verified before it's merged.
 
 **What would prove it wrong:** checks that pass without testing what matters.
@@ -122,12 +129,12 @@ log), from before the checks existed.
 💬 **Question:** How does this practice help your team, and what advice would you give a team
 just starting out with it?
 
-**This team:** 29 of 30. Practicing needs 70%, Sharing needs 95%.
-
 ### Checks run on every change (signal 5a)
 
 **What we saw:** automated checks ran before merging on 30 of 31 merged pull requests. The
 exception is #1 (v4 vision, README and decision log).
+
+**This team:** 30 of 31. Practicing needs 80%, Sharing needs 95%.
 
 **What it might mean:** the team's rules are enforced by tooling, not left to memory.
 
@@ -137,11 +144,11 @@ without them.
 💬 **Question:** How does this practice help your team, and what advice would you give a team
 just starting out with it?
 
-**This team:** 30 of 31. Practicing needs 80%, Sharing needs 95%.
-
 ### Changes arrive with tests (signal 6)
 
 **What we saw:** all 13 merged pull requests that changed code also added or changed tests.
+
+**This team:** all 13. Practicing needs 50%, Sharing needs 75%.
 
 **What it might mean:** the team checks that new or changed behavior works, even when agents
 write the code.
@@ -151,11 +158,9 @@ write the code.
 💬 **Question:** How does this practice help your team, and what advice would you give a team
 just starting out with it?
 
-**This team:** all 13. Practicing needs half, Sharing needs three quarters.
-
 ## 🌫️ What this scan can't see
 
-Unknown, never absent.
+Unknown here, which isn't the same as absent.
 
 - Agent work under a person's own account, when nothing in the commit says an agent helped.
   Figures about agent work count only the work that's declared.
@@ -200,7 +205,8 @@ Also not yet built:
 - Other bots: none
 
 How AI involvement was declared: 11 pull requests came from an agent account, 30 had a
-commit crediting an AI as co-author, and 2 named an AI tool in a commit's title.
+commit crediting an AI as co-author, and 2 named an AI tool in a commit's title (a pull
+request can count more than once).
 
 💬 Are there accounts here that are really automation? If so, add them to the configuration.
 
@@ -227,21 +233,25 @@ root: `robpurdie` in each.
 <details>
 <summary>Quick approvals (signal 10)</summary>
 
-A pull request counts here if a person approved it after its last change. It's a quick
-approval if it changed 200 lines or more (lines added plus lines removed, leaving out the
-files under "File patterns used"), the latest approval by a person came within 10 minutes of
-its last change, and no person other than its author commented: on lines of code, in the
-conversation, or in a review that commented or asked for changes. The text of an approval
-doesn't count as a comment. The last change is when the first check started on the final
-commit, or, with no checks, the final commit's date. Agents, bots and deleted accounts never
-count. An approval of the final commit made before its first check started counts as 0
-minutes. A pull request whose latest approval by a person was of an earlier commit is in
-neither count; where GitHub doesn't record which commit was approved, one approved before its
-last change is in neither count.
+- **Which pull requests count:** a pull request counts here if a person approved it after its
+  last change. A pull request whose latest approval by a person was of an earlier commit is in
+  neither count; where GitHub doesn't record which commit was approved, one approved before
+  its last change is in neither count. Agents, bots and deleted accounts never count.
+- **What makes one quick:** it's a quick approval if it changed 200 lines or more (lines added
+  plus lines removed, leaving out the files under "File patterns used"), the latest approval
+  by a person came within 10 minutes of its last change, and no person other than its author
+  commented. An approval of the final commit made before its first check started counts as 0
+  minutes.
+- **What counts as a comment:** one on lines of code, in the conversation, or in a review that
+  commented or asked for changes. The text of an approval doesn't count as a comment.
+- **What the clock measures:** the last change. The last change is when the first check
+  started on the final commit, or, with no checks, the final commit's date.
+
+Every time below is measured from the first check on the final commit.
 
 - Quick approvals (9):
   - #51 (Comprehension as a third dimension): 732 lines, approved 2 minutes after the last
-    change (clock: the first check on the final commit)
+    change
   - and the others, one line each
 - Approved before their last change, left out of both counts: none
 

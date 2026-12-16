@@ -138,7 +138,10 @@ class TestLevelsAreOnlyEverProvisional:
         # Three teams with a level (@org/a, @org/b and the unowned tests), one without.
         assert len(shown) == 3
         for place in shown:
-            assert re.fullmatch(r"\*\*(Exploring|Practicing|Sharing)\*\* \(provisional\)", place)
+            # 🚧 marks a level held at Practicing only by signals not built yet.
+            assert re.fullmatch(
+                r"\*\*(Exploring|Practicing|Sharing)\*\*( 🚧)? \(provisional\)", place
+            )
 
     def test_no_level_is_ever_shown_as_confirmed(self):
         # "To be confirmed in conversation" is Comprehension's state, not a level.
@@ -150,19 +153,20 @@ class TestLevelsAreOnlyEverProvisional:
     def test_sharing_is_not_shown_while_counting_signals_are_unbuilt(self):
         text = report(prs(10, files=WITH_TESTS))
         assert not any("Sharing" in place for place in level_places(text))
-        assert level_places(text) == ["**Practicing** (provisional)"]
+        assert level_places(text) == ["**Practicing** 🚧 (provisional)"]
 
     def test_no_dimension_is_shown_as_sharing_while_signals_are_unbuilt(self):
         text = report(prs(10, files=WITH_TESTS))
         row = cells(glance_rows(text)[0])
         assert not any("Sharing" in cell for cell in row[1:4])
-        assert row[3] == "Practicing"
+        assert row[3] == "Practicing 🚧"
 
-    def test_callout_says_levels_can_only_go_down_while_signals_are_unbuilt(self):
+    def test_callout_says_no_level_can_be_sharing_while_signals_are_unbuilt(self):
         text = report(prs(10, files=WITH_TESTS))
         assert (
-            "This version checks 4 of the 9 signals that count toward a level, so levels can "
-            "only stay the same or go down as more are built." in text
+            "This version checks 4 of the 9 signals that count toward a level, so no level can "
+            "be Sharing yet. As more are built, a level may go down, or rise from Practicing to "
+            "Sharing." in text
         )
 
     def test_no_upper_limit_note_for_exploring(self):
@@ -471,7 +475,7 @@ class TestTheDesign:
         assert "The exception is #10 (No checks)." in text
         assert "Take a recent change an agent helped write: pull request #9 (Change 9)." in text
         assert "the most recent change an agent helped write is #9 (Change 9)." in text
-        assert "💬 **Questions, using #9:**" in text
+        assert "💬 **Questions, using #9 (Change 9):**" in text
 
     def test_without_agent_work_the_most_recent_pr_anchors_comprehension(self):
         text = report(checked_prs(10))
@@ -485,23 +489,24 @@ class TestTheDesign:
         section = part(text, "## 🧠 Comprehension")
         line = next(x for x in section.splitlines() if x.startswith("**What would prove it"))
         quoted = line.removeprefix("**What would prove it wrong:** ")
-        assert "why #10 was made" in quoted
-        assert flat(quoted.replace("#10", "the change")).lower() in flat(METHODOLOGY).lower()
+        assert "approved #10 (Change 10)," in quoted
+        assert (
+            flat(quoted.replace("#10 (Change 10)", "the change")).lower()
+            in flat(METHODOLOGY).lower()
+        )
 
     def test_comprehension_has_the_layer_table_and_level_conditions(self):
         section = part(report(prs(10)), "## 🧠 Comprehension")
         assert "| Intent | Why was the change made? | |" in section
         assert (
-            "- Exploring: at least one layer isn't understood by anyone the team can point to."
-            in section
+            "- Exploring: whoever directed or approved the change doesn't understand its intent "
+            "or its behavior." in section
         )
 
-    def test_starting_values_in_words(self):
+    def test_starting_values_as_percentages(self):
         text = report(checked_prs(9) + [pr(10, ci_times=(), ci_unread=())])
         assert "**This team:** 9 of 10. Practicing needs 80%, Sharing needs 95%." in text
-        assert (
-            "**This team:** 9 of 10. Practicing needs half, Sharing needs three quarters." in text
-        )
+        assert "**This team:** 9 of 10. Practicing needs 50%, Sharing needs 75%." in text
 
     def test_teams_are_alphabetical_with_unowned_code_last(self):
         source = codeowners("/b/ @org/b\n/a/ @org/a\n")
@@ -577,7 +582,10 @@ class TestSignal4InTheReport:
             pr(2, files=("AGENTS.md", "src/b.py"), reviews=()),
         ]
         text = self.text(pulls)
-        assert "changed in 2 pull requests. All 2 also changed other work." in text
+        assert (
+            "changed in 2 pull requests. All 2 changed them alongside other work, never on their "
+            "own." in text
+        )
         assert "0 changed only those files" not in text
 
     def test_all_only_those_files(self):
@@ -720,6 +728,7 @@ def flat(text):
 
 REPORT_DESIGN = (Path(__file__).parent.parent / "REPORT_DESIGN.md").read_text(encoding="utf-8")
 CANT_SEE_HEADING = "## 🌫️ What this scan can't see"
+UNKNOWN_HERE = "Unknown here, which isn't the same as absent."
 
 
 def bullets(section):
@@ -730,15 +739,15 @@ def bullets(section):
 class TestWhatThisScanCantSee:
     def test_first_item_says_figures_count_only_declared_agent_work(self):
         section = part(report(checked_prs(10, reviews=())), CANT_SEE_HEADING)
-        assert bullets(section.split("Unknown, never absent.")[1])[0] == (
+        assert bullets(section.split(UNKNOWN_HERE)[1])[0] == (
             "Agent work under a person's own account, when nothing in the commit says an agent "
             "helped. Figures about agent work count only the work that's declared."
         )
 
     def test_report_design_and_the_report_agree(self):
-        designed = part(REPORT_DESIGN, CANT_SEE_HEADING).split("Unknown, never absent.")[1]
+        designed = part(REPORT_DESIGN, CANT_SEE_HEADING).split(UNKNOWN_HERE)[1]
         section = part(report(checked_prs(10, reviews=())), CANT_SEE_HEADING)
-        reported = section.split("Unknown, never absent.")[1]
+        reported = section.split(UNKNOWN_HERE)[1]
         assert bullets(reported) == bullets(designed)
 
 
@@ -761,7 +770,7 @@ def scanned(**kwargs):
 class TestRunLine:
     def test_says_when_and_which_commit(self):
         assert run_line(scanned(ran_at=RAN_AT, commit="494a8a2")) == (
-            "Run on December 14, 2026 at 4:31 PM EST, by Aints at commit 494a8a2."
+            "Run on December 14, 2026 at 4:31 PM EST, by Aints v4 preview at commit 494a8a2."
         )
 
     def test_without_a_commit_the_version_part_is_left_out(self):
@@ -771,8 +780,8 @@ class TestRunLine:
 
     def test_says_when_the_code_that_ran_had_local_changes(self):
         assert run_line(scanned(ran_at=RAN_AT, commit="494a8a2", local_changes=True)) == (
-            "Run on December 14, 2026 at 4:31 PM EST, by Aints at commit 494a8a2, with local "
-            "changes."
+            "Run on December 14, 2026 at 4:31 PM EST, by Aints v4 preview at commit 494a8a2, "
+            "with local changes."
         )
 
     @pytest.mark.parametrize(

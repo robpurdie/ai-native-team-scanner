@@ -81,7 +81,7 @@ A repository can't show understanding; that lives in people. It can show the con
 - **Aftermath:** agent changes reverted or substantially rewritten soon after merging
 - **Intent:** specs, plans, decision records and PRs linked to an issue. An agent can write a spec as easily as code, so a spec shows that intent was written down, not that the team understands it
 
-All of these are proxies, and all can mislead. So comprehension is set in conversation, never by the scanner. The repo signals raise the questions; the answers come from the team. The coach takes a recent agent-written change and, for each layer, asks who understands it (people, agents, written artifacts) and whether more than one person understands it.
+All of these are proxies, and all can mislead. So comprehension is set in conversation, never by the scanner. The repo signals raise the questions; the answers come from the team. The coach takes a recent agent-written change and, for each layer, asks whether whoever directed or approved it understands it, and how many people on the team do. Only people's understanding counts.
 
 ### Discipline is becoming infrastructure
 
