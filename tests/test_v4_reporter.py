@@ -455,6 +455,16 @@ class TestTheDesign:
         assert SPOTLIGHT_QUESTION in where_to_start_items(text)[-1]
         assert where_to_start_items(text)[-1].startswith("3. ✨ **What's working.**")
 
+    def test_what_is_working_invites_rather_than_claims(self):
+        # Decision 29: no unsupported claim that working practices are the ones others learn from.
+        new = "Worth asking about too: other teams may be able to learn from these practices."
+        old = "keep working are the ones"
+        section = flat(part(report(checked_prs(10)), "## ✨ What's working"))
+        assert new in section
+        assert old not in section
+        assert new in flat(REPORT_DESIGN)
+        assert old not in flat(REPORT_DESIGN)
+
     def test_where_to_start_follows_the_rule(self):
         text = report(checked_prs(9) + [pr(10, ci_times=(), ci_unread=(), title="No checks")])
         items = where_to_start_items(text)

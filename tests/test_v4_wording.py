@@ -21,6 +21,7 @@ from scanner.v4.thresholds import (
     NO_CODEOWNERS_QUESTION,
     OWNERSHIP_SPREAD,
     PLAIN_NAMES,
+    REVIEW_DEPTH,
     SPOTLIGHT_QUESTION,
     VERIFICATION,
 )
@@ -121,6 +122,24 @@ class TestSignal4KeptByOnePerson:
 
     def test_keeps_the_signals_question(self):
         assert AGENT_CONFIG_ONE_PERSON.question == AGENT_CONFIG_MAINTAINED.question
+
+
+class TestSignal10Wording:
+    """Decision 29: no unsupported "often" about teams that pair or mob."""
+
+    PAIRING = (
+        "Teams that pair or mob (work on a change together, live) can leave no review comments "
+        "at all"
+    )
+
+    def test_the_report_says_can_not_often(self):
+        assert self.PAIRING in REVIEW_DEPTH.would_prove_wrong
+        assert "often" not in REVIEW_DEPTH.would_prove_wrong
+
+    def test_signals_says_the_same(self):
+        section = flat(signal_section("10")).replace("**", "")
+        assert self.PAIRING in section
+        assert "often leave no review comments" not in section
 
 
 class TestComprehensionWording:
