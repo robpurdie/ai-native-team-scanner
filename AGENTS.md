@@ -15,9 +15,11 @@ teams, and decide where to focus their coaching. See README.md and VISION.md.
 
 - **The GitHub repository is `robpurdie/ai-native-team-scanner`.** The local folder is named
   `Aints`; use the repository name for `gh` commands and scans.
-- **The docs describe v4; the code implements v3.** README.md, VISION.md, DECISIONS.md,
-  MATURITY_MODEL.md, SIGNALS.md and METHODOLOGY.md are v4. The scanner, QUICKSTART.md and
-  ARCHITECTURE.md still reflect v3.
+- **The docs describe v4; the v4 preview builds part of it.** README.md, VISION.md,
+  DECISIONS.md, MATURITY_MODEL.md, SIGNALS.md, METHODOLOGY.md and REPORT_DESIGN.md are v4.
+  The v4 preview (`python -m scanner.v4`) is built and tested, and the README's "What's
+  changing in v4" table says which parts. The main scanner, QUICKSTART.md and ARCHITECTURE.md
+  still reflect v3.
 - **v4 is being built alongside v3** in `src/scanner/v4/` (`python -m scanner.v4`), one small
   issue at a time under #14. Don't change or delete v3 code or tests while doing it. v4
   thresholds live only in `src/scanner/v4/thresholds.py`.
@@ -141,16 +143,31 @@ Two exceptions:
 
 ## Architecture (keep these single-responsibility)
 
+v4 (`src/scanner/v4/`), where new work goes:
+
 - `models.py`: data models only, no logic
+- `github_source.py`: the only module that talks to GitHub
+- `codeowners.py`, `paths.py`, `areas.py`: reading CODEOWNERS and matching paths; no grouping
+  or reporting
+- `config.py`: reading the configuration
 - `detectors.py`: signal detection only, no scoring
-- `scoring.py`: threshold-based maturity scoring only
-- `gap_analysis.py`: gap calculations only, no reporting
-- `reporter.py`: markdown generation only, no scoring logic
+- `thresholds.py`: every threshold and its hypothesis text, and nowhere else
+- `levels.py`: level rules only; no detection or reporting
+- `assessment.py`: builds the assessment from the above
+- `conversation.py`: which findings go where, and where to start the conversation; no wording
+- `reporter.py`: markdown only, no scoring logic
+- `record.py`, `record_read.py`: writing and reading conversation records
+- `numbers.py`, `version.py`: small helpers for count formatting and the running commit
 - `cli.py`: thin orchestration, no business logic
+
+v3 (`src/scanner/`, kept unchanged): `models.py`, `detectors.py`, `scoring.py`,
+`gap_analysis.py`, `reporter.py`, `cli.py`, with the same rules.
 
 ## Report Quality Standards
 
 - Language must be meaningful to non-technical readers
-- Reports separate system findings from team findings
-- Gap analysis gives concrete counts, not just percentages
+- Reports separate system findings from team findings (in v4, the system signals aren't built
+  yet: #47)
+- Findings give concrete counts, not just percentages (v3: gap analysis; v4: each finding's
+  counts and the pull requests behind them)
 - Reports describe where a coach's help fits, never a team's worth
