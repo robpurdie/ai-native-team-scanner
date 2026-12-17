@@ -366,7 +366,9 @@ class SignalResult:
 
 @dataclass(frozen=True)
 class TeamLevel:
-    """A team's level and how it was reached. Always provisional: there is no confirmed state.
+    """A team's level on each dimension and how it was reached. Always provisional: there is no
+    confirmed state. level, held_back and upper_limit describe the overall level, which the report
+    no longer shows (decision 36) and only the conversation record still uses, until #74.
 
     upper_limit: the level is above Exploring while some counting signals aren't built yet, so
     they could still lower it.

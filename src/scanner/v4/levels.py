@@ -1,7 +1,9 @@
 """The v4 level rules. Scoring only: no detection, no reporting.
 
-Within a dimension the lowest signal sets the level; across dimensions the lowest one does
-(METHODOLOGY.md, "From signals to a level"). The dimensions are AI Delegation & Governance,
+Within a dimension the lowest signal sets the level (METHODOLOGY.md, "From signals to a
+level"). Each team gets a level on each dimension, with no overall level (decision 36): the
+overall level computed here is kept only for the conversation record until #74 replaces it, and
+the report never shows it. The dimensions are AI Delegation & Governance,
 Engineering Practices and Comprehension. Comprehension is set only in conversation (decision 32),
 so in a scan it's always unknown and counts neither way: nothing here takes a Comprehension level,
 and its signals only raise questions. Unknown signals count neither way. Signals not built
@@ -155,9 +157,10 @@ def _delegation_unknown_reason(results: dict, agent_involved_count: int) -> str:
 
 
 def team_level(results: list, enough_data: bool, agent_involved_count: int) -> TeamLevel:
-    """A team's provisional level from its counting signals: the lowest of the dimensions that are
-    known. Comprehension is always unknown in a scan, so it counts neither way. Missing counting
-    signals count as not built; question-only signals among `results` are ignored.
+    """A team's provisional level on each dimension from its counting signals, and the lowest of
+    the dimensions that are known, which only the conversation record still uses (#74).
+    Comprehension is always unknown in a scan, so it counts neither way. Missing counting signals
+    count as not built; question-only signals among `results` are ignored.
     """
     by_key = {key: not_built(key) for key, _, _ in COUNTING_SIGNALS}
     by_key.update({r.key: r for r in results if r.key in _COUNTING_KEYS})
