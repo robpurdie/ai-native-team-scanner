@@ -20,17 +20,13 @@ The conversation is the point. **Aints informs the coach's decision; it doesn't 
 
 ## What it looks at
 
-Aints assesses each team on three dimensions:
+Aints assesses each team on three dimensions: **AI Delegation & Governance** (how a team governs the work it delegates to agents), **Engineering Practices** (the discipline that makes delegation safe) and **Comprehension** (whether the team still understands and owns what it ships). The [Maturity Model](MATURITY_MODEL.md#the-three-dimensions) defines each.
 
-1. **AI Delegation & Governance:** how a team governs the work it delegates to agents. Is agent output reviewed, and by whom? Is it verified? Is agent configuration maintained? These look the same however a team works with agents, in an editor or on their own.
-2. **Engineering Practices:** the discipline that makes delegation safe. Is it built into the tooling (hooks, required checks, CI on every agent PR)? Do changes arrive with tests? Does the team maintain the context agents work from?
-3. **Comprehension:** does the team still understand and own what it ships? Aints looks at three layers: **intent** (why the change was made), **behavior** (what it does, when it fails, and what its tests prove) and **implementation** (how the code does it). For each, does whoever directed or approved the change understand it, and how many people on the team do? Only people's understanding counts ([decision 34](DECISIONS.md)).
-
-There is **no overall level**. Each team is reported as a profile: a level on each of the three dimensions, with observations, hypotheses and questions ([decision 36](DECISIONS.md)). AI amplifies whatever it lands on: strong delegation on weak engineering, or on changes nobody understands, is a red flag, not a strength. Strong engineering can't make up for weak comprehension, so weak Comprehension is the report's most prominent risk flag (for example, strong delegation with weak comprehension), and Comprehension is never presented as a footnote to the other two dimensions.
+There is **no overall level**: each team is reported as a profile, a level on each dimension, and weak Comprehension is the report's most prominent risk flag ([how a level is set](MATURITY_MODEL.md#how-a-level-is-determined)).
 
 Where Aints sees no declared AI involvement, it reports delegation as **unknown**, not low. A team working with agents in their editors may leave few traces, and which agents a team can use can be decided for it. Delegation then shows as unknown in the team's profile, and the gap is raised in the conversation.
 
-Comprehension is **set only in conversation**. Green tests and CI can't make up for a team that no longer understands its own code. A repository can't show understanding, only the conditions for it and the warning signs that it's missing, so the scanner never sets a Comprehension level: its signals raise questions, and Comprehension stays unknown until the team answers them.
+Comprehension is **set only in conversation**. It looks at three layers, intent, behavior and implementation, and only people's understanding counts. A repository can't show understanding, only the conditions for it and the warning signs that it's missing, so the scanner's signals raise questions and never set a Comprehension level ([more](MATURITY_MODEL.md#comprehension)).
 
 ## Two kinds of findings
 
@@ -43,15 +39,7 @@ Aints groups work by owning team, using declared ownership (CODEOWNERS files and
 
 ## Three levels, named for what teams are doing
 
-Each team gets a level on each of the three dimensions, not one overall level. A team can be Sharing on one dimension and Exploring on another.
-
-| Level | What it means on a dimension |
-|-------|---------------|
-| **Exploring** | The team is laying its foundations on this dimension. Coaching here is about support. |
-| **Practicing** | The team has this dimension's practices in place, but they're not yet consistent, or they rest on one person. |
-| **Sharing** | The team's practices on this dimension are consistent and don't rest on one person. A candidate to share them with others, if the team wants to, once its Comprehension has been set in conversation and isn't Exploring ([decision 37](DECISIONS.md)). |
-
-Every team is learning; the levels describe where a coach's help fits, not a team's worth. Aints doesn't rank teams against each other. Its reports suggest where to start and which teams could share practices with which, with the evidence for each.
+Each team gets a level on each dimension, **Exploring**, **Practicing** or **Sharing**, not one overall level, so a team can be Sharing on one dimension and Exploring on another. The [Maturity Model](MATURITY_MODEL.md#the-three-levels) says what each level means. Every team is learning; the levels describe where a coach's help fits, not a team's worth. Aints doesn't rank teams against each other. Its reports suggest where to start and which teams could share practices with which, with the evidence for each.
 
 ## Principles
 
@@ -128,7 +116,7 @@ The full reasoning is in [VISION.md](VISION.md).
 
 - **[Vision](VISION.md):** why this matters and what Aints believes
 - **[Decisions](DECISIONS.md):** what was decided for v4, why, and what was rejected
-- **[Maturity Model](MATURITY_MODEL.md):** the dimensions, levels and how a level is determined
+- **[Maturity Model](MATURITY_MODEL.md):** the dimensions, the comprehension layers, the levels and how a level is determined
 - **[Signals](SIGNALS.md):** what Aints looks for, what it might mean, and what would prove it wrong
 - **[Methodology](METHODOLOGY.md):** how signals become a level, what happens when Aints can't see something, and where conversation records live
 - **[Report Design](REPORT_DESIGN.md):** the report's specification, with a sample
