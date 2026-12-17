@@ -337,9 +337,12 @@ The coach gives the next scan a local copy of them.
 A record is a TOML file, one per team, that the scanner writes pre-filled alongside each report
 (decision 33). It holds what was observed, each finding's hypothesis and the Comprehension
 questions. The coach records each hypothesis as **confirmed**, **revised** (with the team's
-explanation) or **disproved**. For each Comprehension layer, the coach records who understands it
+explanation) or **disproved**. For each Comprehension layer, the record asks who understands it
 (people, agents, written artifacts), whether more than one person does, and whether the team's
-review covered it. The coach also records Comprehension's level, answers to unknowns, and the
+review covered it. Only people's understanding counts toward Comprehension's level (decision 34):
+what an agent understands, or what's written down, belongs to how the team delegates and verifies
+its work. The coach sets the level from the layers, as
+[MATURITY_MODEL.md](MATURITY_MODEL.md#comprehension) describes. The coach also records Comprehension's level, answers to unknowns, and the
 level as confirmed or changed. The record holds what the team explained, never who said it, so it
 has no field for names. Comprehension can be left blank, and it then stays unknown. Writing a
 record should take minutes, not hours. The format is a starting point, to be revised once coaches
