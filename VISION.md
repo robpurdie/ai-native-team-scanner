@@ -66,22 +66,13 @@ Good engineering discipline has always assumed the team understands what it is b
 
 Tests and CI make AI-generated code safer to ship. They don't make anyone understand it. We believe the part of the definition that matters most should be the most visible, so comprehension is its own **dimension**, alongside delegation and engineering practice, not folded into either. Strong engineering can't make up for weak comprehension, however green the builds. So weak Comprehension is the report's most prominent risk flag (for example, strong delegation with weak comprehension), and Comprehension is never presented as a footnote to the other two dimensions.
 
-Understanding code is no longer one thing. People can understand why a change was made and what it does while only an AI understands how the code does it. So Aints looks at comprehension in three layers:
-
-- **Intent:** why the change was made: its goals, constraints and rationale
-- **Behavior:** what a change does, when it fails, and what its tests prove
-- **Implementation:** how the code does it
+Understanding code is no longer one thing. People can understand why a change was made and what it does while only an AI understands how the code does it. So Aints looks at comprehension in three layers, intent, behavior and implementation, defined in the [Maturity Model](MATURITY_MODEL.md#comprehension).
 
 The question is no longer whether every person understands every line, a standard few teams met before AI. It's where each layer lives, and whether that holds up. An AI's understanding is real, but we assume it's fragile in three ways: it isn't kept between sessions, it may share blind spots with the agent that wrote the code, and someone has to check it. Aints treats it as neither equal to a person's understanding nor worthless.
 
-A repository can't show understanding; that lives in people. It can show the conditions that make understanding likely, and the warning signs that it's missing:
+A repository can't show understanding; that lives in people. It can show the conditions that make understanding likely, and the warning signs that it's missing: the [Maturity Model](MATURITY_MODEL.md#comprehension) names them, and [SIGNALS.md](SIGNALS.md#comprehension) says how Aints looks for each.
 
-- **Ownership:** how many people have changed or reviewed each area of the code, and whether agent-written code has since been reworked by a person
-- **Review:** review depth relative to the size of a change, and whether changes are small enough to understand
-- **Aftermath:** agent changes reverted or substantially rewritten soon after merging
-- **Intent:** specs, plans, decision records and PRs linked to an issue. An agent can write a spec as easily as code, so a spec shows that intent was written down, not that the team understands it
-
-All of these are proxies, and all can mislead. So comprehension is set in conversation, never by the scanner. The repo signals raise the questions; the answers come from the team. The coach takes a recent agent-written change and, for each layer, asks whether whoever directed or approved it understands it, and how many people on the team do. Only people's understanding counts.
+They are proxies, and all can mislead. So comprehension is set in conversation, never by the scanner. The repo signals raise the questions; the answers come from the team. Only people's understanding counts.
 
 ### Discipline is becoming infrastructure
 
@@ -103,11 +94,7 @@ We believe code has become cheap while knowing whether it is right has not, and 
 
 ## The approach
 
-Aints reads the evidence teams leave in their GitHub repositories and assesses each team on three dimensions:
-
-1. **AI Delegation & Governance:** how the team governs the work it delegates to agents: review, verification, maintained configuration
-2. **Engineering Practices:** the discipline that makes delegation safe: tooling, tests and the context agents work from
-3. **Comprehension:** whether the team still understands and owns what it ships, layer by layer. The repository raises the questions; the conversation sets the level
+Aints reads the evidence teams leave in their GitHub repositories and assesses each team on three dimensions, AI Delegation & Governance, Engineering Practices and Comprehension, defined in the [Maturity Model](MATURITY_MODEL.md#the-three-dimensions).
 
 ### Observe, interpret, discuss
 
@@ -119,9 +106,9 @@ We have to make sense of what we find, and we have to discuss it, and what we th
 
 This is inspect and adapt, applied to Aints itself.
 
-Its three levels, Exploring, Practicing and Sharing, are named for what teams are doing, not for rank. Every team is learning; the levels describe where a coach's help fits, not a team's worth.
+Its three levels, Exploring, Practicing and Sharing, are named for what teams are doing, not for rank. Every team is learning; the levels describe where a coach's help fits, not a team's worth ([what each means](MATURITY_MODEL.md#the-three-levels)).
 
-A 90-day window, recomputed monthly, shows which way each team is heading.
+A 90-day window, recomputed monthly, shows which way each team is heading ([time and trend](MATURITY_MODEL.md#time-and-trend)).
 
 ## What a repository can and can't tell you
 

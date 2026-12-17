@@ -79,7 +79,8 @@ commit, before the engagement starts, to act on or respond to what is found.
   people on a team isn't used (decision 18). Agents can't be accountable for what they ship,
   though, so ownership stays with people, and whether an agent's understanding holds up is a
   question for the conversation: one builder is fine; one owner isn't (decisions 12, 30 and 32).
-- **A 90-day window,** recomputed every month (decision 20).
+- **A 90-day window,** recomputed every month (decision 20;
+  [time and trend](MATURITY_MODEL.md#time-and-trend)).
 
 ## From signals to a level
 
@@ -89,11 +90,10 @@ makes up for a weakness in another (decision 6). Three rules turn signals into a
 1. **Within a dimension, the lowest signal sets the level.** Each signal that counts toward a level
    has a starting value for Practicing and for Sharing. A team that doesn't meet a signal's
    Practicing value is Exploring on that signal, and so Exploring on that dimension.
-2. **No overall level: a profile.** Each team is reported as a profile: a level on each of AI
-   Delegation & Governance, Engineering Practices and Comprehension, with observations, hypotheses
-   and questions (decision 36). AI amplifies whatever it lands on, so strong delegation on weak
-   engineering practices, or on changes nobody understands, is a warning sign, not a strength.
-   Weak Comprehension is the profile's most prominent risk flag.
+2. **No overall level: a profile.** Each team gets a level on each of AI Delegation & Governance,
+   Engineering Practices and Comprehension, with observations, hypotheses and questions, and weak
+   Comprehension is the profile's most prominent risk flag. The
+   [Maturity Model](MATURITY_MODEL.md#overview) explains why (decision 36).
 3. **Comprehension is set only in conversation.** The scanner never sets it, so in every scan it's
    unknown (see [Comprehension](#comprehension)). The scanner never reports any level as
    confirmed. A dimension's Sharing is confirmed only when the conversation has answered that
@@ -171,15 +171,10 @@ Sharing that rests on unknowns isn't telling the coach much, and the rule should
 
 ## Comprehension
 
-Comprehension is the third dimension: whether the team still understands and owns what it ships
-(decisions 32 and 34). It has three layers:
-
-- **Intent:** why the change was made: its goals, constraints and rationale.
-- **Behavior:** what a change does, when it fails, and what its tests prove.
-- **Implementation:** how the code does it.
-
-A repository can't show understanding; that lives in people (decision 11). It can show the
-conditions for it, and warning signs that it's missing: ownership spread (signal 8), changes
+Comprehension is the third dimension (decisions 32 and 34). Its three layers, and why a repository
+can't show understanding, are in the [Maturity Model](MATURITY_MODEL.md#comprehension). Its
+signals look for the conditions for understanding and the warning signs that it's missing:
+ownership spread (signal 8), changes
 small enough to understand (signal 9), review depth relative to size (signal 10), rework of agent
 changes (signal 12) and intent written down (signal 13). So those signals only raise questions,
 and **the scanner never sets a Comprehension level.** It stays unknown until the conversation.
@@ -207,11 +202,10 @@ The report asks the question as a table, one row per layer, for the coach to fil
 
 In the conversation, the coach takes a recent agent-written change and, for each layer, asks
 whether whoever directed or approved it understands it, and how many people on the team do. Only
-people's understanding counts: an AI's understanding belongs to how the team delegates and
-verifies its work (decision 34). A person understands implementation when they can explain how
-the code does what it does, and what would break if it changed; they needn't have written it or
-read every line. The coach then records Comprehension's level against these conditions, which,
-like every threshold, start as hypotheses (decision 21):
+people's understanding counts, including what it means to understand implementation, as the
+[Maturity Model](MATURITY_MODEL.md#comprehension) describes (decision 34). The coach then records
+Comprehension's level against these conditions, which, like every threshold, start as hypotheses
+(decision 21):
 
 | Level | Comprehension |
 |---|---|
@@ -219,10 +213,9 @@ like every threshold, start as hypotheses (decision 21):
 | Practicing | Whoever directed or approved the change understands its intent and behavior. Implementation may be understood by one person or by none |
 | Sharing | More than one person on the team understands every layer, implementation included |
 
-**Comprehension keeps its weight without the veto.** The principle that strong engineering can't
-make up for weak comprehension still holds. Comprehension doesn't lower the other dimensions;
-instead it becomes the report's most prominent risk flag (for example, strong delegation with weak
-comprehension), and it's never presented as a footnote to the other two dimensions (decision 36).
+**Comprehension keeps its weight without the veto.** It doesn't lower the other dimensions; it's
+the report's most prominent risk flag, never a footnote to the other two
+([the model](MATURITY_MODEL.md#how-a-level-is-determined), decision 36).
 It also decides what is shared with other teams: a practice is put forward for other teams to
 learn from only once Comprehension has been set in conversation and isn't Exploring (decision 37).
 
@@ -271,18 +264,11 @@ hear the spotlight question as praise rather than an invitation to share how the
 
 ## Provisional levels and trend
 
-Every level the scanner reports is provisional, and it says so. Alongside each, the report shows:
-
-- **Trend:** whether each dimension's level is **rising, steady or falling**, compared with the
-  windows before it. The window is recomputed monthly, so a change shows up within a month or two,
-  rather than waiting for two full 90-day windows as v3 did (decision 20). Comprehension's trend
-  comes only from conversation records, since the scan never sets it; without a record from both
-  windows, it's unknown. This follows from decisions 20 and 36.
-- **Each counting signal next to its value in the previous window,** so the team and the coach can
-  see what moved.
-
-No number summarizes a team. A trend describes one team's own direction; it's never used to
-compare teams.
+Every level the scanner reports is provisional, and it says so. Alongside each, the report shows
+each dimension's trend, rising, steady or falling, as the
+[Maturity Model](MATURITY_MODEL.md#time-and-trend) describes, and each counting signal next to its
+value in the previous window, so the team and the coach can see what moved. No number summarizes a
+team.
 
 ## Two examples
 
