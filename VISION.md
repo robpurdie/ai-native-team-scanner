@@ -4,7 +4,7 @@
 
 Aints is a coaching tool. It helps a coach in a large organization read the system through the work of its teams, and decide where to focus their coaching.
 
-We believe engineers have a responsibility to share better ways of working with each other. People commit to greatness once they've seen it, so Aints is designed to shine a spotlight on the teams that are already showing what good looks like. Those teams can be helped to become great, and then help others do the same. As Jonathan Smart puts it, "Nail it before you scale it."
+We believe engineers have a responsibility to share better ways of working with each other. In our experience, people commit to greatness once they've seen it, so Aints is designed to shine a spotlight on the teams that are already showing what good looks like. Those teams can be helped to become great, and then help others do the same. As Jonathan Smart puts it, "Nail it before you scale it."
 
 ## What we mean by AI-native
 
@@ -16,11 +16,11 @@ We believe engineers have a responsibility to share better ways of working with 
 
 In our view, most teams today are *AI-assisted*: the same way of working, with AI tools added. *AI-native* is a way of working designed around agents.
 
-AI-native is a direction, not a status. It is an adaptive capability, of teams and of the organizations around them, and it is never finished, because the tools keep changing every few months. Every level in Aints is moving in this direction; none of them has arrived.
+AI-native is a direction, not a status. It is an adaptive capability, of teams and of the organizations around them, and it is never finished, because we expect the tools to keep changing every few months. Every level in Aints is moving in this direction; none of them has arrived.
 
 ## The problem
 
-AI tool adoption among software engineers is now close to universal: 90% in [DORA's 2025 research](https://research.google/pubs/dora-2025-state-of-ai-assisted-software-development-report/), and above 95% across the 500+ organizations [DX](https://www.atlassian.com/blog/ai-at-work/measuring-and-orchestrating-ai-across-the-full-engineering-lifecycle) studies. Using AI no longer tells one team from another. What does is *how* teams use it:
+AI tool adoption among software engineers is now close to universal. [DORA's 2025 research](https://services.google.com/fh/files/misc/2025_state_of_ai_assisted_software_development.pdf) reports: "The majority of survey respondents (90%) use AI as part of their work." [DX](https://www.atlassian.com/blog/ai-at-work/measuring-and-orchestrating-ai-across-the-full-engineering-lifecycle), a vendor of developer-productivity measurement, reports adoption above 95% across the 500+ organizations it studies (reported on Atlassian's blog). Using AI no longer tells one team from another. What does is *how* teams use it:
 
 - whether engineering discipline is **built into the tooling**, or left to instruction files and good intentions
 - whether the team still **understands and owns** what it ships
@@ -40,15 +40,15 @@ This gives leaders something useful that isn't a ranking: what the system enable
 
 ### When exceptions become defaults
 
-One system pattern deserves special attention: a constraint that is genuine for some teams becomes the default for everyone. For example:
+One system pattern deserves special attention: a constraint that is genuine for some teams becomes the default for everyone. In our experience, it looks like this:
 
 - **Private by default.** Some repositories hold sensitive data and must be restricted. Over time, every repository becomes private, whether it needs to be or not.
 - **Change freezes.** Teams working on financial systems stop changes at quarter-end, for good reason. Teams with no financial systems adopt the same freeze.
 - **Release windows.** Teams whose changes touch large systems without automated end-to-end testing can only deploy in scheduled monthly windows. Teams with no such dependencies deploy on the same monthly schedule.
 
-The last of these matters most for AI. If agents help a team produce changes several times faster, but the team still deploys once a month, the extra speed just waits in a queue. AI speeds up the part of the system that wasn't the constraint. And for the teams that really do have the dependency, the fix isn't a team behavior; it's investment in automated testing, which only the system can make.
+The last of these matters most for AI. If agents help a team produce changes several times faster, but the team still deploys once a month, the extra speed just waits in a queue. By the reasoning of the theory of constraints (Goldratt, *The Goal*, 1984), AI speeds up the part of the system that wasn't the constraint. And for the teams that really do have the dependency, the fix isn't a team behavior; it's investment in automated testing, which only the system can make.
 
-Patterns like these are visible in repositories: repository visibility, deployment cadence, and quiet periods that line up with someone else's calendar. Aints reports them as system findings. Why a team follows a constraint that doesn't apply to it is a question for the conversation, not an assumption: start with the observation ("you deploy monthly, but nothing you own depends on the shared release; what's the thinking there?") and listen.
+Patterns like these should be visible in repositories: repository visibility, deployment cadence, and quiet periods that line up with someone else's calendar. Aints reports them as system findings. Why a team follows a constraint that doesn't apply to it is a question for the conversation, not an assumption: start with the observation ("you deploy monthly, but nothing you own depends on the shared release; what's the thinking there?") and listen.
 
 A repository is not a team. In large organizations one repo can hold dozens of teams, and one team can own many repos. Aints groups work by declared ownership (CODEOWNERS files and GitHub team membership). Where ownership is stale or missing, that's a finding too.
 
@@ -62,7 +62,7 @@ This is why a team's level is the **lowest** of its three dimensions. Strong del
 
 ### Comprehension matters most, so it should be most visible
 
-Good engineering discipline has always assumed the team understands what it is building. AI makes that assumption worth stating. Agents produce code faster than people can understand it, and the code looks clean while understanding quietly drains away. This is *comprehension debt*: the gap between the code that exists and the code any human understands ([Osmani](https://addyosmani.com/blog/comprehension-debt/), drawing on an Anthropic study in which developers using AI scored 17% lower on comprehension).
+Good engineering discipline has always assumed the team understands what it is building. AI makes that assumption worth stating. We believe agents produce code faster than people can understand it, and the code looks clean while understanding quietly drains away. This is *comprehension debt*: the gap between the code that exists and the code any human understands ([Osmani](https://addyosmani.com/blog/comprehension-debt/)). One study, by researchers at Anthropic, an AI vendor, points the same way: developers learning an unfamiliar Python library with AI help scored 15.4% lower on a quiz about it than those without, 4.15 points on a 27-point quiz ([Shen and Tamkin, 2026](https://arxiv.org/abs/2601.20245v3)). It studied 52 developers in one session of about an hour, so it shows learning in the moment, not established teams over time.
 
 Tests and CI make AI-generated code safer to ship. They don't make anyone understand it. We believe the part of the definition that matters most should be the most visible, so comprehension is its own **dimension**, alongside delegation and engineering practice, not folded into either. Like the others, it can hold a team's level down, however green its builds.
 
@@ -85,7 +85,7 @@ All of these are proxies, and all can mislead. So comprehension is set in conver
 
 ### Discipline is becoming infrastructure
 
-An instruction file is a soft constraint: it expresses intent, and agents can drift from it. Hooks, required checks, branch protection and CI that runs on every agent PR are hard constraints. A configuration file without enforcement behind it is a good intention, and even teams with the best intentions drift from their own working agreements, especially when agents are doing much of the work. Enforcement isn't a sign of distrust; it's how a team keeps its promises to itself.
+An instruction file is a soft constraint: it expresses intent, and agents can drift from it. Hooks, required checks, branch protection and CI that runs on every agent PR are hard constraints. A configuration file without enforcement behind it is a good intention. In our experience, well-intentioned teams drift from their own working agreements, and agents often ignore them. That's why Aints looks for discipline built into tooling. Enforcement isn't a sign of distrust; it's how a team keeps its promises to itself.
 
 We believe teams are moving their discipline out of documents and into tooling. Aints looks for that.
 
@@ -99,7 +99,7 @@ One person directing many agents can build a great deal. Owning it is different.
 
 ### Review is where the work is now
 
-Code has become cheap; knowing whether it is right has not. Review is becoming the bottleneck, and many teams are trying to automate their way past it. In one 2026 survey, 45% named review capacity as their biggest bottleneck, and 47% said their organizations rely on agents to review the code agents wrote ([LeadDev, via VentureBeat](https://venturebeat.com/technology/nearly-half-of-surveyed-engineers-and-leaders-say-the-ai-agents-that-write-their-code-also-review-it); sponsored by an AI code review vendor). Automated review catches defects, but it can't do review's other job: spreading understanding across the team. Emerging practice includes reviewing plans before code is written, routing changes by risk, and keeping humans on the changes that matter ([IEEE Spectrum](https://spectrum.ieee.org/ai-code-review-software-engineers)).
+We believe code has become cheap while knowing whether it is right has not, and that review is becoming the bottleneck. Many teams are trying to automate their way past it. In one 2026 survey, 45% named review capacity as their biggest bottleneck, and 47% said their organizations rely on agents to review the code agents wrote ([LeadDev, via VentureBeat](https://venturebeat.com/technology/nearly-half-of-surveyed-engineers-and-leaders-say-the-ai-agents-that-write-their-code-also-review-it); sponsored by an AI code review vendor). Automated review catches defects, but we believe it can't do review's other job: spreading understanding across the team. Emerging practice includes reviewing plans before code is written, routing changes by risk, and keeping humans on the changes that matter ([IEEE Spectrum](https://spectrum.ieee.org/ai-code-review-software-engineers)).
 
 ## The approach
 
@@ -113,7 +113,7 @@ Aints reads the evidence teams leave in their GitHub repositories and assesses e
 
 We have to make sense of what we find, and we have to discuss it, and what we think might be going on, with the people involved. Aints works in three steps, each with its own rule:
 
-1. **Observe:** only what teams and their tools declare, such as agent-authored PRs, issues assigned to agents, co-author trailers, AI tool names in commit subjects and committed configuration. Aints never guesses at AI use from writing style. It will miss some teams; it won't invent any. And when it sees no declared AI involvement, it reports delegation as unknown, not low: teams working with agents in their editors leave few traces, and which agents a team can use is often decided for it. Aints shouldn't score a team on which tool it uses.
+1. **Observe:** only what teams and their tools declare, such as agent-authored PRs, issues assigned to agents, co-author trailers, AI tool names in commit subjects and committed configuration. Aints never guesses at AI use from writing style. It will miss some teams; it won't invent any. And when it sees no declared AI involvement, it reports delegation as unknown, not low: teams working with agents in their editors leave few traces, and which agents a team can use can be decided for it. Aints shouldn't score a team on which tool it uses.
 2. **Interpret:** every interpretation is labeled as a hypothesis, with the evidence for it and what would prove it wrong. A maturity model can't avoid interpretation; it can avoid hiding it. (v3 treated well-formed conventional commits as evidence of human review. The observation was accurate; the interpretation stopped being true once agents wrote the commits. Unlabeled, nobody questioned it.)
 3. **Discuss:** test the hypotheses with the people involved. Share the observation first and ask what they make of it ("most of your PRs merge within minutes of opening; what's going on there?") before offering a hypothesis. Often they explain it better than the hypothesis did. When they show a hypothesis is wrong, the model changes.
 
@@ -131,7 +131,7 @@ So **Aints informs the coach's decision; it doesn't make it. It suggests where t
 
 ## Transparent both ways
 
-Transparency lets teams inspect and adapt their own work. When it is used mainly for outside judgment, teams learn to manage what is visible, and the data stops meaning anything. That's also why Aints's results should never drive performance reviews, budgets or headcount: the more they do, the less they'll mean.
+Transparency lets teams inspect and adapt their own work. We believe that when it is used mainly for outside judgment, teams learn to manage what is visible, and the data stops meaning anything, an idea known as Campbell's law ([Campbell, 1979](https://doi.org/10.1016/0149-7189(79)90048-X)). That's also why Aints's results should never drive performance reviews, budgets or headcount: the more they do, the less they'll mean.
 
 So Aints holds itself to the same standard it asks of teams:
 
@@ -152,7 +152,7 @@ So Aints holds itself to the same standard it asks of teams:
 
 ## The bigger picture
 
-The tools will keep changing every few months. What lasts is a team's ability to adopt new capabilities together, hold itself to a standard its tooling enforces, and keep understanding what it builds. We believe those teams will do well whatever comes next, and by sharing what works, they help everyone else get there too.
+We expect the tools to keep changing every few months. What lasts is a team's ability to adopt new capabilities together, hold itself to a standard its tooling enforces, and keep understanding what it builds. We believe those teams will do well whatever comes next, and by sharing what works, they help everyone else get there too.
 
 ---
 
