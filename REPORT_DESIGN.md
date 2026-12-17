@@ -20,15 +20,15 @@ the repository's ownership and agent instruction files.
 
 ## At a glance
 
-| Team | Overall | Delegation | Engineering | Comprehension |
-|---|---|---|---|---|
-| Whole repository (no owners named) | **Practicing** (provisional) | Practicing | Practicing 🚧 | To be confirmed in conversation |
+| Team | Delegation | Engineering | Comprehension |
+|---|---|---|---|
+| Whole repository (no owners named) | Practicing (provisional) | Practicing 🚧 (provisional) | To be confirmed in conversation |
 
-🚧 Every signal checked meets Sharing. Shown as Practicing only because some signals aren't
-checked yet (see *Not yet checked*).
+🚧 Every signal checked on this dimension meets Sharing. Shown as Practicing only because some
+of its signals aren't checked yet (see *Not yet checked*).
 
-Delegation is AI Delegation & Governance, and Engineering is Engineering Practices. The
-overall level is the lowest of the three.
+Delegation is AI Delegation & Governance, and Engineering is Engineering Practices. Each team
+gets a level on each dimension; there's no overall level.
 
 31 merged pull requests, 30 of them with declared AI involvement. One person (`robpurdie`)
 wrote or reviewed all of them, working with one agent account (`agent-robpurdie`).
@@ -111,8 +111,9 @@ them?
 
 ## ✨ What's working
 
-Where the bar for Sharing is met. Worth asking about too: other teams may be able to learn from
-these practices.
+Where the bar for Sharing is met. Worth asking how each practice works. A practice is put
+forward for other teams to learn from only once Comprehension has been set in conversation and
+isn't Exploring.
 
 ### Agent changes pass their checks (signal 2)
 
@@ -260,10 +261,11 @@ Every time below is measured from the first check on the final commit.
 <details>
 <summary>How levels are determined</summary>
 
-Within each dimension, the lowest signal sets the level. The team's overall level is the
-lowest of the three dimensions. Comprehension is set only in conversation, so until then it
-counts neither way. While any signal that counts toward a level isn't built yet, the highest
-level shown is Practicing.
+Each team gets a level on each of three dimensions: AI Delegation & Governance, Engineering
+Practices and Comprehension. There's no overall level. Within each dimension, the lowest signal
+sets the level. Comprehension is set only in conversation, and it never lowers the other two.
+Unknown signals count neither way. While any signal that counts toward a dimension isn't built
+yet, the highest level it shows is Practicing.
 
 </details>
 

@@ -25,6 +25,8 @@ from scanner.v4.config import CONFIG_PATTERNS, DOCS_PATTERNS
 from scanner.v4.conversation import delegation_unknown, sort_signals, where_to_start
 from scanner.v4.levels import COUNTING_SIGNALS
 from scanner.v4.models import (
+    DELEGATION,
+    ENGINEERING,
     Level,
     LevelThreshold,
     PrReviewDepth,
@@ -35,6 +37,7 @@ from scanner.v4.models import (
     SkeletonAssessment,
     TeamFinding,
     TeamGroup,
+    TeamLevel,
     Threshold,
 )
 from scanner.v4.numbers import with_commas
@@ -407,7 +410,7 @@ def _delegation_block(group: TeamGroup, report: _Report) -> _Block:
         f"{_plural(involved, 'merged pull request shows', 'merged pull requests show')} declared "
         "AI involvement, too few to see how agent work is governed."
     )
-    team = "unknown, not low. The level rests on Engineering Practices."
+    team = "unknown, not low, so it counts neither for nor against the team."
     return _Block(
         "AI Delegation & Governance",
         saw,
@@ -651,8 +654,9 @@ def _working(group: TeamGroup, working: dict, h: str, report: _Report) -> list:
     out = [
         f"{h} {SPOTLIGHT_HEADING}",
         "",
-        "Where the bar for Sharing is met. Worth asking about too: other teams may be able to "
-        "learn from these practices.",
+        "Where the bar for Sharing is met. Worth asking how each practice works. A practice is "
+        "put forward for other teams to learn from only once Comprehension has been set in "
+        "conversation and isn't Exploring.",
         "",
     ]
     if not working:
@@ -685,44 +689,62 @@ def _window(report: _Report) -> str:
     return f"{first} to {end:%B} {end.day}, {end.year}"
 
 
-# Marks a level held at Practicing only because some counting signals aren't built yet.
+# Marks a dimension held at Practicing only because some of its counting signals aren't built
+# yet.
 HELD_BACK = "🚧"
 HELD_BACK_NOTE = (
-    f"{HELD_BACK} Every signal checked meets Sharing. Shown as Practicing only because some "
-    "signals aren't checked yet (see *Not yet checked*)."
+    f"{HELD_BACK} Every signal checked on this dimension meets Sharing. Shown as Practicing only "
+    "because some of its signals aren't checked yet (see *Not yet checked*)."
 )
 
+# Each dimension's name with its possessive, as "Before ...'s Sharing can be confirmed" reads.
+_DIMENSION_POSSESSIVES = {
+    DELEGATION: "AI Delegation & Governance's",
+    ENGINEERING: "Engineering Practices'",
+}
+_DIMENSION_OF = {key: dimension for key, _, dimension in COUNTING_SIGNALS}
 
-def _held(text: str, held_back: bool) -> str:
-    return f"{text} {HELD_BACK}" if held_back else text
 
-
-def _overall(group: TeamGroup) -> str:
-    team = group.level
-    if team is None:
+def _level_cell(level: Level | None, held_back: bool) -> str:
+    """One dimension's cell: its provisional level, or "No level" when none of its signals could
+    be read.
+    """
+    if level is None:
         return "No level"
-    if team.level is None:
-        return "Not enough data" if not group.enough_data else "No level"
-    return f"{_held(f'**{_level_name(team.level)}**', team.held_back)} (provisional)"
+    mark = f" {HELD_BACK}" if held_back else ""
+    return f"{_level_name(level)}{mark} (provisional)"
 
 
 def _dimensions(group: TeamGroup) -> tuple:
+    """The Delegation and Engineering cells. There's no overall level (decision 36)."""
     team = group.level
-    if team is None or not group.enough_data:
-        return "—", "—"
+    if not group.enough_data:
+        return "Not enough data", "Not enough data"
+    if team is None:
+        return "No level", "No level"
     delegation = (
         "Unknown, not low"
         if team.delegation_unknown_reason
-        else _held(_level_name(team.delegation), team.delegation_held_back)
+        else _level_cell(team.delegation, team.delegation_held_back)
     )
-    return delegation, _held(_level_name(team.engineering), team.engineering_held_back)
+    return delegation, _level_cell(team.engineering, team.engineering_held_back)
 
 
-def _before_sharing(group: TeamGroup) -> str:
-    """Comprehension first, then each unknown signal (METHODOLOGY.md, Unknowns and Sharing)."""
-    keys = group.level.unknown if group.level is not None else ()
-    unknown = "; ".join(f"{PLAIN_NAMES[k]} (signal {k})" for k in keys)
-    return f"Comprehension, then: {unknown}." if unknown else "Comprehension."
+def _before_sharing(team: TeamLevel, who: str) -> list:
+    """For each dimension at Sharing, what's still unknown on that dimension. Comprehension
+    doesn't gate it (decision 37; METHODOLOGY.md, Unknowns and Sharing).
+    """
+    lines = []
+    for dimension, level in ((DELEGATION, team.delegation), (ENGINEERING, team.engineering)):
+        unknown_dimension = dimension == DELEGATION and bool(team.delegation_unknown_reason)
+        if level is not Level.SHARING or unknown_dimension:
+            continue
+        keys = [k for k in team.unknown if _DIMENSION_OF.get(k) == dimension]
+        if keys:
+            unknown = "; ".join(f"{PLAIN_NAMES[k]} (signal {k})" for k in keys)
+            name = _DIMENSION_POSSESSIVES[dimension]
+            lines += [f"- **Before {name} Sharing can be confirmed{who}:** {unknown}.", ""]
+    return lines
 
 
 def _counts(report: _Report) -> str:
@@ -753,20 +775,20 @@ def _at_a_glance(report: _Report) -> list:
     out = [
         "## At a glance",
         "",
-        "| Team | Overall | Delegation | Engineering | Comprehension |",
-        "|---|---|---|---|---|",
+        "| Team | Delegation | Engineering | Comprehension |",
+        "|---|---|---|---|",
     ]
     marked = False
     for group in report.result.groups:
-        levels = (_overall(group), *_dimensions(group))
+        levels = _dimensions(group)
         marked = marked or any(HELD_BACK in cell for cell in levels)
         out.append(f"| {report.team_name(group)} | {' | '.join(levels)} | {TO_BE_CONFIRMED} |")
     if marked:
         out += ["", HELD_BACK_NOTE]
     out += [
         "",
-        "Delegation is AI Delegation & Governance, and Engineering is Engineering Practices. The "
-        "overall level is the lowest of the three.",
+        "Delegation is AI Delegation & Governance, and Engineering is Engineering Practices. "
+        "Each team gets a level on each dimension; there's no overall level.",
         "",
         _counts(report),
         "",
@@ -776,18 +798,24 @@ def _at_a_glance(report: _Report) -> list:
         if team is None or not group.enough_data:
             continue
         prefix = f"{report.team_name(group)}: " if report.several else ""
-        if team.level is None:
-            out += [f"{prefix}No level: {team.no_level_reason}.", ""]
-        elif team.delegation_unknown_reason:
+        if team.delegation_unknown_reason:
+            stands = (
+                " Engineering Practices' level stands on its own."
+                if team.engineering is not None
+                else ""
+            )
             out += [
                 f"{prefix}AI Delegation & Governance is unknown, not low "
-                f"({team.delegation_unknown_reason}), so the level rests on Engineering "
-                "Practices.",
+                f"({team.delegation_unknown_reason}).{stands}",
                 "",
             ]
-        if team.level is Level.SHARING:
-            who = f" ({report.team_name(group)})" if report.several else ""
-            out += [f"- **Before Sharing can be confirmed{who}:** {_before_sharing(group)}", ""]
+        if team.engineering is None:
+            out += [
+                f"{prefix}No level on Engineering Practices: none of its signals could be read.",
+                "",
+            ]
+        who = f" ({report.team_name(group)})" if report.several else ""
+        out += _before_sharing(team, who)
     return out
 
 
@@ -1021,11 +1049,12 @@ def _how_levels() -> list:
     return _details(
         "How levels are determined",
         [
-            "Within each dimension, the lowest signal sets the level. The team's overall level is "
-            "the lowest of the three dimensions: AI Delegation & Governance, Engineering "
-            "Practices and Comprehension. Comprehension is set only in conversation, so until "
-            "then it counts neither way. Unknown signals count neither way. While any signal "
-            "that counts toward a level isn't built yet, the highest level shown is Practicing.",
+            "Each team gets a level on each of three dimensions: AI Delegation & Governance, "
+            "Engineering Practices and Comprehension. There's no overall level. Within each "
+            "dimension, the lowest signal sets the level. Comprehension is set only in "
+            "conversation, and it never lowers the other two. Unknown signals count neither way. "
+            "While any signal that counts toward a dimension isn't built yet, the highest level "
+            "it shows is Practicing.",
         ],
     )
 
