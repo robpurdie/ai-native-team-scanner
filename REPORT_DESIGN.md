@@ -111,8 +111,8 @@ them?
 
 ## ✨ What's working
 
-Where the bar for Sharing is met. Worth asking about too: practices that keep working are the
-ones other teams can learn from.
+Where the bar for Sharing is met. Worth asking about too: other teams may be able to learn from
+these practices.
 
 ### Agent changes pass their checks (signal 2)
 

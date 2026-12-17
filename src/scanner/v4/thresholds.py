@@ -144,7 +144,7 @@ REVIEW_DEPTH = Threshold(
     ),
     would_prove_wrong=(
         "The change was reviewed another way. Teams that pair or mob (work on a change together, "
-        "live) often leave no review comments at all, because the review happened while the "
+        "live) can leave no review comments at all, because the review happened while the "
         "code was written."
     ),
     question=(
