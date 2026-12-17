@@ -13,11 +13,14 @@ comprehension**. It looks at three dimensions:
 3. **Comprehension:** whether the team still understands and owns what it ships: who understands
    its intent, behavior and implementation, and whether that holds up
 
-Four rules decide a team's level:
+Four rules shape how a team is described:
 
-- **The lowest dimension sets the level.** AI amplifies whatever it lands on, so strong
-  delegation on weak engineering, or on changes nobody understands, is a red flag, not a
-  strength.
+- **A profile, not an overall level.** Each team is reported as a profile: a level on each of
+  the three dimensions, with observations, hypotheses and questions (decision 36). AI amplifies
+  whatever it lands on, so strong delegation on weak engineering, or on changes nobody
+  understands, is a red flag, not a strength. Strong engineering can't make up for weak
+  comprehension, so weak Comprehension is the report's most prominent risk flag, and
+  Comprehension is never presented as a footnote to the other two dimensions.
 - **Comprehension is set only in conversation.** The scanner never sets it. Its signals raise
   questions, and Comprehension stays unknown until the conversation with the team.
 - **Missing AI signals mean unknown, not low.** Aints doesn't score a team on which tool it uses.
@@ -92,7 +95,9 @@ change and, for each layer, asks:
 ## The Three Levels
 
 The levels are named for what teams are doing. They're listed in order, but they aren't
-numbered: numbers turn roles into a ladder and invite averaging.
+numbered: numbers turn roles into a ladder and invite averaging. A team has a level on each
+dimension, not one overall, so each description below says what that level looks like on each
+dimension.
 
 ### Exploring
 
@@ -134,25 +139,29 @@ it ships.**
 - **Comprehension:** more than one person on the team understands every layer, implementation
   included. Confirmed in conversation
 - **Where a coach's help fits:** helping the team share its practices with others, if it wants
-  to. No team is showcased without its agreement.
+  to. No team is showcased without its agreement, and a practice is put forward for other teams
+  to learn from only once Comprehension has been set in conversation and isn't Exploring
+  (decision 37).
 
 ## How a Level Is Determined
 
 1. Each dimension is assessed separately against the descriptions above. A level is a set of
    conditions a team meets, not a score: there is no weighted or composite score.
-2. The team's level is the **lowest** of the three.
-3. **Comprehension is set only in conversation.** Until then it's unknown, so the level the
-   scanner reports rests on the other two dimensions, and the team can't be confirmed at any
-   level. Once the conversation sets Comprehension, it counts like the other dimensions: a team
-   whose Comprehension is Practicing is Practicing, however strong the rest.
-4. If Aints sees **no declared AI involvement**, delegation is reported as unknown. The scanner's
-   level then rests on engineering practices alone, and the gap is raised in conversation.
+2. There is **no overall level**. The team's profile shows each dimension's level side by side
+   (decision 36).
+3. **Comprehension is set only in conversation.** Until then the profile shows it as to be
+   confirmed in conversation. Once set, it's the profile's most prominent risk flag where it's
+   weak, but it never lowers the other two dimensions (decisions 36 and 37).
+4. If Aints sees **no declared AI involvement**, delegation is reported as unknown in the
+   profile, and the gap is raised in conversation.
 5. Any signal Aints **can't see with its read access**, such as branch protection the token can't
    read or hooks that run only on developers' machines, is reported as unknown, not absent.
 6. A team needs a minimum number of PRs in the window to be assessed. Contributor count isn't
    used.
 7. Every level the scanner reports is **provisional**. It becomes **confirmed**, or changes, only
-   after the conversation with the team (see Closing the Loop).
+   after the conversation with the team (see Closing the Loop). Each dimension's Sharing is
+   confirmed once the conversation answers that dimension's own unknowns; Comprehension doesn't
+   gate it (decision 37).
 
 Each signal's starting threshold is in [SIGNALS.md](SIGNALS.md); how the signals combine into
 a level, and how conversations are recorded, is in [METHODOLOGY.md](METHODOLOGY.md). Every threshold
@@ -187,8 +196,10 @@ minutes, not hours, to write.
 ## Time and Trend
 
 - **Window:** 90 days, recomputed monthly
-- **Trend:** each team's direction over recent windows (rising, steady or falling) is shown
-  alongside its level
+- **Trend:** each dimension's direction over recent windows (rising, steady or falling) is
+  shown alongside its level. Comprehension's trend comes only from conversation records, since
+  the scan never sets it; without a record from both windows, it's unknown. This follows from
+  decisions 20 and 36.
 
 Trajectory often says more than a snapshot, and it's one input into where a coach starts.
 The rule for starting is the greatest value for the least effort, whichever team or system
@@ -201,6 +212,24 @@ the same reason, such as no access to an agent capability, or a release window t
 apply to them, that's a **system finding** first, reported to whoever can change the system.
 Differences between teams working under the same constraints are **team findings**, for the
 coach.
+
+## What Leaders See
+
+Leaders see system findings and aggregates (decision 36):
+
+- A pattern is reported to leaders only when enough teams show it that no single team can be
+  identified.
+- Each team decides what of its own results leaders see. The coach brings a named result to
+  leaders only with the team's agreement. Teams that agree can be named in a showcase; teams
+  that are struggling are never named.
+- Leaders see how many teams chose to share, never which.
+- One exception, stated before the engagement starts: where a team's results show a serious risk
+  to customers or safety, the coach raises that risk with leaders, naming the team. The coach
+  goes to the team first and tells them what will be raised and why, and raises the risk, not
+  the team's whole results.
+
+What an engagement is for, and what's agreed before it starts, is in
+[METHODOLOGY.md](METHODOLOGY.md#before-an-engagement-starts) (decision 35).
 
 ## What a Level Means
 

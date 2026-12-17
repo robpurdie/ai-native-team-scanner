@@ -5,8 +5,8 @@
 > by number (for example, "decision 9").
 
 [SIGNALS.md](SIGNALS.md) lists what Aints looks for in a repository, and what each signal might
-mean. This document explains how those signals combine into a team's level, what happens when
-Aints can't see something, and how the conversation with a team is recorded so that the next scan,
+mean. This document explains how those signals combine into a level on each dimension, what an
+engagement agrees before it starts, what happens when Aints can't see something, and how the conversation with a team is recorded so that the next scan,
 and the model itself, can learn from it. The levels are described in the
 [Maturity Model](MATURITY_MODEL.md).
 
@@ -18,8 +18,47 @@ hypothesis, with the evidence for it and what would prove it wrong. Finally, the
 **discusses** those hypotheses with the team, starting from what was observed, and the model
 changes when it's wrong (decision 22).
 
-So everything the scanner reports is provisional, including the level. A level becomes confirmed,
-or changes, only after the conversation with the team (decision 23).
+So everything the scanner reports is provisional, including each level. A level becomes
+confirmed, or changes, only after the conversation with the team (decision 23).
+
+## Before an engagement starts
+
+Aints is about Doing the Work Right: delivering quickly and with control, recovering when the
+unexpected happens, and continuing to understand and own what is delivered. Whether the
+organization is doing the right work, maximizing the flow of value to its customers, is a separate
+question that Aints doesn't answer (decision 35).
+
+**The expected return is stated first.** An engagement that uses Aints states its expected return
+before it starts. We believe the return is some combination of:
+
+- **Better delivery, with speed and control reported together:** higher throughput and shorter
+  cycle time, with a lower change failure rate and a lower time to restore service.
+- **Sustained comprehension:** the team keeps understanding and owning what it ships as it
+  delegates more to agents.
+- **Systemic blockers found and acted on:** the constraints that stop those measures improving.
+
+One caveat always goes with these: faster delivery of the wrong things just delivers the wrong
+things faster.
+
+**A delivery baseline.** Delivery measures come from the organization's own tooling; Aints explains
+what may be driving them, and doesn't produce or replace them. They are baselined before the
+engagement starts. Where there is no baseline, setting one up is the engagement's first phase, and
+the expected return is measured from the baseline. Each team is compared with its own past, never
+with other teams.
+
+**Leaders commit to act on system findings.** Systemic blockers count as a return only if leaders
+commit, before the engagement starts, to act on or respond to what is found.
+
+**The terms are agreed** (decisions 27, 28 and 36):
+
+- Every team is assessed; teams can't opt out. Assessment follows local law and any works-council
+  or union agreements.
+- The sponsor grants read access to every repository in scope before assessment begins.
+- The method is open. Teams see their results first and can challenge them.
+- Results are never used for performance reviews, budgets or headcount.
+- What leaders see, including the one exception for a serious risk to customers or safety, is as
+  described in [What leaders see](#what-leaders-see).
+- A sponsor can still ask the coach to work with a particular team (decision 28).
 
 ## What is assessed
 
@@ -40,20 +79,21 @@ or changes, only after the conversation with the team (decision 23).
 ## From signals to a level
 
 A level is a set of conditions a team meets. There is no score, and no strength in one signal
-makes up for a weakness in another (decision 6). Three rules turn signals into a level:
+makes up for a weakness in another (decision 6). Three rules turn signals into a team's profile:
 
 1. **Within a dimension, the lowest signal sets the level.** Each signal that counts toward a level
    has a starting value for Practicing and for Sharing. A team that doesn't meet a signal's
    Practicing value is Exploring on that signal, and so Exploring on that dimension.
-2. **Across dimensions, the lowest one sets the level.** The team's level is the lowest of AI
-   Delegation & Governance, Engineering Practices and Comprehension (decision 32). AI amplifies
-   whatever it lands on, so strong delegation on weak engineering practices, or on changes nobody
-   understands, is a warning sign, not a strength.
+2. **No overall level: a profile.** Each team is reported as a profile: a level on each of AI
+   Delegation & Governance, Engineering Practices and Comprehension, with observations, hypotheses
+   and questions (decision 36). AI amplifies whatever it lands on, so strong delegation on weak
+   engineering practices, or on changes nobody understands, is a warning sign, not a strength.
+   Weak Comprehension is the profile's most prominent risk flag.
 3. **Comprehension is set only in conversation.** The scanner never sets it, so in every scan it's
-   unknown, and the level the scanner reports rests on the other two dimensions (see
-   [Comprehension](#comprehension)). The scanner never reports any level as confirmed, and Sharing
-   is confirmed only when the conversation has set Comprehension at Sharing **and** answered every
-   unknown signal (see [Unknowns and Sharing](#unknowns-and-sharing)).
+   unknown (see [Comprehension](#comprehension)). The scanner never reports any level as
+   confirmed. A dimension's Sharing is confirmed only when the conversation has answered that
+   dimension's own unknown signals; Comprehension doesn't gate it (decision 37; see
+   [Unknowns and Sharing](#unknowns-and-sharing)).
 
 ### The conditions
 
@@ -77,16 +117,14 @@ what would prove it wrong.
 These are the 9 counting signals. Comprehension has no counting signals: its level is set in
 conversation (see [Comprehension](#comprehension)).
 
-So, for each team:
+So, for each of AI Delegation & Governance and Engineering Practices:
 
-- **Exploring:** the team doesn't meet one or more Practicing conditions, on either AI Delegation
-  & Governance or Engineering Practices.
-- **Practicing:** the team meets every Practicing condition on both, but not every Sharing
-  condition.
-- **Sharing (provisional):** the team meets every Sharing condition that Aints can see, on both.
-  It becomes confirmed only after the conversation. If the conversation sets Comprehension lower,
-  the level is recorded as that lower level. There's no separate "candidate" state: every level is
-  provisional until the conversation (decision 23).
+- **Exploring:** the team doesn't meet one or more of the dimension's Practicing conditions.
+- **Practicing:** the team meets every Practicing condition on the dimension, but not every
+  Sharing condition.
+- **Sharing (provisional):** the team meets every Sharing condition on the dimension that Aints can
+  see. It becomes confirmed only after the conversation. There's no separate "candidate" state:
+  every level is provisional until the conversation (decision 23).
 
 Some signals never count toward a level: signals 8 to 13, team grouping, and the system signals
 S1 to S4. They only put questions into the conversation. Signals 8, 9, 10, 12 and 13 raise the
@@ -101,27 +139,26 @@ read access can't see.
 
 | Situation | What happens |
 |---|---|
-| **AI Delegation & Governance is unknown:** fewer than 5 agent-involved PRs in the window, or neither signal 1 nor signal 2 can be seen | The level rests on Engineering Practices alone and is marked provisional. The gap is raised in conversation: how does the team review and verify agent work? Signals 3 and 4 are still reported, but don't set a level. |
+| **AI Delegation & Governance is unknown:** fewer than 5 agent-involved PRs in the window, or neither signal 1 nor signal 2 can be seen | The profile shows AI Delegation & Governance as unknown; Engineering Practices' level stands on its own, marked provisional. The gap is raised in conversation: how does the team review and verify agent work? Signals 3 and 4 are still reported, but don't set a level. |
 | **One signal is unknown,** for example signal 1 when agents work under people's own accounts, signal 5b without admin access, or signals 2 and 5a without permission to read checks | The signal counts neither for nor against the team. The dimension's level comes from the signals Aints can see, is marked provisional, and every unknown signal is listed as a question for the conversation. |
-| **Engineering Practices is unknown,** because none of its signals can be seen | No level. Reported as "not enough data", with what's missing. |
-| **Both AI Delegation & Governance and Engineering Practices are unknown** | No level. |
-| **Comprehension is unknown,** as it is in every scan | It counts neither for nor against the team. The report shows it as "to be confirmed in conversation", with the questions its signals raised. It's the first thing to answer before any level is confirmed. |
+| **Engineering Practices is unknown,** because none of its signals can be seen | No level on Engineering Practices. Reported as "not enough data", with what's missing. |
+| **Both AI Delegation & Governance and Engineering Practices are unknown** | No level on either. |
+| **Comprehension is unknown,** as it is in every scan | It counts neither for nor against the team. The report shows it as "to be confirmed in conversation", with the questions its signals raised, and it's the first thing the conversation asks about. |
 
 ### Unknowns and Sharing
 
-**Rule: an unknown never stops a provisional Sharing, and Sharing is never confirmed while
-anything is still unknown.**
+**Rule: an unknown never stops a provisional Sharing, and a dimension's Sharing is never
+confirmed while any of its own signals is still unknown.**
 
-- An unknown signal, or an unknown AI Delegation & Governance dimension, doesn't stop a team
-  being reported as provisional Sharing. Unknown is not absent.
-- Sharing can't be confirmed until Comprehension has been set in conversation, and every unknown
-  has been answered there. That includes AI Delegation & Governance when it's unknown: the coach asks
-  how the team reviews and verifies agent work.
+- An unknown signal doesn't stop a dimension being reported as provisional Sharing. Unknown is not
+  absent.
+- A dimension's Sharing can't be confirmed until every unknown on that dimension has been answered
+  in conversation. Comprehension doesn't gate it (decision 37).
 - Each answer is recorded like any other finding (see
   [Closing the loop](#closing-the-loop-the-conversation-record)). If an answer shows that a Sharing
-  condition isn't met, the level is recorded as the level the conditions support.
-- Every provisional Sharing in a report lists what's still to be answered before it can be
-  confirmed: Comprehension, then each unknown.
+  condition isn't met, the dimension's level is recorded as the level the conditions support.
+- Every provisional Sharing in a report lists what's still to be answered on that dimension
+  before it can be confirmed.
 
 **What would prove this rule wrong:** teams reported as provisional Sharing on few visible signals
 whose unknowns, once answered, regularly show conditions not met. If that happens, a provisional
@@ -177,11 +214,12 @@ like every threshold, start as hypotheses (decision 21):
 | Practicing | Whoever directed or approved the change understands its intent and behavior. Implementation may be understood by one person or by none |
 | Sharing | More than one person on the team understands every layer, implementation included |
 
-**Comprehension can cap a team's level, and that's intended.** Once the conversation sets it, it
-counts like the other dimensions: a team whose Comprehension is Practicing is recorded as
-Practicing, however strong its delegation and engineering practices. Under the earlier design,
-comprehension was a pass/fail gate that only blocked Sharing. As a dimension, it carries as much
-weight as the other two, because it's the part of the definition that matters most (decision 32).
+**Comprehension keeps its weight without the veto.** The principle that strong engineering can't
+make up for weak comprehension still holds. Comprehension doesn't lower the other dimensions;
+instead it becomes the report's most prominent risk flag (for example, strong delegation with weak
+comprehension), and it's never presented as a footnote to the other two dimensions (decision 36).
+It also decides what is shared with other teams: a practice is put forward for other teams to
+learn from only once Comprehension has been set in conversation and isn't Exploring (decision 37).
 
 ## Where to start the conversation
 
@@ -217,7 +255,9 @@ one shared question in place of the signal's own:
 with it?"
 
 A team already showing good practice is a source of examples for others (decision 2), and the
-question asks how the practice works rather than praising it. The finding still says what would
+question asks how the practice works rather than praising it. Asking the team is not the same as
+putting the practice forward: it's put forward for other teams to learn from only once
+Comprehension has been set in conversation and isn't Exploring (decision 37). The finding still says what would
 prove it wrong: [SIGNALS.md](SIGNALS.md) gives each counting signal a way it could look healthy
 without being healthy.
 
@@ -226,11 +266,13 @@ hear the spotlight question as praise rather than an invitation to share how the
 
 ## Provisional levels and trend
 
-Every level the scanner reports is provisional, and it says so. Alongside it, the report shows:
+Every level the scanner reports is provisional, and it says so. Alongside each, the report shows:
 
-- **Trend:** whether the team's level is **rising, steady or falling**, compared with the windows
-  before it. The window is recomputed monthly, so a change shows up within a month or two, rather
-  than waiting for two full 90-day windows as v3 did (decision 20).
+- **Trend:** whether each dimension's level is **rising, steady or falling**, compared with the
+  windows before it. The window is recomputed monthly, so a change shows up within a month or two,
+  rather than waiting for two full 90-day windows as v3 did (decision 20). Comprehension's trend
+  comes only from conversation records, since the scan never sets it; without a record from both
+  windows, it's unknown. This follows from decisions 20 and 36.
 - **Each counting signal next to its value in the previous window,** so the team and the coach can
   see what moved.
 
@@ -245,17 +287,17 @@ These teams are made up, to show the rules at work.
 by an agent account, linked to an issue assigned to an agent, or carried an AI co-author trailer
 or tool name, so AI Delegation & Governance is **unknown**. On Engineering Practices, CI ran on
 92% of merged PRs and 60% of code-changing PRs arrived with tests: every Practicing condition is
-met, but not every Sharing condition. The team is reported as **Practicing, provisional**, with
-Comprehension to be confirmed in conversation, as in every scan, and the delegation gap as a
-question: "How does your team work with agents day to day, and how much of that shows up in the
+met, but not every Sharing condition. The team's profile shows AI Delegation & Governance as
+**unknown**, Engineering Practices as **Practicing, provisional**, and Comprehension as to be
+confirmed in conversation, as in every scan, with the delegation gap as a question: "How does your team work with agents day to day, and how much of that shows up in the
 repository?" The team may use agents heavily in their editors; the
 report doesn't assume either way.
 
-**A team reported as provisional Sharing.** A team meets every Sharing condition Aints can see on
-AI Delegation & Governance and Engineering Practices. Aints can't read the team's branch
-protection settings, so signal 5b is **unknown**. The team is reported as **Sharing,
-provisional**, with two things to answer: Comprehension, and whether checks are required before
-merging. The report also raises a question from signal 10: most large PRs were approved within
+**A team with provisional Sharing on two dimensions.** A team meets every Sharing condition Aints
+can see on AI Delegation & Governance and Engineering Practices. Aints can't read the team's branch
+protection settings, so signal 5b is **unknown**. The profile shows both dimensions as **Sharing,
+provisional**, with one thing to answer before Engineering Practices can be confirmed: whether
+checks are required before merging. Comprehension is to be confirmed in conversation. The report also raises a question from signal 10: most large PRs were approved within
 minutes, without comments.
 
 In conversation, the coach takes a recent agent-written change and asks about each layer. Its
@@ -263,12 +305,13 @@ intent is in the linked issue, and two people can say why the change was made. T
 what it does, when it fails and what its tests prove. The agent wrote the code, and a second
 person read it before approving: both they and the person who directed the agent can explain how
 it works and what would break if it changed. The team also shows that checks are required on its default
-branch. The coach records Comprehension as Sharing, the unknown as answered, and the level as
-**Sharing, confirmed**. Had no person understood the implementation, only the agent,
-Comprehension would be Practicing, and so would the team: the people who directed and approved
-the change understand its intent and behavior, so they own it, but nobody could fix or change the
-code without the agent, or tell when it got something wrong that a behavior review missed
-(decision 34). On the quick approvals, the team explains that it pairs on large changes, so the
+branch. The coach records Comprehension as Sharing, the unknown as answered, and both other
+dimensions as **Sharing, confirmed**. Had no person understood the implementation, only the agent,
+Comprehension would be Practicing, and the other two dimensions would still be Sharing: the
+profile's most prominent risk flag would be strong delegation with weaker comprehension. The people
+who directed and approved the change understand its intent and behavior, so they own it, but
+nobody could fix or change the code without the agent, or tell when it got something wrong that a
+behavior review missed (decision 34). On the quick approvals, the team explains that it pairs on large changes, so the
 review happens while the code is written. The coach records that hypothesis as **revised**, with
 the team's explanation, which the next report shows alongside the finding.
 
@@ -287,8 +330,9 @@ The coach gives the next scan a local copy of them.
 - **Each team sees its own record, through the coach,** and can correct it, under the same rules
   as its results (decision 27). Teams don't read each other's records, so the record can't become
   a comparison between teams.
-- **Named team records reach leaders only after the team has seen them,** always with the system
-  context that shapes them (decision 27).
+- **A named team's results reach leaders only with the team's agreement,** apart from the one
+  exception for a serious risk to customers or safety (decision 36; see
+  [What leaders see](#what-leaders-see)).
 
 A record is a TOML file, one per team, that the scanner writes pre-filled alongside each report
 (decision 33). It holds what was observed, each finding's hypothesis and the Comprehension
@@ -339,7 +383,28 @@ for the coach (decision 24). The system signals S1 to S4 in
 [SIGNALS.md](SIGNALS.md#system-signals) never count toward any team's level.
 
 Aints never ranks teams, puts them in order or compares one team's results with another's
-(decisions 6 and 27). Leaders see system findings in full and an aggregate picture of teams.
+(decisions 6 and 27).
+
+### What leaders see
+
+Leaders see system findings and aggregates (decision 36):
+
+- **Aggregates that can't point to a team.** A pattern is reported to leaders only when enough
+  teams show it that no single team can be identified. In a small organization, aggregates may
+  still point to a team.
+- **Each team decides what of its own results leaders see.** The coach brings a named result to
+  leaders only with the team's agreement. Teams that agree can be named in a showcase (decision
+  27); teams that are struggling are never named.
+- **How many teams chose to share, never which.** For example, "9 of 14 teams shared their
+  results." We assume this number says something about trust in the engagement; it is never a
+  target for teams.
+- **One exception, stated before the engagement starts:** where a team's results show a serious
+  risk to customers or safety, the coach raises that risk with leaders, naming the team. The coach
+  goes to the team first and tells them what will be raised and why, and raises the risk, not the
+  team's whole results.
+
+These terms are part of the engagement agreement (see
+[Before an engagement starts](#before-an-engagement-starts)).
 
 ## Limitations
 
