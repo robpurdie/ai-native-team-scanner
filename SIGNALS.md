@@ -509,7 +509,7 @@ counts. How the coach records the level is in [METHODOLOGY.md](METHODOLOGY.md#co
   the work stopped being true (see decision 16). *Reasoning:* how long review takes, relative to the
   size of a change, is closer to the practice.
 - **What would prove it wrong:** the change was reviewed another way. **Teams that pair or mob
-  (work on a change together, live) often leave no review comments at all**, because the review
+  (work on a change together, live) can leave no review comments at all**, because the review
   happened while the code was written. That's why this signal is a question, never a condition.
 - **Question for the conversation:** "Many of your large changes were approved within minutes
   of their last change, without comment. How were they reviewed?"

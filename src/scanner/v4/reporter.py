@@ -651,8 +651,8 @@ def _working(group: TeamGroup, working: dict, h: str, report: _Report) -> list:
     out = [
         f"{h} {SPOTLIGHT_HEADING}",
         "",
-        "Where the bar for Sharing is met. Worth asking about too: practices that keep working "
-        "are the ones other teams can learn from.",
+        "Where the bar for Sharing is met. Worth asking about too: other teams may be able to "
+        "learn from these practices.",
         "",
     ]
     if not working:
