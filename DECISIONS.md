@@ -31,6 +31,72 @@ written.*
 **Why:** The docs should only promise what the method can observe or test.
 **Rejected:** Including "different work" (people taking on different, higher-level decisions) and decision rights in the AI-native definition. These belong to a broader thesis about organizations and AI, not to Aints. Where decisions sit (merge approvals, control of CI and agent configuration) remains a system finding, because it is partly visible in repositories.
 
+### 35. What an engagement is for: Doing the Work Right
+**Decision:** Aints is about Doing the Work Right: delivering quickly and with control, recovering
+when the unexpected happens, and continuing to understand and own what is delivered. Aints leads
+with comprehension: it treats a team's understanding of what it ships as a subject to assess in
+its own right, not something to infer from speed and stability. Whether the organization is doing
+the right work, maximizing the flow of value to its customers, is a separate question that Aints
+doesn't answer.
+
+An engagement that uses Aints states its expected return before it starts. We believe the return
+is some combination of:
+- **Better delivery, with speed and control reported together:** higher throughput and shorter
+  cycle time, with a lower change failure rate and a lower time to restore service.
+- **Sustained comprehension:** the team keeps understanding and owning what it ships as it
+  delegates more to agents.
+- **Systemic blockers found and acted on:** the constraints that stop those measures improving.
+  This counts only if leaders commit, before the engagement starts, to act on or respond to what is
+  found.
+
+For leaders who want the link from these measures to value made explicit, we reason that shorter
+cycle time gets work to customers, and learning back, sooner (if a capability is worth a certain
+amount per week, each week saved is worth that amount); a lower change failure rate frees capacity
+now spent on rework; a shorter time to restore service lowers what incidents cost; higher
+throughput explores more options for the same spend; and we believe sustained comprehension
+protects how fast a team can deliver later, not just how fast it delivers now. One caveat always
+goes with these: faster delivery of the wrong things just delivers the wrong things faster. Better
+delivery becomes value only when the organization is aiming at the right work.
+
+Delivery measures come from the organization's own tooling; Aints explains what may be driving
+them, and doesn't produce or replace them. They are baselined before the engagement starts. Where
+there is no baseline, setting one up is the engagement's first phase, and the expected return is
+measured from the baseline. Each team is compared with its own past, never with other teams.
+
+**Why:** Aints never said what an engagement returns. Without a stated return, leaders who sponsor
+the work could reasonably conclude that its point is to find the best and worst teams. An
+independent review (December 2026) warned that any ordinal classification invites ranking.
+
+Speed, control and comprehension are named together because of what the evidence so far suggests.
+DORA's 2024 research found that, as AI adoption rose, delivery stability fell
+([DORA 2024](https://dora.dev/research/2024/dora-report/2024-dora-accelerate-state-of-devops-report.pdf)).
+Its 2025 research found AI adoption associated with higher throughput, while the association with
+instability remained
+([DORA 2025](https://services.google.com/fh/files/misc/2025_state_of_ai_assisted_software_development.pdf)).
+Both are surveys, so they show association, not cause. On comprehension, one study by researchers
+at Anthropic, an AI vendor, found that developers learning an unfamiliar library with AI help scored
+4.15 points lower on a 27-point quiz about it, 15.4% of the maximum score
+([Shen and Tamkin, 2026](https://arxiv.org/abs/2601.20245v3)); it covered 52 developers in one
+session, not established teams over time. We believe a team can stay
+fast and stable for a while as its understanding erodes, and that the cost arrives later, as slower
+and riskier change and harder incidents. That belief is why comprehension is its own dimension
+(decision 32).
+
+We reason that comparing teams on delivery measures gives wrong answers, not just unwelcome ones:
+different codebases, risk profiles and dependencies make the same number mean different things.
+
+**What would prove it wrong:** we assume capability on Aints's three dimensions leads, and the
+delivery measures follow. If engagements raise capability and the measures don't move once known
+confounds are accounted for, the assumption is wrong. Known confounds: system constraints, such as
+a monthly release window, can cap outcomes however much a team improves (decision 25), and
+reorganizations, tooling changes and staffing all move the measures. We expect comprehension's
+payoff to come later than the other dimensions', so control measures are watched over a longer
+window.
+
+**Rejected:** Making Aints produce delivery measures (organizations have their own tooling, and a
+team-by-team table of them invites the ranking this decision exists to avoid). Promising a return
+without naming its confounds.
+
 ---
 
 ## Definition
@@ -84,6 +150,8 @@ conversation. The reasoning here stands.*
 
 ### 32. Comprehension is a third dimension, set only in conversation
 *Refined by decision 34: only people's understanding counts toward Comprehension, and the layers set its level as decision 34 describes.*
+
+*Its overall level is replaced by decision 36.*
 
 *Wording updated in the other docs (#45): people and agents "understand" a layer rather than
 "hold" it; intent is "why the change was made"; and Exploring is "at least one layer isn't
@@ -161,6 +229,77 @@ layers count equally, which would put a team whose owner can explain why each ch
 and what it does at Exploring. Leaving implementation out of Comprehension, which would drop
 decision 12 for the code. Counting anyone the team can point to, which lets a team that only
 implements what it's told pass on intent by naming whoever told it.
+
+### 36. A profile instead of an overall level; teams decide what leaders see
+*Replaces the overall level in decision 32 ("the overall level is the lowest of the three") and
+revises decision 27 on what leaders see. Both texts stand as written.*
+
+**Decision:**
+- **No overall level.** Each team is reported as a profile: a level on each of the three
+  dimensions, with observations, hypotheses and questions.
+- **Comprehension keeps its weight without the veto.** The principle that strong engineering can't
+  make up for weak comprehension still holds. It becomes the report's most prominent risk flag (for
+  example, strong delegation with weak comprehension), and Comprehension is never presented as a
+  footnote to the other two dimensions.
+- **Leaders see system findings and aggregates.** A pattern is reported to leaders only when enough
+  teams show it that no single team can be identified.
+- **Each team decides what of its own results leaders see.** The coach brings a named result to
+  leaders only with the team's agreement. Teams that agree can be named in a showcase (decision
+  27); teams that are struggling are never named.
+- **Leaders see how many teams chose to share, never which.** For example, "9 of 14 teams shared
+  their results." We assume this number says something about trust in the engagement; it is never
+  a target for teams.
+- **One exception, stated before the engagement starts:** where a team's results show a serious
+  risk to customers or safety, the coach raises that risk with leaders, naming the team. The coach
+  goes to the team first and tells them what will be raised and why, and raises the risk, not the
+  team's whole results.
+- **These terms are part of the engagement agreement,** with the rest of decision 27's terms.
+  Teams still can't opt out of being assessed, and a sponsor can still ask the coach to work with a
+  particular team (decision 28).
+
+**Why:** Once decision 35 sets the return at the level of the whole organization, nobody who sees
+results needs a single team level. Leaders get system findings and outcomes. Coaches and teams need
+to know where to start, which is a question about dimensions, patterns and practices that a
+profile answers more directly than one label. The lowest-of-three rule also hid differences that
+matter: two teams with the same overall level can need very different coaching.
+
+Decision 27 held that a coach will be expected to present findings, so the protection lies in the
+form of the output and the terms of the engagement, not in withholding data. Comprehension, added
+since (decisions 32 and 34), changes that. It is set only in conversation, and that depends on
+someone being willing to say "I approved this, but I couldn't explain how the code works." We
+believe that if such an answer can reach leaders with the team's name on it, teams will overstate
+their understanding, and the dimension Aints leads with stops meaning anything. Campbell's law
+describes the same effect for any measure used for outside judgment
+([Campbell, 1979](https://doi.org/10.1016/0149-7189(79)90048-X)).
+
+This keeps transparency as decision 27 defines its purpose, so teams can inspect and adapt: nothing
+is hidden from teams, the method stays open, and leaders see every system finding. What changes is
+who decides when one team's results go further. Sharing becomes something a team does, not
+something done to it.
+
+**What it costs:** leaders can't see, unprompted, which team needs help, and a struggling team may
+choose not to share. Some sponsors will want results team by team and will refuse these terms;
+whether to take such an engagement is the coach's decision. In a small organization, aggregates may
+still point to a team.
+
+**What would prove it wrong:** if teams share freely and comprehension answers are no more candid
+under these terms than under decision 27's, the protection costs more than it gives.
+
+**Rejected:** Keeping decision 27's terms (named results reach leaders after the team has seen
+them), because of the pressure on comprehension candor. Aggregates only, with no way for a team to
+share (it blocks a team that wants leaders to know). Naming teams only when they ask leaders to
+remove a constraint (too narrow to be the default; a team can still choose that under this
+decision). Reporting which teams declined to share (it discloses the team and invites the suspicion
+the choice protects against).
+
+**Open question, not decided here:** whether one counting signal should be able to pull a whole
+dimension down on its own (METHODOLOGY's rule that the lowest signal sets a dimension's level). The
+review raised it; it needs its own decision.
+
+**Consequences for the other docs:** AGENTS.md ("Lowest-of-three rule" under Decisions to Preserve),
+README (the overall-level line; "Leaders see what they can act on"; the principles), VISION
+("Leaders see what they can act on"), MATURITY_MODEL, METHODOLOGY (across dimensions; where to
+start), REPORT_DESIGN (the At a glance table and the sample report).
 
 ### 12. One builder is fine; one owner isn't
 **Decision:** Every part of the system needs more than one human who understands it, however many agents a team runs.
@@ -274,6 +413,8 @@ A `recorded_by` field, always "coach" for now, leaves room for a later decision 
 ## Transparency and use
 
 ### 27. Transparent both ways
+*What leaders see is revised by decision 36.*
+
 **Decision:**
 - Every team is assessed; teams can't opt out. Assessment follows local law and any works-council or union agreements.
 - The sponsor grants read access to every repository in scope before assessment begins.
