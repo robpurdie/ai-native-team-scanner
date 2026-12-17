@@ -93,6 +93,37 @@ A proposal that reopens a rejected option in DECISIONS.md must bring new evidenc
   each PR small, and aim to merge within a day or two. `main` is protected: it requires a
   PR and passing CI, and it must always be releasable
 
+## Documentation: one job per document, one home per idea
+
+Each document has one job (agreed in #76):
+
+| Document | Its one job | Reader |
+|---|---|---|
+| README | The front door: what Aints is, who it's for, the status, how to run it, and where to read next. States ideas in a sentence and links to their homes. | A visitor, such as an interviewer or a coach deciding whether to look further |
+| VISION | The argument: what we believe about doing the work right with AI, and why | Anyone who wants the thinking |
+| MATURITY_MODEL | The model: the three dimensions, the comprehension layers, the levels, and how a level is set | A coach, or anyone checking the model |
+| METHODOLOGY | The practice: how a coach runs an engagement with Aints, from agreeing terms to recording the conversation | A coach |
+| SIGNALS | The reference: each signal, its hypothesis, threshold and what would prove it wrong | A coach, or anyone checking a signal |
+| REPORT_DESIGN | The report's specification, with a sample | Whoever builds or reads the report |
+| DECISIONS | The record of reasoning: what was decided, why, and what was rejected | Anyone asking "why is it like this?" |
+| AGENTS | The working agreement for agents on this repo | Agents |
+| DEVELOPMENT | How to work on the code: setup, workflow, testing, CI, protecting tests | A contributor |
+| CHANGELOG | The release history: what changed in each version | Anyone tracking what changed |
+| ARCHITECTURE, QUICKSTART | v3 only | Kept as history |
+
+Moves under way in #76: "How this repo measures up" is leaving the README for its own file,
+and ARCHITECTURE and QUICKSTART are moving to `docs/v3/`.
+
+**The rule:** each idea is stated in full in one place, its home. Elsewhere it gets a sentence
+at most, with a link to the home. When a change touches an idea, change it at its home, and
+change the short mentions elsewhere only if they no longer hold.
+
+Two exceptions:
+- **DECISIONS.md** records the reasoning as it was at the time, so it restates ideas and
+  isn't deduplicated.
+- **AGENTS.md** may repeat a rule in one line where an agent needs it at hand, but points to
+  the home instead of explaining it.
+
 ## GitHub Hygiene
 
 - **Never put agent session links, or similar links to AI tools, anywhere in GitHub:**
