@@ -216,31 +216,16 @@ coach.
 
 ## What Leaders See
 
-Leaders see system findings and aggregates (decision 36):
-
-- A pattern is reported to leaders only when enough teams show it that no single team can be
-  identified.
-- Each team decides what of its own results leaders see. The coach brings a named result to
-  leaders only with the team's agreement. Teams that agree can be named in a showcase; teams
-  that are struggling are never named.
-- Leaders see how many teams chose to share, never which.
-- One exception, stated before the engagement starts: where a team's results show a serious risk
-  to customers or safety, the coach raises that risk with leaders, naming the team. The coach
-  goes to the team first and tells them what will be raised and why, and raises the risk, not
-  the team's whole results.
-
-What an engagement is for, and what's agreed before it starts, is in
-[METHODOLOGY.md](METHODOLOGY.md#before-an-engagement-starts) (decision 35).
+Leaders see system findings and aggregates, and a team's own results only with its agreement,
+with one exception for a serious risk to customers or safety:
+[METHODOLOGY.md](METHODOLOGY.md#what-leaders-see) states this in full, along with what an
+engagement is for and what's agreed before it starts (decisions 35 and 36).
 
 ## What a Level Means
 
-**A level is not a performance rating.** It's a starting point for a conversation.
-
-- It describes where a coach's help fits, not a team's worth.
-- It's never used for performance reviews, budgets or headcount.
-- It's never turned into a ranking, a league table or a percentile.
-- It's provisional until the people involved have discussed it, and the record shows what they
-  confirmed, revised or disproved.
+**A level is not a performance rating.** It's a provisional starting point for a conversation,
+never used for performance reviews, budgets or headcount; that's a term of every engagement
+([METHODOLOGY.md](METHODOLOGY.md#before-an-engagement-starts)).
 
 ---
 

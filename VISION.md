@@ -133,17 +133,9 @@ So **Aints informs the coach's decision; it doesn't make it. It suggests where t
 
 Transparency lets teams inspect and adapt their own work. We believe that when it is used mainly for outside judgment, teams learn to manage what is visible, and the data stops meaning anything, an idea known as Campbell's law ([Campbell, 1979](https://doi.org/10.1016/0149-7189(79)90048-X)). That's also why Aints's results should never drive performance reviews, budgets or headcount: the more they do, the less they'll mean.
 
-So Aints holds itself to the same standard it asks of teams:
+So Aints holds itself to the same standard it asks of teams, on terms agreed with leaders before any assessment begins. Every team is assessed, because system findings depend on broad coverage, and the sponsor grants read access to every repository in scope, since otherwise teams could opt out simply by never granting it. The method is open, and each team sees its own results first. Leaders see system findings and aggregates, and a team's own results only with its agreement, with one stated exception for a serious risk to customers or safety. [METHODOLOGY.md](METHODOLOGY.md#before-an-engagement-starts) states the terms in full, including [what leaders see](METHODOLOGY.md#what-leaders-see).
 
-- **Every team is assessed.** Teams can't opt out: system findings depend on broad coverage. Assessment follows local law and any works-council or union agreements.
-- **The method is open.** Every signal, threshold and rule is published.
-- **Teams see their results first.** Each team sees what Aints found about it before anyone else does, and can challenge it.
-- **Showcasing is by agreement.** No team is held up as an example to others without saying yes first.
-- **Leaders see what they can act on.** Leaders see system findings and aggregates. A pattern is reported to leaders only when enough teams show it that no single team can be identified.
-- **Each team decides what of its own results leaders see.** The coach brings a named result to leaders only with the team's agreement, and teams that are struggling are never named. Leaders see how many teams chose to share, never which; for example, "9 of 14 teams shared their results." We assume this number says something about trust in the engagement; it is never a target for teams. Comprehension depends on someone being willing to say "I approved this, but I couldn't explain how the code works." We believe that if such an answer can reach leaders with the team's name on it, teams will overstate their understanding, and the dimension Aints leads with stops meaning anything.
-- **One exception, stated before the engagement starts.** Where a team's results show a serious risk to customers or safety, the coach raises that risk with leaders, naming the team. The coach goes to the team first and tells them what will be raised and why, and raises the risk, not the team's whole results.
-- **Access comes with the engagement.** The sponsor grants read access to every repository in scope before assessment begins. Otherwise teams can opt out simply by never granting it.
-- **Terms come first.** Aints's results are never used for performance reviews, budgets or headcount, and we agree on that with leaders before any assessment begins.
+That agreement matters most for Comprehension, which depends on someone being willing to say "I approved this, but I couldn't explain how the code works." We believe that if such an answer can reach leaders with the team's name on it, teams will overstate their understanding, and the dimension Aints leads with stops meaning anything.
 
 ## What success looks like
 
