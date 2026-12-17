@@ -144,6 +144,8 @@ without naming its confounds.
 *Refined by decision 32: comprehension is now its own dimension, still set only in
 conversation. The reasoning here stands.*
 
+*What is shared with other teams is refined by decision 37.*
+
 **Decision:** No team reaches Sharing without comprehension. Repo signals raise the question: human ownership of each area of the code, review depth relative to change size, rework of agent changes, and intent artifacts (specs, plans, decision records, PRs linked to an issue). The team's ability to explain its own recent changes answers it.
 **Why:** A repository can't show understanding, only the conditions for it and the warning signs that it's missing. As a weighted score, high test and CI scores could offset low comprehension. An agent can write a spec as easily as code, so an intent artifact shows that intent was written down, not that the team understands it; like the other signals, it only raises the question.
 **Rejected:** Comprehension as a weighted signal. Treating repo proxies as proof of understanding.
@@ -300,6 +302,22 @@ review raised it; it needs its own decision.
 README (the overall-level line; "Leaders see what they can act on"; the principles), VISION
 ("Leaders see what they can act on"), MATURITY_MODEL, METHODOLOGY (across dimensions; where to
 start), REPORT_DESIGN (the At a glance table and the sample report).
+
+### 37. Comprehension and what is shared with other teams
+*Refines decisions 11 and 36.*
+
+**Decision:** Each dimension's Sharing is confirmed once the conversation answers that dimension's
+own unknowns; Comprehension doesn't gate it. A practice is put forward for other teams to learn
+from (showcased, or offered as an example) only once Comprehension has been set in conversation
+and isn't Exploring.
+
+**Why:** Decision 36 removed Comprehension's veto over the other dimensions, so it can't hold back
+confirming them. Decision 11's "no team reaches Sharing without comprehension" now applies to what
+is shared with other teams, not to confirming a dimension: a team shouldn't be held up as an example
+for work whose intent and behavior nobody who directed or approved it understands.
+
+**Rejected:** Requiring Comprehension to be set before any dimension is confirmed (that would bring
+back part of the veto decision 36 removed).
 
 ### 12. One builder is fine; one owner isn't
 **Decision:** Every part of the system needs more than one human who understands it, however many agents a team runs.
