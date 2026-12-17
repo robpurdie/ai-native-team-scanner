@@ -328,12 +328,11 @@ class TestReport:
         return [cell.strip() for cell in self.row(text).split("|")][index]
 
     def delegation_cell(self, text):
-        return self.cell(text, 3)
+        return self.cell(text, 2)
 
     def test_table_shows_the_provisional_delegation_level(self):
         text = render(run(mix(5, 10)))
-        assert self.delegation_cell(text) == "Exploring"
-        assert self.cell(text, 2) == "**Exploring** (provisional)"
+        assert self.delegation_cell(text) == "Exploring (provisional)"
 
     def test_table_shows_unknown_when_checks_cannot_be_read(self):
         text = render(run(agent_prs(10, results=(), unread=(CHECK_RUNS, STATUSES))))

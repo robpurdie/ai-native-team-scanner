@@ -18,8 +18,8 @@ NAME = {key: name for key, name, _ in COUNTING_SIGNALS}
 DIMENSION = {key: dimension for key, _, dimension in COUNTING_SIGNALS}
 
 NOTE = (
-    "🚧 Every signal checked meets Sharing. Shown as Practicing only because some signals "
-    "aren't checked yet (see *Not yet checked*)."
+    "🚧 Every signal checked on this dimension meets Sharing. Shown as Practicing only because "
+    "some of its signals aren't checked yet (see *Not yet checked*)."
 )
 
 
@@ -146,14 +146,14 @@ class TestReport:
     def test_engineering_alone_is_marked(self):
         text = report_with(team_level_set(engineering_held_back=True))
         row = glance_row(text)
-        assert row[1:4] == ["**Practicing** (provisional)", "Practicing", "Practicing 🚧"]
+        assert row[1:3] == ["Practicing (provisional)", "Practicing 🚧 (provisional)"]
 
-    def test_overall_and_delegation_are_marked_when_held_back(self):
+    def test_both_dimensions_are_marked_when_held_back(self):
         text = report_with(
             team_level_set(held_back=True, delegation_held_back=True, engineering_held_back=True)
         )
         row = glance_row(text)
-        assert row[1:4] == ["**Practicing** 🚧 (provisional)", "Practicing 🚧", "Practicing 🚧"]
+        assert row[1:3] == ["Practicing 🚧 (provisional)", "Practicing 🚧 (provisional)"]
 
     def test_the_note_sits_under_the_table_only_when_a_mark_appears(self):
         text = report_with(team_level_set(engineering_held_back=True))
@@ -167,14 +167,12 @@ class TestReport:
         assert "🚧" not in glance(text)
         assert NOTE not in text
 
-    def test_from_a_scan_overall_is_marked_when_it_rests_on_engineering(self):
-        # Nobody's agent work is declared, so delegation is unknown and the level rests on
-        # signals 5a and 6, both at Sharing.
+    def test_from_a_scan_engineering_is_marked_when_delegation_is_unknown(self):
+        # Nobody's agent work is declared, so delegation is unknown, and Engineering Practices
+        # stands on signals 5a and 6, both at Sharing.
         result = assess("example-org/example-repo", WINDOW, checked(10), NO_CODEOWNERS, LISTS)
         row = glance_row(render(result))
-        assert row[1] == "**Practicing** 🚧 (provisional)"
-        assert row[2] == "Unknown, not low"
-        assert row[3] == "Practicing 🚧"
+        assert row[1:3] == ["Unknown, not low", "Practicing 🚧 (provisional)"]
 
     def test_from_a_scan_no_mark_below_sharing(self):
         result = assess("example-org/example-repo", WINDOW, prs(10), NO_CODEOWNERS, LISTS)

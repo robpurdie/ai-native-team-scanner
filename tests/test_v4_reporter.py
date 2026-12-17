@@ -54,8 +54,10 @@ def glance_rows(text):
 
 
 def level_places(text):
-    """The places a team's level is shown: the Overall column of the At a glance table."""
-    return [cells(row)[1] for row in glance_rows(text)]
+    """The places a team's levels are shown: the Delegation and Engineering cells of the At a
+    glance table, each team's two in turn. There is no overall level (decision 36).
+    """
+    return [cell for row in glance_rows(text) for cell in cells(row)[1:3]]
 
 
 def mixed_report():
@@ -120,8 +122,8 @@ class TestSkeletonReport:
         assert "release-robot" in text
 
     def test_group_table_shows_not_enough_data_and_unknown(self):
-        assert level_places(report(prs(9))) == ["Not enough data"]
-        delegation = cells(glance_rows(report(prs(10)))[0])[2]
+        assert level_places(report(prs(9))) == ["Not enough data", "Not enough data"]
+        delegation = cells(glance_rows(report(prs(10)))[0])[1]
         assert delegation == "Unknown, not low"
 
     def test_malformed_codeowners_appears_in_report(self):
@@ -135,13 +137,12 @@ class TestLevelsAreOnlyEverProvisional:
     def test_every_level_shown_is_marked_provisional(self):
         places = level_places(mixed_report())
         shown = [p for p in places if any(level in p for level in LEVELS)]
-        # Three teams with a level (@org/a, @org/b and the unowned tests), one without.
+        # Three teams with an Engineering level (@org/a, @org/b and the unowned tests), one
+        # without; no team's delegation is known.
         assert len(shown) == 3
         for place in shown:
             # 🚧 marks a level held at Practicing only by signals not built yet.
-            assert re.fullmatch(
-                r"\*\*(Exploring|Practicing|Sharing)\*\*( 🚧)? \(provisional\)", place
-            )
+            assert re.fullmatch(r"(Exploring|Practicing|Sharing)( 🚧)? \(provisional\)", place)
 
     def test_no_level_is_ever_shown_as_confirmed(self):
         # "To be confirmed in conversation" is Comprehension's state, not a level.
@@ -153,13 +154,13 @@ class TestLevelsAreOnlyEverProvisional:
     def test_sharing_is_not_shown_while_counting_signals_are_unbuilt(self):
         text = report(prs(10, files=WITH_TESTS))
         assert not any("Sharing" in place for place in level_places(text))
-        assert level_places(text) == ["**Practicing** 🚧 (provisional)"]
+        assert level_places(text) == ["Unknown, not low", "Practicing 🚧 (provisional)"]
 
     def test_no_dimension_is_shown_as_sharing_while_signals_are_unbuilt(self):
         text = report(prs(10, files=WITH_TESTS))
         row = cells(glance_rows(text)[0])
-        assert not any("Sharing" in cell for cell in row[1:4])
-        assert row[3] == "Practicing 🚧"
+        assert not any("Sharing" in cell for cell in row[1:3])
+        assert row[2] == "Practicing 🚧 (provisional)"
 
     def test_callout_says_no_level_can_be_sharing_while_signals_are_unbuilt(self):
         text = report(prs(10, files=WITH_TESTS))
@@ -171,12 +172,12 @@ class TestLevelsAreOnlyEverProvisional:
 
     def test_no_upper_limit_note_for_exploring(self):
         text = report(prs(10))
-        assert level_places(text) == ["**Exploring** (provisional)"]
+        assert level_places(text) == ["Unknown, not low", "Exploring (provisional)"]
         assert UPPER_LIMIT_NOTE not in text
 
     def test_not_enough_data_shows_no_level(self):
         text = report(prs(9, files=WITH_TESTS))
-        assert level_places(text) == ["Not enough data"]
+        assert level_places(text) == ["Not enough data", "Not enough data"]
 
 
 class TestCountingSignalsInTheReport:
@@ -207,8 +208,12 @@ class TestCountingSignalsInTheReport:
         assert "unknown" in block
         assert "**This team:** unknown, so it counts neither for nor against the team." in block
 
-    def test_says_the_level_rests_on_engineering_practices(self):
-        assert "rests on Engineering Practices" in report(prs(10, files=WITH_TESTS))
+    def test_says_engineering_practices_stands_on_its_own(self):
+        # Decision 36: no overall level for an unknown AI Delegation & Governance to leave
+        # resting on Engineering Practices.
+        text = report(prs(10, files=WITH_TESTS))
+        assert "Engineering Practices' level stands on its own." in text
+        assert "rests on" not in text
 
     def test_signal_6_counts_are_shown(self):
         text = report(prs(8, files=WITH_TESTS) + prs(2, start=50))
@@ -255,23 +260,22 @@ class TestLevelSectionBranchesSetByHand:
         )
         text = render(result)
         row = cells(glance_rows(text)[0])
-        assert row[1] == "**Practicing** (provisional)"
-        assert row[2] == "Practicing"
-        assert "rests on Engineering Practices" not in text
+        assert row[1:3] == ["Practicing (provisional)", "Sharing (provisional)"]
+        assert "stands on its own" not in text
+        assert "rests on" not in text
 
     def test_group_without_a_level_gets_no_level(self):
         result = self._result()
         result.groups[0].level = None
         text = render(result)
-        assert level_places(text) == ["No level"]
-        assert cells(glance_rows(text)[0])[2:4] == ["—", "—"]
+        assert level_places(text) == ["No level", "No level"]
 
-    def _sharing(self, unknown):
+    def _sharing(self, unknown, delegation=Level.SHARING):
         result = self._result()
         result.groups[0].level = TeamLevel(
-            level=Level.SHARING,
+            level=delegation,
             upper_limit=False,
-            delegation=Level.SHARING,
+            delegation=delegation,
             engineering=Level.SHARING,
             assessed=("1", "6"),
             unknown=unknown,
@@ -279,22 +283,38 @@ class TestLevelSectionBranchesSetByHand:
         )
         return render(result)
 
-    def test_provisional_sharing_lists_comprehension_then_each_unknown(self):
-        text = self._sharing(unknown=("5b", "7"))
-        line = next(line for line in text.splitlines() if "Before Sharing can be confirmed" in line)
-        assert line == (
-            "- **Before Sharing can be confirmed:** Comprehension, then: "
-            "Checks required before merging (signal 5b); Tests weakened alongside code "
-            "(signal 7)."
-        )
-        assert level_places(text) == ["**Sharing** (provisional)"]
+    def _confirm_lines(self, text):
+        return [line for line in text.splitlines() if "Sharing can be confirmed" in line]
 
-    def test_provisional_sharing_with_no_unknowns_still_needs_comprehension(self):
-        text = self._sharing(unknown=())
-        assert "- **Before Sharing can be confirmed:** Comprehension." in text
+    def test_each_sharing_dimension_lists_its_own_unknowns(self):
+        # Decision 37: a dimension's Sharing waits on its own unknowns; Comprehension doesn't
+        # gate it.
+        text = self._sharing(unknown=("3", "5b", "7"))
+        assert self._confirm_lines(text) == [
+            "- **Before AI Delegation & Governance's Sharing can be confirmed:** Controls that "
+            "stop agents weakening checks (signal 3).",
+            "- **Before Engineering Practices' Sharing can be confirmed:** Checks required "
+            "before merging (signal 5b); Tests weakened alongside code (signal 7).",
+        ]
+        assert level_places(text) == ["Sharing (provisional)", "Sharing (provisional)"]
+
+    def test_comprehension_never_gates_a_dimensions_sharing(self):
+        for text in (self._sharing(unknown=()), self._sharing(unknown=("5b",))):
+            for line in self._confirm_lines(text):
+                assert "Comprehension" not in line
+
+    def test_a_sharing_dimension_with_nothing_unknown_has_no_line(self):
+        assert self._confirm_lines(self._sharing(unknown=())) == []
+
+    def test_only_the_dimension_at_sharing_gets_a_line(self):
+        text = self._sharing(unknown=("3", "5b"), delegation=Level.PRACTICING)
+        assert self._confirm_lines(text) == [
+            "- **Before Engineering Practices' Sharing can be confirmed:** Checks required "
+            "before merging (signal 5b).",
+        ]
 
     def test_no_confirmation_line_below_sharing(self):
-        assert "Before Sharing can be confirmed" not in report(prs(10, files=WITH_TESTS))
+        assert "Sharing can be confirmed" not in report(prs(10, files=WITH_TESTS))
 
 
 def table_rows(text):
@@ -315,7 +335,7 @@ class TestComprehensionInTheReport:
 
     def test_table_has_a_comprehension_column_beside_the_other_dimensions(self):
         header = cells(table_rows(mixed_report())[0])
-        assert header == ["Team", "Overall", "Delegation", "Engineering", "Comprehension"]
+        assert header == ["Team", "Delegation", "Engineering", "Comprehension"]
 
     def test_every_team_row_shows_comprehension_to_be_confirmed(self):
         teams = glance_rows(mixed_report())
@@ -327,15 +347,20 @@ class TestComprehensionInTheReport:
         for text in (mixed_report(), report(prs(10, files=WITH_TESTS)), report(prs(3))):
             assert not re.search(r"Comprehension\W{0,8}(Exploring|Practicing|Sharing)", text)
 
-    def test_levels_intro_says_lowest_of_three(self):
+    def test_levels_intro_describes_a_profile(self):
+        # Decision 36: a level on each dimension, no overall level, and Comprehension never
+        # lowers the other two.
         text = report(prs(10))
         intro = text.split("<summary>How levels are determined</summary>")[1]
-        intro = intro.split("</details>")[0]
+        intro = flat(intro.split("</details>")[0])
         assert (
-            "The team's overall level is the lowest of the three dimensions: AI Delegation & "
-            "Governance, Engineering Practices and Comprehension" in intro
+            "Each team gets a level on each of three dimensions: AI Delegation & Governance, "
+            "Engineering Practices and Comprehension. There's no overall level." in intro
         )
-        assert "Comprehension is set only in conversation" in intro
+        assert "Comprehension is set only in conversation, and it never lowers the other two." in (
+            intro
+        )
+        assert "lowest of the three" not in intro
         assert "lower of" not in intro
 
     def test_each_team_has_a_comprehension_section(self):
@@ -457,13 +482,19 @@ class TestTheDesign:
 
     def test_what_is_working_invites_rather_than_claims(self):
         # Decision 29: no unsupported claim that working practices are the ones others learn from.
-        new = "Worth asking about too: other teams may be able to learn from these practices."
-        old = "keep working are the ones"
+        # Decision 37: a practice is put forward to other teams only once Comprehension is set
+        # and isn't Exploring, which the scan can't know.
+        new = (
+            "Where the bar for Sharing is met. Worth asking how each practice works. A practice "
+            "is put forward for other teams to learn from only once Comprehension has been set in "
+            "conversation and isn't Exploring."
+        )
         section = flat(part(report(checked_prs(10)), "## ✨ What's working"))
         assert new in section
-        assert old not in section
         assert new in flat(REPORT_DESIGN)
-        assert old not in flat(REPORT_DESIGN)
+        for old in ("keep working are the ones", "other teams may be able to learn"):
+            assert old not in section
+            assert old not in flat(REPORT_DESIGN)
 
     def test_where_to_start_follows_the_rule(self):
         text = report(checked_prs(9) + [pr(10, ci_times=(), ci_unread=(), title="No checks")])
@@ -554,8 +585,8 @@ class TestTheDesign:
         assert "### Not enough data" in part(text, "## 🔍 Questions to explore")
         assert "## ✨ What's working" not in text
 
-    def test_dimensions_are_blank_without_enough_data(self):
-        assert cells(glance_rows(report(prs(3)))[0])[1:4] == ["Not enough data", "—", "—"]
+    def test_dimensions_show_not_enough_data(self):
+        assert cells(glance_rows(report(prs(3)))[0])[1:3] == ["Not enough data"] * 2
 
     def test_counts_people_and_agents_in_at_a_glance(self):
         pulls = prs(9, author="agent-robpurdie", reviews=(review("alice"),))
@@ -737,6 +768,64 @@ def flat(text):
 
 
 REPORT_DESIGN = (Path(__file__).parent.parent / "REPORT_DESIGN.md").read_text(encoding="utf-8")
+README = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
+
+
+class TestAProfileWithNoOverallLevel:
+    """Decision 36: each team gets a level on each dimension, with no overall level. The report,
+    its sample in REPORT_DESIGN.md and the README's notes on the preview agree.
+    """
+
+    # "no overall level" is how the report says there isn't one.
+    OVERALL = re.compile(r"(?<!\bno )\boverall level\b|\| Overall \|", re.IGNORECASE)
+
+    def test_no_report_shows_an_overall_level(self):
+        for text in (mixed_report(), report(prs(10, files=WITH_TESTS)), report(prs(3))):
+            assert not self.OVERALL.search(text)
+
+    def test_report_design_shows_no_overall_level(self):
+        assert not self.OVERALL.search(REPORT_DESIGN)
+
+    def test_report_design_table_has_the_reports_columns(self):
+        assert table_rows(REPORT_DESIGN)[0] == table_rows(report(prs(10)))[0]
+
+    def test_report_design_says_what_the_report_says_about_levels(self):
+        text = flat(report(prs(10, files=WITH_TESTS)))
+        for sentence in (
+            "Each team gets a level on each dimension; there's no overall level.",
+            "🚧 Every signal checked on this dimension meets Sharing. Shown as Practicing only "
+            "because some of its signals aren't checked yet (see *Not yet checked*).",
+            "Each team gets a level on each of three dimensions: AI Delegation & Governance, "
+            "Engineering Practices and Comprehension. There's no overall level.",
+        ):
+            assert sentence in flat(REPORT_DESIGN)
+            assert sentence in text
+
+    def test_readme_preview_notes_show_no_overall_level(self):
+        preview = README.split("## Running the v4 preview")[1].split("\n## ")[0]
+        status = next(line for line in README.splitlines() if line.startswith("> **Status:**"))
+        for text in (preview, status):
+            assert not self.OVERALL.search(text)
+            assert "provisional level from" not in text
+        assert "each team's profile at a glance" in flat(preview)
+
+    def test_engineering_with_no_readable_signal_has_no_level_on_that_dimension(self):
+        result = assess("example-org/example-repo", WINDOW, prs(10), NO_CODEOWNERS, LISTS)
+        result.groups[0].level = TeamLevel(
+            level=None,
+            upper_limit=False,
+            delegation=Level.PRACTICING,
+            engineering=None,
+            assessed=("1",),
+            unknown=("5a", "6"),
+            not_built=(),
+            no_level_reason="Engineering Practices unknown: none of its signals could be read",
+        )
+        text = render(result)
+        assert cells(glance_rows(text)[0])[1:3] == ["Practicing (provisional)", "No level"]
+        assert "No level on Engineering Practices: none of its signals could be read." in text
+
+
 CANT_SEE_HEADING = "## 🌫️ What this scan can't see"
 UNKNOWN_HERE = "Unknown here, which isn't the same as absent."
 
