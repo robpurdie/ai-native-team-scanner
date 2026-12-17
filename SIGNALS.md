@@ -415,19 +415,13 @@ conversation, not by this threshold.
 
 ## Comprehension
 
-Comprehension is the third dimension: whether the team still understands and owns what it ships
-(decisions 32 and 34). It has three layers:
-
-- **Intent:** why the change was made: its goals, constraints and rationale.
-- **Behavior:** what a change does, when it fails, and what its tests prove.
-- **Implementation:** how the code does it.
-
-A repository can't show understanding; that lives in people. It can show the conditions for it,
-and warning signs that it's missing. So **these signals never count toward a level, and the
-scanner never sets a Comprehension level**: it stays unknown until the conversation. There, the
-coach takes a recent agent-written change and, for each layer, asks whether whoever directed or
-approved it understands it, and how many people on the team do. Only people's understanding
-counts. How the coach records the level is in [METHODOLOGY.md](METHODOLOGY.md#comprehension).
+Comprehension is the third dimension: whether the team still understands and owns what it ships,
+in three layers, intent, behavior and implementation, as the
+[Maturity Model](MATURITY_MODEL.md#comprehension) describes (decisions 32 and 34). A repository
+can't show understanding, only the conditions for it and warning signs that it's missing; the
+signals below look for those. So **these signals never count toward a level, and the scanner never
+sets a Comprehension level**: it stays unknown until the conversation. How the coach runs it and
+records the level is in [METHODOLOGY.md](METHODOLOGY.md#comprehension).
 
 ### 8. Ownership spread
 
