@@ -23,7 +23,9 @@ Every signal below has a plain name and the same seven parts:
   follow. The heading keeps the signal's original name, which the scanner cites
 - **What Aints observes:** the fact it reads from the repository
 - **Hypothesis:** what that fact might mean. It's a guess to be tested, not a conclusion
-- **Evidence:** why we think the hypothesis is worth testing
+- **Why we think it's worth testing:** the reason the hypothesis is worth testing, and what kind of
+  reason it is: a cited source, our experience, reasoning, or an assumption. A decision number is a
+  cross-reference, not a reason
 - **What would prove it wrong:** what a team could show that would disprove it
 - **Question for the conversation:** where the conversation starts, with the observation, not the
   hypothesis
@@ -87,7 +89,8 @@ Exploring on it.
   repositories (decision 17).
 - **Hypothesis:** where ownership isn't declared, or names a team that no longer works on that
   code, nobody is clearly responsible for it.
-- **Evidence:** in large organizations, ownership records drift as teams reorganize.
+- **Why we think it's worth testing:** *In our experience,* in large organizations, ownership
+  records drift as teams reorganize.
 - **What would prove it wrong:** ownership is clear and agreed, and recorded somewhere other than
   GitHub.
 - **Question for the conversation:** "Some of the code changed in the N days has no named owner.
@@ -106,7 +109,8 @@ Exploring on it.
 - **What Aints observes:** whether each account is a person or a bot. A bot is an account GitHub
   marks as a bot, or whose name ends in `[bot]`, plus any machine accounts the organization lists.
 - **Hypothesis:** counting bots as people distorts every measure of who reviews and owns the work.
-- **Evidence:** v3 counted bot accounts as people with no AI use (decision 16).
+- **Why we think it's worth testing:** *Reasoning.* A bot isn't a person, and v3 counted bot
+  accounts as people with no AI use (see decision 16).
 - **What would prove it wrong:** nothing here is a judgment about a team; this is a definition.
   It's wrong if it misclassifies an account, which the team can correct.
 - **Question for the conversation:** "Are there accounts here that are really automation?"
@@ -124,9 +128,9 @@ Exploring on it.
 
 - **What Aints observes:** the number of merged PRs owned by the team in the window.
 - **Hypothesis:** below a minimum, there's too little work to read any pattern from.
-- **Evidence:** PRs are the unit of analysis, so PR volume says whether there's enough to look
-  at. The number of people doesn't: one person working with agents is a legitimate team
-  (decision 18).
+- **Why we think it's worth testing:** *Reasoning.* PRs are the unit of analysis, so PR volume says
+  whether there's enough to look at. The number of people doesn't: one person working with agents is
+  a legitimate team (see decision 18).
 - **What would prove it wrong:** teams below the threshold whose patterns turn out to be clear
   and stable, or teams above it whose readings keep being disproved in conversation.
 - **Question for the conversation:** "Not much of your work shows up here. Where does it happen?"
@@ -147,7 +151,8 @@ Exploring on it.
   changes.
 - **Hypothesis:** where a team declares AI involvement, Aints knows which work to look at when
   asking how agent work is governed.
-- **Evidence:** each of these is a declaration by the team or its tools, not a guess.
+- **Why we think it's worth testing:** *Reasoning.* Each of these is a declaration by the team or
+  its tools, not a guess.
 - **What would prove it wrong:** declared involvement that doesn't match how the team actually
   works (for example, a trailer added to every commit by default).
 - **Question for the conversation:** "How does your team work with agents day to day, and how
@@ -179,8 +184,8 @@ When this dimension is unknown, Aints still reports the controls and configurati
   PR before it was merged.
 - **Hypothesis:** agent output that a person approves before it's merged is being governed;
   agent output merged without a person's approval is not.
-- **Evidence:** agents can't be accountable for what they ship; people can (decision 30). Review
-  is also how understanding spreads across a team.
+- **Why we think it's worth testing:** *Reasoning.* Agents can't be accountable for what they ship;
+  people can (see decision 30). We also believe review is how understanding spreads across a team.
 - **What would prove it wrong:** review happening in a way GitHub doesn't record, such as pairing
   on the change, or reviewing the agent's plan before it wrote any code.
 - **Question for the conversation:** "Here are agent PRs that merged without a recorded approval.
@@ -208,8 +213,8 @@ When this dimension is unknown, Aints still reports the controls and configurati
   version of the change and passed before it was merged.
 - **Hypothesis:** agent output that passes automated checks before merging is being verified;
   output merged with checks failing or not run is not.
-- **Evidence:** agents produce changes faster than people can check every line by hand. Automated
-  checks are how a team keeps up (decision 13).
+- **Why we think it's worth testing:** *We believe* agents produce changes faster than people can
+  check every line by hand, so automated checks are how a team keeps up (see decision 13).
 - **What would prove it wrong:** verification that happens outside GitHub, such as a separate
   test system that doesn't report back to the PR.
 - **Question for the conversation:** "These agent PRs merged without checks passing. What
@@ -237,8 +242,9 @@ When this dimension is unknown, Aints still reports the controls and configurati
 - **Hypothesis:** where tooling stops agents from weakening tests without a person's approval,
   passing tests mean something. Where it doesn't, an agent asked to make a change pass can make
   the tests pass instead.
-- **Evidence:** verification only means something if the work being checked can't change the
-  check (decision 14). Tests sometimes need to change; agents never get to decide that alone.
+- **Why we think it's worth testing:** *Reasoning.* Verification only means something if the work
+  being checked can't change the check (see decision 14). Tests sometimes need to change; agents
+  never get to decide that alone.
 - **What would prove it wrong:** tests weakened only with a person's explicit agreement, by a
   route Aints can't see, such as an agreement recorded outside GitHub.
 - **Question for the conversation:** "If an agent deleted a failing test to get a change through,
@@ -264,8 +270,10 @@ When this dimension is unknown, Aints still reports the controls and configurati
   or approved those changes.
 - **Hypothesis:** configuration the team keeps changing, together, is part of how it works.
   Configuration nobody has touched is likely drifting from how the team works now.
-- **Evidence:** having a configuration file says little: tools now generate one with a single
-  command (decision 13). Keeping it current is the practice (decision 15).
+- **Why we think it's worth testing:** *Source and belief.* Having a configuration file says little:
+  tools now generate one with a single command. For example, Claude Code's `/init` generates a
+  starting `CLAUDE.md` ([Anthropic's Claude Code docs](https://code.claude.com/docs/en/memory), a
+  vendor source). We believe keeping it current is the practice (see decisions 13 and 15).
 - **What would prove it wrong:** configuration that is stable because it's still right, confirmed
   by the team.
 - **Question for the conversation:** "When did your agent instructions last change, and who
@@ -305,9 +313,9 @@ questions only.
     directly
 - **Hypothesis:** a team whose rules are enforced by tooling keeps them; a team whose rules live
   only in documents drifts from them, however good its intentions.
-- **Evidence:** instruction files are requests, not rules. Even well-intentioned teams drift from
-  their own working agreements; enforcement is how a team keeps its promises to itself
-  (decision 13).
+- **Why we think it's worth testing:** *In our experience,* well-intentioned teams drift from their
+  own working agreements, and agents often ignore them. Instruction files are requests, not rules;
+  enforcement is how a team keeps its promises to itself (see decision 13).
 - **What would prove it wrong:** a team that holds to its practices consistently with no enforcement
   in place.
 - **Question for the conversation:** "Which of your team's rules would stop a change, and which
@@ -337,9 +345,9 @@ questions only.
   PRs that change only documentation or configuration aren't counted.
 - **Hypothesis:** a team whose changes arrive with tests is checking that new or changed behavior
   works.
-- **Evidence:** v3 counted how many files were test files. Agents now generate test files freely,
-  so that count stopped meaning much. Whether each change arrives with tests is closer to the
-  practice (decision 16).
+- **Why we think it's worth testing:** *In our experience in this repository,* agents generate test
+  files freely, so v3's count of how many files were test files stopped meaning much. *Reasoning:*
+  whether each change arrives with tests is closer to the practice (see decision 16).
 - **What would prove it wrong:** changes that legitimately need no new tests, such as restructuring
   code without changing what it does, while existing tests already cover it. Or test changes that
   don't actually test the change.
@@ -362,8 +370,8 @@ questions only.
   threshold.
 - **Hypothesis:** a change that weakens tests while changing code may have made the tests pass
   instead of making the code work. This is a warning sign, not a verdict.
-- **Evidence:** an agent asked to make a change pass can make the tests pass instead, by weakening
-  them (decision 14).
+- **Why we think it's worth testing:** *Reasoning.* An agent asked to make a change pass can make
+  the tests pass instead, by weakening them (see decision 14).
 - **What would prove it wrong:** a person decided the tests should change, and can say why, for
   example because the behavior they tested was intentionally removed.
 - **Question for the conversation:** "This PR removed tests while changing the code they tested.
@@ -390,8 +398,10 @@ conversation, not by this threshold.
   README files, other docs, architecture notes and decision records.
 - **Hypothesis:** documentation nobody has updated while the code kept changing is likely out of
   date, and agents working from it will be misled.
-- **Evidence:** agents start most sessions with no memory and work only from what they're given.
-  Whether the team keeps that context current matters more than whether it exists (decision 15).
+- **Why we think it's worth testing:** *Source and belief.* Agents start most sessions with no
+  memory and work only from what they're given ([Osmani](https://addyosmani.com/blog/intent-debt/)).
+  We believe whether the team keeps that context current matters more than whether it exists (see
+  decision 15).
 - **What would prove it wrong:** documentation that's still accurate, or context kept outside the
   repository, such as in a wiki.
 - **Question for the conversation:** "Your code changed a lot this quarter and your docs didn't.
@@ -427,8 +437,9 @@ counts. How the coach records the level is in [METHODOLOGY.md](METHODOLOGY.md#co
   where there's no CODEOWNERS file. Agents and bots don't count.
 - **Hypothesis:** an area that only one person has worked on depends on that person; if they
   leave, nobody understands it.
-- **Evidence:** one person directing many agents can build a great deal; ownership with a single
-  person is fragile (decision 12: "one builder is fine; one owner isn't").
+- **Why we think it's worth testing:** *Reasoning.* One person directing many agents can build a
+  great deal; ownership with a single person is fragile (see decision 12: "one builder is fine; one
+  owner isn't").
 - **What would prove it wrong:** others understand the area through work GitHub doesn't record,
   such as pairing, walkthroughs or shared design sessions.
 - **Question for the conversation:** "If the one person who's worked on this area in the N days
@@ -444,9 +455,10 @@ counts. How the coach records the level is in [METHODOLOGY.md](METHODOLOGY.md#co
   dependency lock files and copied third-party code.
 - **Hypothesis:** large changes are hard to review well, so problems and misunderstandings get
   through.
-- **Evidence:** a code review study by SmartBear, a vendor of code review tools, recommends
-  reviewing no more than 200 to 400 lines at a time, finding that the ability to spot defects
-  falls beyond 400 ([SmartBear](https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/)).
+- **Why we think it's worth testing:** *Source (vendor).* A code review study by SmartBear, a vendor
+  of code review tools, recommends reviewing no more than 200 to 400 lines at a time, finding that
+  the ability to spot defects falls beyond 400
+  ([SmartBear](https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/)).
 - **What would prove it wrong:** large changes that are mechanical (a rename across many files),
   or that were reviewed in smaller pieces before being combined.
 - **Question for the conversation:** "Your typical change is large. How do reviewers get through
@@ -492,9 +504,10 @@ counts. How the coach records the level is in [METHODOLOGY.md](METHODOLOGY.md#co
     couldn't be read, where it matters, makes the signal unknown.
 - **Hypothesis:** a large change approved within minutes, without comment, may not have been
   read closely.
-- **Evidence:** v3 took well-formed commit messages as a sign that people were reviewing the work.
-  Once agents wrote the commit messages, that stopped being true (decision 16). How long review
-  takes, relative to the size of a change, is closer to the practice.
+- **Why we think it's worth testing:** *In our experience in this repository,* once agents wrote the
+  commit messages, v3's reading of well-formed commit messages as a sign that people were reviewing
+  the work stopped being true (see decision 16). *Reasoning:* how long review takes, relative to the
+  size of a change, is closer to the practice.
 - **What would prove it wrong:** the change was reviewed another way. **Teams that pair or mob
   (work on a change together, live) often leave no review comments at all**, because the review
   happened while the code was written. That's why this signal is a question, never a condition.
@@ -512,10 +525,14 @@ counts. How the coach records the level is in [METHODOLOGY.md](METHODOLOGY.md#co
   their changed lines rewritten by another PR, within 30 days of merging.
 - **Hypothesis:** agent changes that are quickly undone or rewritten may not have been understood
   when they were accepted.
-- **Evidence:** agents produce code faster than people can understand it, and the gap can grow
-  unnoticed. This gap is sometimes called *comprehension debt* (see [VISION.md](VISION.md)).
-  Over time, this signal also tests decision 34: if changes approved on review of behavior alone
-  are reworked no more often than changes whose implementation a person understood, requiring
+- **Why we think it's worth testing:** *Source and belief.* We believe agents produce code faster
+  than people can understand it, and the gap can grow unnoticed. This gap is sometimes called
+  *comprehension debt*. One study by researchers at Anthropic, an AI vendor, found developers
+  learning a library with AI help scored lower on a quiz about it, but it covered one short
+  session, not teams over time (see
+  [VISION.md](VISION.md#comprehension-matters-most-so-it-should-be-most-visible)).
+  Over time, this signal also tests decision 34: if changes approved on review of behavior alone are
+  reworked no more often than changes whose implementation a person understood, requiring
   implementation for Sharing is stricter than ownership needs. GitHub can't tell which layer a
   review covered, so that comparison comes from the conversation records, which do (see
   [METHODOLOGY.md](METHODOLOGY.md#calibrating-the-model)).
@@ -534,9 +551,10 @@ counts. How the coach records the level is in [METHODOLOGY.md](METHODOLOGY.md#co
   or decision record.
 - **Hypothesis:** a team that writes down what it intends before or alongside the change has the
   conditions for understanding it.
-- **Evidence:** written intent (goals, constraints, reasons) is how people and agents pick up the
-  reasoning behind the code (decision 4). But an agent can write a spec as easily as code, so a
-  spec shows that intent was written down, not that the team understands it (decision 11).
+- **Why we think it's worth testing:** *We believe* written intent (goals, constraints, reasons) is
+  how people and agents pick up the reasoning behind the code (see decision 4). *Reasoning:* an
+  agent can write a spec as easily as code, so a spec shows that intent was written down, not that
+  the team understands it (see decision 11).
 - **What would prove it wrong:** intent recorded somewhere Aints can't see, such as a ticketing
   system the PR doesn't link to; or a team that can explain its changes without any of it.
 - **Question for the conversation:** "Where does the reasoning behind a change get written down?"
@@ -561,8 +579,8 @@ the pattern holds for at least **50%** of teams in scope.
   visible across the organization or public.
 - **Hypothesis:** a restriction that some code genuinely needs has become the default for all of
   it, which makes it harder for teams to see and share each other's practices.
-- **Evidence:** sensitive cases easily become a blanket reason (decision 25; see
-  [VISION.md](VISION.md#when-exceptions-become-defaults)).
+- **Why we think it's worth testing:** *In our experience,* sensitive cases easily become a blanket
+  reason (see decision 25 and [VISION.md](VISION.md#when-exceptions-become-defaults)).
 - **What would prove it wrong:** most of the code genuinely needs restriction, for reasons of data,
   security or regulation.
 - **Question for the conversation:** "Almost every repository here is private. Which ones need
@@ -578,7 +596,9 @@ the pattern holds for at least **50%** of teams in scope.
   the same time, and teams that deploy only in the same recurring windows.
 - **Hypothesis:** teams are following a release window or change freeze that was set for others
   and doesn't apply to them. If so, whatever speed agents add waits in a queue.
-- **Evidence:** a monthly release window caps whatever speed AI adds (decision 25).
+- **Why we think it's worth testing:** *Reasoning,* from the theory of constraints (Goldratt, *The
+  Goal*, 1984): if a team can release only monthly, work that agents finish sooner waits in a queue,
+  so the window caps whatever speed AI adds (see decision 25).
 - **What would prove it wrong:** the teams really do depend on the shared release, or their quiet
   periods have their own reasons, such as holidays.
 - **Question for the conversation:** "You deploy monthly, but nothing you own depends on the shared
@@ -596,8 +616,9 @@ the pattern holds for at least **50%** of teams in scope.
   whether a team's CI or agent configuration is owned by a group outside the team.
 - **Hypothesis:** decisions about a team's own work sit outside the team, which slows it down and
   limits what it can change about how it works.
-- **Evidence:** where decisions sit is among the most important things Aints can show, because it's
-  partly visible in repositories (decision 3).
+- **Why we think it's worth testing:** *We assume* that when a group outside the team must approve
+  its merges or owns its CI, the team's changes wait on that group, and the team can't change how it
+  works on its own. Following Deming, we assume most of what we see is the system.
 - **What would prove it wrong:** central approval that's needed and fast, such as for regulated
   code, or ownership that the team chose.
 - **Question for the conversation:** "Who has to say yes before your change goes in, and can your
@@ -610,10 +631,11 @@ the pattern holds for at least **50%** of teams in scope.
 
 - **Plain name:** Agent capabilities switched on and off centrally
 - **What Aints observes:** nothing directly. Which AI tools and agent features a team can use is
-  usually set by organization-wide policies.
+  can be set by organization-wide policies.
 - **Hypothesis:** where teams show little declared AI involvement, the reason may be a central
   setting, not the teams.
-- **Evidence:** which agents a team can use is often decided for it (decision 9).
+- **Why we think it's worth testing:** *We assume* which agents a team can use can be decided for
+  it.
 - **What would prove it wrong:** teams have the capabilities and choose not to use them.
 - **Question for the conversation:** "Which agent tools and features can your team use, and who
   decides?"
@@ -648,11 +670,11 @@ Anything here is reported as **unknown**, never as absent (decision 10).
 
 | v3 signal | Why it was dropped |
 |-----------|--------------------|
-| AI tool configuration file present | Tools now generate one in a single command. Replaced by whether configuration is maintained (signal 4) and whether discipline is enforced (signal 5). Decision 13 |
+| AI tool configuration file present | Tools now generate one in a single command (for example, Claude Code's `/init`; see signal 4). Replaced by whether configuration is maintained (signal 4) and whether discipline is enforced (signal 5). Decision 13 |
 | AI-assisted commit rate | Adoption is near universal, so the rate stopped telling teams apart, and it measured which tool a team uses. Declared AI involvement now shows where to look; it doesn't count toward the level. Decisions 7 and 8 |
 | Contributor AI coverage | Counted bot accounts as people, and measured tool choice rather than practice. Decisions 7 and 16 |
-| Conventional commits as evidence of human review | Agents now write well-formed commit messages. Replaced by review depth relative to size (signal 10). Decision 16 |
-| Test file ratio | Agents generate test files freely. Replaced by changes arriving with tests (signal 6) and checks on agent work (signals 2 and 3). Decision 16 |
+| Conventional commits as evidence of human review | In our experience in this repository, agents now write well-formed commit messages. Replaced by review depth relative to size (signal 10). Decision 16 |
+| Test file ratio | In our experience in this repository, agents generate test files freely. Replaced by changes arriving with tests (signal 6) and checks on agent work (signals 2 and 3). Decision 16 |
 | CI configuration present | Replaced by whether CI actually runs on PRs and is required (signal 5). Decision 13 |
 | Documentation present | Replaced by whether it's kept current (signal 11). Decision 15 |
 | Weighted composite scores | A level is a set of conditions a team meets, with no score, so no strength can make up for a weakness, and teams aren't compared within a level. Decision 6 |

@@ -18,6 +18,10 @@ Decisions were made in December 2026 unless noted.
 **Rejected:** A dashboard for leaders to compare teams. Framing Aints as finding "teams worth learning from," which implies other teams are less than.
 
 ### 2. Spotlighting greatness
+*Claims marked in the other docs (#68): "people commit to greatness once they've seen it" is
+marked as the owner's experience. The decision is unchanged, and its text below stands as
+written.*
+
 **Decision:** Aints is designed to shine a spotlight on teams already showing what good looks like, because people commit to greatness once they've seen it.
 **Why:** In practice, people ask for examples as proof that greatness is achievable before they commit.
 **Rejected:** "To get great, we need examples of greatness," which read as a point about learning rather than commitment.
@@ -163,6 +167,11 @@ implements what it's told pass on intent by naming whoever told it.
 **Why:** Directing many agents can build a great deal; ownership with a bus factor of one is fragile. Measured through the number of distinct humans who have changed or reviewed each area of the code.
 
 ### 13. Discipline is becoming infrastructure
+*Claims marked in the other docs (#68): that well-intentioned teams drift from their own working
+agreements, and that agents often ignore them, is marked as the owner's experience. "Generated in
+one command" now cites an example, a tool's documented init command (SIGNALS.md, signal 4). The
+decision is unchanged, and its text below stands as written.*
+
 **Decision:** Aints looks for discipline enforced by tooling (hooks, required checks, branch protection, CI on agent PRs), not just written in instruction files.
 **Why:** Instruction files are soft constraints. Even well-intentioned teams drift from their own working agreements; enforcement is how a team keeps its promises to itself.
 **Rejected:** Config file presence as a signal (v3; files are now generated in one command). Calling unenforced config "theater" (it describes drift, not pretense).
@@ -177,6 +186,10 @@ implements what it's told pass on intent by naming whoever told it.
 **Rejected:** Documentation presence as a signal (v3).
 
 ### 16. Signals replaced
+*Claims marked in the other docs (#68): that agents write well-formed conventional commits and
+generate test files freely is marked as the owner's experience in this repository, not a general
+claim. The decision is unchanged, and its text below stands as written.*
+
 **Decision:**
 - Conventional commits are dropped as evidence of human review; replaced by review depth relative to PR size.
 - Test file ratio is replaced by new or changed behavior arriving with tests that cover it, and CI test gates. Tests deleted, skipped or loosened, or coverage thresholds lowered, in the same PR as a code change are warning signs.
@@ -200,6 +213,10 @@ implements what it's told pass on intent by naming whoever told it.
 **Rejected:** Not Yet / Integrating / AI-Native (v3). Numbering 0–2 or 1–3. Learning / Practicing / Teaching (implies some teams teach and others are taught). Building / Practicing / Sharing (collided with decision 12, then titled "Building isn't owning").
 
 ### 20. Time window
+*Claims marked in the other docs (#68): "tools change in months" is marked as an expectation, and
+that 30–45 day windows are too noisy for small teams is an untested assumption, like the
+thresholds (decision 21). The decision is unchanged, and its text below stands as written.*
+
 **Decision:** A 90-day window, recomputed monthly, showing each team's trend.
 **Why:** Tools change in months; trajectory says more than a pass/fail gate.
 **Rejected:** Two consecutive 90-day windows to reach the highest level (v3; lags reality). Shorter 30–45 day windows (too noisy for small teams).

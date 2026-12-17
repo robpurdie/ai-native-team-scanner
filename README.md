@@ -2,7 +2,7 @@
 
 **Aints is a coaching tool that scans GitHub repos for signals of AI-native team behavior by assessing team-level delegation patterns, engineering discipline and comprehension.**
 
-Aints helps a coach in a large organization read the system through the work of its teams, and decide where to focus their coaching. People commit to greatness once they've seen it. Aints is designed to shine a spotlight on the teams that are already showing what good looks like with AI: delegating work to agents, building their engineering discipline into their tooling, and still understanding and owning what they ship. Those teams can be helped to become great, and then help others do the same.
+Aints helps a coach in a large organization read the system through the work of its teams, and decide where to focus their coaching. In our experience, people commit to greatness once they've seen it. Aints is designed to shine a spotlight on the teams that are already showing what good looks like with AI: delegating work to agents, building their engineering discipline into their tooling, and still understanding and owning what they ship. Those teams can be helped to become great, and then help others do the same.
 
 > **Status:** v4 is in progress. The thinking in these docs has been revised for how teams work with AI agents in late 2026. The main scanner still implements the v3 signals. A v4 preview runs alongside it: it groups work by team, separates people from bots, checks there's enough data, counts declared AI involvement, and reports a provisional level from the counting signals built so far (signal 2, verification of agent work; signal 4, agent configuration maintained; signal 5a, CI ran on merged PRs; signal 6, changes arrive with tests). It shows Comprehension beside the other two dimensions, always as to be confirmed in conversation, with one Comprehension finding per team; signal 8, ownership spread, and signal 10, review depth relative to size, raise Comprehension questions and count toward no level. See [What's changing in v4](#whats-changing-in-v4).
 
@@ -12,7 +12,7 @@ Aints helps a coach in a large organization read the system through the work of 
 
 ## Why this exists
 
-Nearly every software team now uses AI ([DORA 2025](https://research.google/pubs/dora-2025-state-of-ai-assisted-software-development-report/); [DX](https://www.atlassian.com/blog/ai-at-work/measuring-and-orchestrating-ai-across-the-full-engineering-lifecycle)). Using it no longer tells teams apart. *How* they use it does: how work is delegated to agents, whether discipline is enforced by tooling or left to good intentions, and whether the team still understands the system it is shipping.
+Nearly every software team now uses AI ([DORA 2025](https://services.google.com/fh/files/misc/2025_state_of_ai_assisted_software_development.pdf); [DX](https://www.atlassian.com/blog/ai-at-work/measuring-and-orchestrating-ai-across-the-full-engineering-lifecycle), a vendor of developer-productivity measurement, reported on Atlassian's blog). Using it no longer tells teams apart. We believe *how* they use it does: how work is delegated to agents, whether discipline is enforced by tooling or left to good intentions, and whether the team still understands the system it is shipping.
 
 We believe engineers have a responsibility to share better ways of working with each other. But one coach can't work with hundreds of teams at once, and can't observe them all to decide where to start. Aints reads the evidence teams leave in their GitHub repositories and suggests where a coach's time will do the most good for the whole organization: sometimes with a team whose practices, once strengthened, can spread to others; often, we assume, with something in the system that holds every team back.
 
@@ -28,7 +28,7 @@ Aints assesses each team on three dimensions:
 
 A team's overall level is the **lowest** of the three. AI amplifies whatever it lands on: strong delegation on weak engineering, or on changes nobody understands, is a red flag, not a strength.
 
-Where Aints sees no declared AI involvement, it reports delegation as **unknown**, not low. A team working with agents in their editors may leave few traces, and which agents a team can use is often not its choice. The level then rests on engineering practices alone, is marked provisional, and the gap is raised in the conversation.
+Where Aints sees no declared AI involvement, it reports delegation as **unknown**, not low. A team working with agents in their editors may leave few traces, and which agents a team can use can be decided for it. The level then rests on engineering practices alone, is marked provisional, and the gap is raised in the conversation.
 
 Comprehension is **set only in conversation**. Green tests and CI can't make up for a team that no longer understands its own code. A repository can't show understanding, only the conditions for it and the warning signs that it's missing, so the scanner never sets a Comprehension level: its signals raise questions, and Comprehension stays unknown until the team answers them.
 
