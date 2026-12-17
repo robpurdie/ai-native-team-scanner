@@ -1,7 +1,9 @@
 # Maturity Model
 
-> **Status:** This is the v4 model. It's designed, not yet built: the scanner still implements
-> the v3 levels and signals. The reasoning behind each choice is in [DECISIONS.md](DECISIONS.md).
+> **Status:** This is the v4 model. The v4 preview (`python -m scanner.v4`) builds part of it,
+> and the main scanner still runs v3. The README's
+> [What's changing in v4](README.md#whats-changing-in-v4) table says which parts are built. The
+> reasoning behind each choice is in [DECISIONS.md](DECISIONS.md).
 
 ## Overview
 
@@ -101,7 +103,7 @@ dimension.
 
 ### Exploring
 
-**The team is laying its foundations.**
+**The team is laying its foundations on this dimension.**
 
 - **Delegation:** little evidence of how agent work is governed, or none visible at all
   (reported as unknown, not low)
@@ -115,8 +117,8 @@ dimension.
 
 ### Practicing
 
-**The team is putting delegation, discipline and understanding into practice on every
-dimension.**
+**The team has this dimension's practices in place, but they're not yet consistent, or they
+rest on one person.**
 
 - **Delegation:** agent output is reviewed and verified, but not consistently across the team,
   over time, or across areas of the code
@@ -129,8 +131,7 @@ dimension.**
 
 ### Sharing
 
-**The team delegates to agents with strong verification, and still understands and owns what
-it ships.**
+**The team's practices on this dimension are consistent and don't rest on one person.**
 
 - **Delegation:** agent output is consistently reviewed and verified; tooling stops agents
   weakening tests or checks without human approval; agent configuration is maintained by the

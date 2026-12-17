@@ -56,7 +56,7 @@ A repository is not a team. In large organizations one repo can hold dozens of t
 
 ### AI amplifies whatever it lands on
 
-AI adoption and engineering discipline are inseparable. AI makes strong practices stronger and weak practices more dangerous. [DORA's 2025 research](https://research.google/pubs/dora-2025-state-of-ai-assisted-software-development-report/) reached the same conclusion: AI's primary role in software development is that of an amplifier.
+AI adoption and engineering discipline are inseparable. AI makes strong practices stronger and weak practices more dangerous. [DORA's 2025 research](https://services.google.com/fh/files/misc/2025_state_of_ai_assisted_software_development.pdf) reached the same conclusion: AI's primary role in software development is that of an amplifier.
 
 Strong delegation on a weak foundation, or on changes nobody understands, is a red flag, not a strength. Aints doesn't combine a team's three dimensions into one overall level. Each team is reported as a profile: a level on each dimension, with observations, hypotheses and questions. We believe one level hides differences that matter: two teams with the same overall level can need very different coaching.
 

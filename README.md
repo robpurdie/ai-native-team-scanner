@@ -43,11 +43,13 @@ Aints groups work by owning team, using declared ownership (CODEOWNERS files and
 
 ## Three levels, named for what teams are doing
 
-| Level | What it means |
+Each team gets a level on each of the three dimensions, not one overall level. A team can be Sharing on one dimension and Exploring on another.
+
+| Level | What it means on a dimension |
 |-------|---------------|
-| **Exploring** | The team is laying its foundations. Coaching here is about support. |
-| **Practicing** | The team is putting delegation, discipline and understanding into practice on every dimension. |
-| **Sharing** | The team delegates to agents with strong verification, and still understands and owns what it ships. A candidate to share its practices with others. |
+| **Exploring** | The team is laying its foundations on this dimension. Coaching here is about support. |
+| **Practicing** | The team has this dimension's practices in place, but they're not yet consistent, or they rest on one person. |
+| **Sharing** | The team's practices on this dimension are consistent and don't rest on one person. A candidate to share them with others, if the team wants to, once its Comprehension has been set in conversation and isn't Exploring ([decision 37](DECISIONS.md)). |
 
 Every team is learning; the levels describe where a coach's help fits, not a team's worth. Aints doesn't rank teams against each other. Its reports suggest where to start and which teams could share practices with which, with the evidence for each.
 
@@ -129,6 +131,10 @@ The full reasoning is in [VISION.md](VISION.md).
 - **[Maturity Model](MATURITY_MODEL.md):** the dimensions, levels and how a level is determined
 - **[Signals](SIGNALS.md):** what Aints looks for, what it might mean, and what would prove it wrong
 - **[Methodology](METHODOLOGY.md):** how signals become a level, what happens when Aints can't see something, and where conversation records live
+- **[Report Design](REPORT_DESIGN.md):** the report's specification, with a sample
+- **[Development](DEVELOPMENT.md):** how to work on the code: setup, workflow, testing, CI and protecting tests
+- **[Agents](AGENTS.md):** the working agreement for AI agents on this repo
+- **[Changelog](CHANGELOG.md):** what changed in each release
 
 ## Running the scanner (v3)
 
