@@ -54,6 +54,13 @@ A proposal that reopens a rejected option in DECISIONS.md must bring new evidenc
 - **Practice what Aints assesses.** This repo should meet the standard its own docs describe
   for Sharing. When a change to the docs names a good practice, either the repo adopts it in
   the same piece of work, or the gap is recorded openly. No "do as I say, not as I do."
+- **No claim without support (decision 29).** Every statement about the world, such as about
+  teams, AI, tools, organizations or research, either cites a source, with vendor and sponsored
+  sources labeled, or is marked as belief, assumption or the owner's experience ("we believe",
+  "we assume", "in our experience"). A decision in DECISIONS.md records a choice, not evidence:
+  don't cite one as proof that something is true. Quote figures from the primary source, not
+  from a summary of it. If a claim can't be supported, mark it or cut it; never invent or guess a
+  source. This applies to the report text the scanner generates, too.
 - When the docs don't settle a choice that changes what users see or how Aints judges a team,
   ask the owner rather than deciding. Lay out the options and their tradeoffs, with a
   recommendation.
