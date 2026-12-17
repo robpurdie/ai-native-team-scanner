@@ -30,8 +30,9 @@ teams, and decide where to focus their coaching. See README.md and VISION.md.
 
 DECISIONS.md is the source of truth. The ones most often relevant when writing code:
 
-- **Lowest-of-three rule:** overall level = the lowest of AI Delegation & Governance,
-  Engineering Practices and Comprehension (decision 32).
+- **A profile, not an overall level:** each team gets a level on each of the three dimensions,
+  with no overall level (decision 36). Comprehension is the report's most prominent risk flag,
+  never a footnote to the other two, but it can't lower them.
 - **Declared signals only:** never infer AI use from writing style.
 - **Missing AI signals mean unknown, not low.** Don't penalize a team for which tool it uses.
 - **Comprehension is a third dimension, set only in conversation:** the scan never sets a
