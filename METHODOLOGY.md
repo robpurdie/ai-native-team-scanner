@@ -49,13 +49,18 @@ with other teams.
 **Leaders commit to act on system findings.** Systemic blockers count as a return only if leaders
 commit, before the engagement starts, to act on or respond to what is found.
 
-**The terms are agreed** (decisions 27, 28 and 36):
+**The terms are agreed with leaders before any assessment begins** (decisions 27, 28 and 36):
 
 - Every team is assessed; teams can't opt out. Assessment follows local law and any works-council
   or union agreements.
 - The sponsor grants read access to every repository in scope before assessment begins.
-- The method is open. Teams see their results first and can challenge them.
-- Results are never used for performance reviews, budgets or headcount.
+- The method is open: every signal, threshold and rule is published. Teams see their results
+  first and can challenge them.
+- No team is held up as an example to other teams without agreeing first, and only once its
+  Comprehension has been set in conversation and isn't Exploring (decision 37).
+- **A level is not a performance rating.** It describes where a coach's help fits, never a team's
+  worth. Results are never used for performance reviews, budgets or headcount, and never turned
+  into a ranking, a league table or a percentile.
 - What leaders see, including the one exception for a serious risk to customers or safety, is as
   described in [What leaders see](#what-leaders-see).
 - A sponsor can still ask the coach to work with a particular team (decision 28).
@@ -330,9 +335,8 @@ The coach gives the next scan a local copy of them.
 - **Each team sees its own record, through the coach,** and can correct it, under the same rules
   as its results (decision 27). Teams don't read each other's records, so the record can't become
   a comparison between teams.
-- **A named team's results reach leaders only with the team's agreement,** apart from the one
-  exception for a serious risk to customers or safety (decision 36; see
-  [What leaders see](#what-leaders-see)).
+- **A named team's results reach leaders only as [What leaders see](#what-leaders-see)
+  describes.**
 
 A record is a TOML file, one per team, that the scanner writes pre-filled alongside each report
 (decision 33). It holds what was observed, each finding's hypothesis and the Comprehension
@@ -436,9 +440,6 @@ No threshold here has yet been tested against real teams. Each is a starting val
 anyone can question it, and calibrated for each organization from the conversation records
 (decision 21). Before running Aints across an organization, validate it against a handful of teams
 you can talk to: nail it before you scale it.
-
-**A level is not a performance rating.** It describes where a coach's help fits, never a team's
-worth, and it's never used for performance reviews, budgets or headcount (decision 27).
 
 ---
 

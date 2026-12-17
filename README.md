@@ -58,16 +58,16 @@ Every team is learning; the levels describe where a coach's help fits, not a tea
 - **Teams, not individuals.** No per-developer tracking, no telemetry on laptops. Aints reads repositories only.
 - **Observe, interpret, discuss.** Observe only what teams and their tools declare; Aints never guesses at AI use from writing style. Label every interpretation as a hypothesis. Test hypotheses with the people involved, and change the model when they're wrong. ([More](VISION.md#observe-interpret-discuss))
 - **One builder is fine; one owner isn't.** However many agents a team runs, every part of the system needs more than one human who understands it.
-- **Transparent both ways.** Every team is assessed, and the method is open. Each team sees its own results first and can challenge them. No team is showcased to others without its agreement.
-- **Leaders see what they can act on.** System findings and aggregates. A pattern is reported to leaders only when enough teams show it that no single team can be identified. Each team decides what of its own results leaders see: the coach brings a named result to leaders only with the team's agreement, and teams that are struggling are never named. Leaders see how many teams chose to share, never which. One exception is stated before the engagement starts: where a team's results show a serious risk to customers or safety, the coach raises that risk with leaders, naming the team. The coach goes to the team first and tells them what will be raised and why, and raises the risk, not the team's whole results.
-- **Access comes with the engagement.** The sponsor grants read access to every repository in scope before assessment begins.
-- **Levels start conversations.** They are never used for performance reviews, budgets or headcount, and that is agreed with leaders before any assessment begins.
+- **Transparent both ways.** Every team is assessed, the method is open, and each team sees its own results first ([the terms](METHODOLOGY.md#before-an-engagement-starts)).
+- **Leaders see what they can act on:** system findings and aggregates, and a team's own results only with its agreement, with one stated exception for a serious risk to customers or safety ([what leaders see](METHODOLOGY.md#what-leaders-see)).
+- **Access comes with the engagement.** The sponsor grants read access to every repository in scope before assessment begins ([the terms](METHODOLOGY.md#before-an-engagement-starts)).
+- **Levels start conversations.** They are never used for performance reviews, budgets or headcount ([the terms](METHODOLOGY.md#before-an-engagement-starts)).
 - **Nail it before you scale it.** Validate against a handful of teams you can talk to before running it across an organization.
 
 ## What Aints is not
 
-- Not surveillance or performance management
-- Not a dashboard for stack-ranking teams
+- Not surveillance or performance management ([the terms](METHODOLOGY.md#before-an-engagement-starts))
+- Not a dashboard for stack-ranking teams ([the terms](METHODOLOGY.md#before-an-engagement-starts))
 - Not a complete picture: much agentic work happens outside the repo
 - Not a substitute for outcome measures such as delivery performance, quality and satisfaction
 
