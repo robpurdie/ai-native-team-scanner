@@ -425,7 +425,7 @@ scoring:
 - Report shows both individual repos AND team rollups
 
 **Why this matters**:
-- Most teams own multiple repos
+- Teams can own multiple repos
 - A team isn't "AI-native" if only one of their repos shows the pattern
 - Need organizational knowledge to map repos → teams correctly
 
