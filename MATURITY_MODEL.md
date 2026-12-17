@@ -21,8 +21,8 @@ Four rules shape how a team is described:
   the three dimensions, with observations, hypotheses and questions (decision 36). AI amplifies
   whatever it lands on, so strong delegation on weak engineering, or on changes nobody
   understands, is a red flag, not a strength. Strong engineering can't make up for weak
-  comprehension, so weak Comprehension is the report's most prominent risk flag, and
-  Comprehension is never presented as a footnote to the other two dimensions.
+  comprehension, so weak Comprehension is the report's most prominent risk flag (for example,
+  strong delegation with weak comprehension), and Comprehension is never presented as a footnote to the other two dimensions.
 - **Comprehension is set only in conversation.** The scanner never sets it. Its signals raise
   questions, and Comprehension stays unknown until the conversation with the team.
 - **Missing AI signals mean unknown, not low.** Aints doesn't score a team on which tool it uses.
@@ -140,9 +140,8 @@ rest on one person.**
 - **Comprehension:** more than one person on the team understands every layer, implementation
   included. Confirmed in conversation
 - **Where a coach's help fits:** helping the team share its practices with others, if it wants
-  to. No team is showcased without its agreement, and a practice is put forward for other teams
-  to learn from only once Comprehension has been set in conversation and isn't Exploring
-  (decision 37).
+  to, once its Comprehension has been set in conversation and isn't Exploring (decision 37; see
+  the engagement's terms in [METHODOLOGY.md](METHODOLOGY.md#before-an-engagement-starts)).
 
 ## How a Level Is Determined
 
@@ -196,11 +195,14 @@ minutes, not hours, to write.
 
 ## Time and Trend
 
-- **Window:** 90 days, recomputed monthly
+- **Window:** 90 days, recomputed monthly, so a change shows up within a month or two, rather
+  than waiting for two full 90-day windows as v3 did (decision 20)
 - **Trend:** each dimension's direction over recent windows (rising, steady or falling) is
   shown alongside its level. Comprehension's trend comes only from conversation records, since
   the scan never sets it; without a record from both windows, it's unknown. This follows from
   decisions 20 and 36.
+
+A trend describes one team's own direction; it's never used to compare teams.
 
 Trajectory often says more than a snapshot, and it's one input into where a coach starts.
 The rule for starting is the greatest value for the least effort, whichever team or system
