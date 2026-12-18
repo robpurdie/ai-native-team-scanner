@@ -2,9 +2,11 @@
 
 **Aints is a coaching tool that scans GitHub repos for signals of AI-native team behavior by assessing team-level delegation patterns, engineering discipline and comprehension.**
 
+Aints is about Doing the Work Right: delivering quickly and with control, and continuing to understand and own what is delivered. It leads with comprehension, assessing a team's understanding of what it ships in its own right rather than inferring it from speed and stability ([what an engagement is for](METHODOLOGY.md#before-an-engagement-starts)).
+
 Aints helps a coach in a large organization read the system through the work of its teams, and decide where to focus their coaching. In our experience, people commit to greatness once they've seen it. Aints is designed to shine a spotlight on the teams that are already showing what good looks like with AI: delegating work to agents, building their engineering discipline into their tooling, and still understanding and owning what they ship. Those teams can be helped to become great, and then help others do the same.
 
-> **Status:** v4 is in progress. The thinking in these docs has been revised for how teams work with AI agents in late 2026. The main scanner still implements the v3 signals. A v4 preview runs alongside it: it groups work by team, separates people from bots, checks there's enough data, counts declared AI involvement, and reports a provisional level on each of AI Delegation & Governance and Engineering Practices, with no overall level, from the counting signals built so far (signal 2, verification of agent work; signal 4, agent configuration maintained; signal 5a, CI ran on merged PRs; signal 6, changes arrive with tests). It shows Comprehension beside the other two dimensions, always as to be confirmed in conversation, with one Comprehension finding per team; signal 8, ownership spread, and signal 10, review depth relative to size, raise Comprehension questions and count toward no level. See [What's changing in v4](#whats-changing-in-v4).
+> **Status:** v4 is in progress. The main scanner still runs v3; a v4 preview runs alongside it and reports each team as a profile, with no overall level. [What's changing in v4](#whats-changing-in-v4) says what's built.
 
 ## What we mean by AI-native
 
@@ -12,11 +14,7 @@ Aints helps a coach in a large organization read the system through the work of 
 
 ## Why this exists
 
-Nearly every software team now uses AI ([DORA 2025](https://services.google.com/fh/files/misc/2025_state_of_ai_assisted_software_development.pdf); [DX](https://www.atlassian.com/blog/ai-at-work/measuring-and-orchestrating-ai-across-the-full-engineering-lifecycle), a vendor of developer-productivity measurement, reported on Atlassian's blog). Using it no longer tells teams apart. We believe *how* they use it does: how work is delegated to agents, whether discipline is enforced by tooling or left to good intentions, and whether the team still understands the system it is shipping.
-
-We believe engineers have a responsibility to share better ways of working with each other. But one coach can't work with hundreds of teams at once, and can't observe them all to decide where to start. Aints reads the evidence teams leave in their GitHub repositories and suggests where a coach's time will do the most good for the whole organization: sometimes with a team whose practices, once strengthened, can spread to others; often, we assume, with something in the system that holds every team back.
-
-The conversation is the point. **Aints informs the coach's decision; it doesn't make it. It suggests where to look, and talking with the teams settles where to start.**
+Nearly every software team now uses AI ([DORA 2025](https://services.google.com/fh/files/misc/2025_state_of_ai_assisted_software_development.pdf)), so using it no longer tells teams apart; we believe *how* they use it does. And one coach can't observe hundreds of teams to see where to start. [VISION.md](VISION.md#the-problem) makes the case, with the figures.
 
 ## What it looks at
 
@@ -24,16 +22,13 @@ Aints assesses each team on three dimensions: **AI Delegation & Governance** (ho
 
 There is **no overall level**: each team is reported as a profile, a level on each dimension, and weak Comprehension is the report's most prominent risk flag ([how a level is set](MATURITY_MODEL.md#how-a-level-is-determined)).
 
-Where Aints sees no declared AI involvement, it reports delegation as **unknown**, not low. A team working with agents in their editors may leave few traces, and which agents a team can use can be decided for it. Delegation then shows as unknown in the team's profile, and the gap is raised in the conversation.
+Where Aints sees no declared AI involvement, it reports delegation as **unknown**, not low ([when Aints can't see something](METHODOLOGY.md#when-aints-cant-see-something)).
 
 Comprehension is **set only in conversation**. It looks at three layers, intent, behavior and implementation, and only people's understanding counts. A repository can't show understanding, only the conditions for it and the warning signs that it's missing, so the scanner's signals raise questions and never set a Comprehension level ([more](MATURITY_MODEL.md#comprehension)).
 
 ## Two kinds of findings
 
-Whatever Aints finds is shaped by the system people work in: tools, admin settings, policies, how work is organized. So it reports two kinds of findings:
-
-- **System findings:** patterns common across teams. If no team can use an agent capability because an admin setting is off, every merge needs a central group's approval, repositories are private by default whether they need to be or not, or teams with no dependencies follow another team's monthly release window, that's the system, not the teams. Where decisions sit is one of the most important things Aints can show. These go to whoever can change the system.
-- **Team findings:** differences between teams working under the same constraints. Those differences are practice that can be learned and shared. These go to the coach.
+Aints reports **system findings**, patterns common across teams, to whoever can change the system, and **team findings**, differences between teams under the same constraints, to the coach ([why](VISION.md#reading-the-system-through-the-work-of-its-teams); [how they're reported](METHODOLOGY.md#system-findings-and-team-findings)).
 
 Aints groups work by owning team, using declared ownership (CODEOWNERS files and GitHub team membership), not by repository. In large organizations one repo rarely equals one team.
 
@@ -61,24 +56,9 @@ Each team gets a level on each dimension, **Exploring**, **Practicing** or **Sha
 
 ## How this repo measures up
 
-Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice what Aints assesses"). So here is this repository, assessed honestly against its own [Maturity Model](MATURITY_MODEL.md). This is a self-assessment as of December 2026, not scanner output: the scanner still implements v3.
-
-| Practice | Status | Notes |
-|----------|--------|-------|
-| Discipline built into tooling | Met | `main` is protected: changes need a PR, passing CI and an approval from someone other than whoever pushed last. Pre-commit and pre-push hooks run the same checks as CI (`scripts/check.sh`). On weakened tests the pre-push hook only warns, and CI blocks until a human approves. |
-| Agents can't silently weaken tests | Met, with known gaps | CI blocks deleted or skipped tests, removed assertions, lowered thresholds and coverage drops. A human must approve exceptions with a PR label, and CI fails unless a human, not the agent account or a bot, applied it most recently. Gaps: the owner can bypass the rules, agent work started outside `scripts/agent.sh` goes up as the owner, and the check counts assertions without reading them, so a loosened assertion or one that can't fail passes unflagged. It's caught only if the PR says so or a reviewer reads the test diff, and the owner reviews behavior, not code (#56). See [DEVELOPMENT.md](DEVELOPMENT.md#protecting-tests). |
-| Agent output reviewed | Met from #24 on | From PR #24 on, agent PRs are authored by the agent's own account (`agent-robpurdie`) and approved by the owner before merging, and the "Protect main" ruleset requires that approval. Earlier agent work went up under the owner's identity, so by its own [signals](SIGNALS.md#1-human-review-of-agent-work) Aints can't tell it from human work: unknown. Gaps: the owner can bypass the ruleset, and agent work started outside `scripts/agent.sh` still goes up as the owner. The owner's approval reviews what a change does, not its code: see the next row. |
-| Comprehension | Practicing by its own model, not confirmed | By layer: **intent** is written down ([DECISIONS.md](DECISIONS.md), [AGENTS.md](AGENTS.md)) and understood by the owner, who directs and approves every change. **Behavior** is understood by the owner, who reviews what each change does, when it fails and what the tests prove. **Implementation** isn't understood by any person: the agent writes the code, and no human reads it. No second person understands any layer. By [decision 34](DECISIONS.md), that's Practicing: whoever directed and approved each change understands its intent and behavior. It's still not confirmed, because Comprehension is set only in conversation and this repo can't hold one with itself ([decision 33](DECISIONS.md)), and the scan still shows Comprehension as unknown. The remedy is a second human who reads code. |
-| Small, reviewable changes | Met | Trunk-based development with short-lived branches. |
-| Context kept current | Met | [AGENTS.md](AGENTS.md) is the working agreement for every agent; [DECISIONS.md](DECISIONS.md) records what was decided and why. |
-| Declared AI involvement | Met | Commits carry co-author trailers naming the agent. From #24 on, agent PRs are also authored by the agent's own account. |
-| Agent configuration enforced, not just written | Partly met | For Claude Code only: [`.claude/settings.json`](.claude/settings.json) makes it ask before editing tests, CI, scripts, `pyproject.toml` or the pre-commit hooks, keeps it from reading `.env`, and keeps links to AI tools out of its commits and PRs. The ask rule is tested and holds in default and Auto modes. A test fails CI if the rules are removed. Other agents still follow AGENTS.md as written rules only. The rules cover Claude Code's file tools, not shell commands it runs: Auto mode's own classifier has caught two shell writes to test files, but it isn't on in every session, so CI and the human-applied label remain the gate. We didn't add a hook to inspect shell commands, because a heuristic would prompt on every `pytest tests/` and give false comfort. |
-| Every interpretation labeled as a hypothesis | Met | Every signal in [SIGNALS.md](SIGNALS.md) is labeled as a hypothesis, with what would prove it wrong, and [METHODOLOGY.md](METHODOLOGY.md) treats every level as provisional until the conversation. |
-| More than one human owns each area | Not met | Now a Comprehension question (signal 8), not a condition. This is a solo project, so the bus factor is one. That can't be fixed alone, and it's the clearest example of "one builder is fine; one owner isn't." For the same reason there's no CODEOWNERS file: naming one owner for tests and CI adds no second approval. |
-| Intent written down | Partly met | [DECISIONS.md](DECISIONS.md) records the reasoning behind v4, but most PRs so far haven't been linked to an issue. |
-| Adapting as tools change | Partly met | A monthly review of these docs against new developments is scheduled from January 2027, but it hasn't run yet. It runs from the owner's account, so the bus-factor note below applies. See [DEVELOPMENT.md](DEVELOPMENT.md#keeping-aints-thinking-current). |
-
 **By its own model, this repo is Practicing on all three dimensions, and its Comprehension is not confirmed.** Its discipline is largely built into tooling, and agent configuration is enforced only for Claude Code. By layer: the owner directs and approves every change and understands its intent and behavior, and from #24 on, every agent PR carries the owner's recorded approval. No second person understands any layer, and no person understands the implementation. By [decision 34](DECISIONS.md), that's Practicing on Comprehension. It's still not confirmed: Comprehension is set only in conversation, which this repo can't hold with itself ([decision 33](DECISIONS.md)), so the scan still shows it as unknown. Changing that takes a second human, one who reads code.
+
+The full assessment, practice by practice, is in [SELF_ASSESSMENT.md](SELF_ASSESSMENT.md).
 
 ## What's changing in v4
 
@@ -112,17 +92,12 @@ Aints should practice what it assesses ([DECISIONS.md](DECISIONS.md), "Practice 
 
 The full reasoning is in [VISION.md](VISION.md).
 
-## Documentation
+## Where to read next
 
-- **[Vision](VISION.md):** why this matters and what Aints believes
-- **[Decisions](DECISIONS.md):** what was decided for v4, why, and what was rejected
-- **[Maturity Model](MATURITY_MODEL.md):** the dimensions, the comprehension layers, the levels and how a level is determined
-- **[Signals](SIGNALS.md):** what Aints looks for, what it might mean, and what would prove it wrong
-- **[Methodology](METHODOLOGY.md):** how signals become a level, what happens when Aints can't see something, and where conversation records live
-- **[Report Design](REPORT_DESIGN.md):** the report's specification, with a sample
-- **[Development](DEVELOPMENT.md):** how to work on the code: setup, workflow, testing, CI and protecting tests
-- **[Agents](AGENTS.md):** the working agreement for AI agents on this repo
-- **[Changelog](CHANGELOG.md):** what changed in each release
+- **Deciding whether to look further:** this page, then [Vision](VISION.md) for the argument, then [Report Design](REPORT_DESIGN.md) for a sample report, then [How this repo measures up](SELF_ASSESSMENT.md), to see Aints held to its own model.
+- **A coach:** the [Maturity Model](MATURITY_MODEL.md) for the dimensions and levels, then [Methodology](METHODOLOGY.md) for how an engagement runs, then [Signals](SIGNALS.md) for what each signal means and what would prove it wrong, then [Report Design](REPORT_DESIGN.md) for the report you'll take into the conversation.
+- **Checking the thinking:** [Vision](VISION.md), then the [Maturity Model](MATURITY_MODEL.md) and [Signals](SIGNALS.md), then [Decisions](DECISIONS.md) for what was decided, why, and what was rejected. [How this repo measures up](SELF_ASSESSMENT.md) holds this repo to its own model.
+- **Working on the code:** [Development](DEVELOPMENT.md), and [Agents](AGENTS.md) for the working agreement agents follow. The [Changelog](CHANGELOG.md) has the release history.
 
 ## Running the scanner (v3)
 
@@ -144,7 +119,7 @@ See [QUICKSTART.md](QUICKSTART.md) for details.
 
 ## Running the v4 preview
 
-The v4 preview runs alongside v3. Its report, laid out in [REPORT_DESIGN.md](REPORT_DESIGN.md), opens with each team's profile at a glance, a provisional level on each dimension with no overall level, and where to start the conversation: Comprehension first, then one thing to explore, then one practice that's working. Each finding follows, under "Questions to explore" or "What's working", and how the scan counted, grouped and matched files comes last, folded away. The levels rest on the counting signals built so far, and the report says how many: "This version checks N of the 9 signals that count toward a level". Comprehension appears beside the other two dimensions, always as to be confirmed in conversation, never as a level. While any counting signal isn't built, the highest level shown is Practicing, so no level can be Sharing yet. As more are built, a level may go down, or rise from Practicing to Sharing. A dimension held at Practicing only because some of its signals aren't checked yet is marked 🚧.
+The v4 preview runs alongside v3, and its report, laid out in [REPORT_DESIGN.md](REPORT_DESIGN.md), opens with each team's profile at a glance and where to start the conversation; while any signal that counts toward a level isn't built, no level can be Sharing yet. As more are built, a level may go down, or rise from Practicing to Sharing.
 
 ```bash
 export GITHUB_TOKEN=your_token_here   # or GH_TOKEN; v4 never reads .env
@@ -155,7 +130,7 @@ python3 -m scanner.v4 owner/repo --config aints.toml --report results/v4-next.md
   --record path/to/your-private-records/
 ```
 
-With `--report`, the scan also writes a pre-filled conversation record for each team, one TOML file per team in a folder named after the report (`results/v4-records/` for `results/v4.md`). After the conversation, the coach fills in each finding's outcome, the Comprehension questions and whether the level is confirmed or changed ([METHODOLOGY.md](METHODOLOGY.md#closing-the-loop-the-conversation-record)). Records are about real teams, so keep them in your organization's private repository, never in this one. The scan won't overwrite a record that's been filled in, or that holds anything it didn't write, such as a coach's own comments or notes. Give the next scan `--record <folder>` to show what each conversation recorded beside its finding; records don't change levels or set Comprehension yet. Give it your copy from the private repository, not the folder the new report's records go to: the scan stops if the two are the same, and it stops on any record it can't use, naming the file and the problem.
+With `--report`, the scan also writes a pre-filled conversation record for each team, and `--record` shows the next scan what each conversation recorded ([how records work](METHODOLOGY.md#closing-the-loop-the-conversation-record)).
 
 `aints.toml` lists the accounts that aren't people: `agent_accounts` (agents work under them, so their PRs count as agent-involved) and `machine_accounts` (other automation). It can also add `test_patterns`: gitignore-style patterns for test files the built-in ones miss, which signal 6 uses; and `agent_config_patterns`: paths of agent instructions and settings the built-in ones miss, which signal 4 uses. The report lists every pattern it looked for. This repository's own [aints.toml](aints.toml) lists its agent account.
 

@@ -79,6 +79,8 @@ A proposal that reopens a rejected option in DECISIONS.md must bring new evidenc
   outside `scripts/agent.sh` goes up as the owner. See DEVELOPMENT.md, "Protecting Tests"
 - **Never approve a PR.** Approving is a human's job, even when the agent account is
   technically able to
+- Before saying who authored a PR or pushed a commit, check with
+  `gh pr view N --json author,commits`; don't infer it from local settings.
 - Start agent sessions with `scripts/agent.sh`, so the work goes up under the agent's account
 - For Claude Code, `.claude/settings.json` enforces some of these rules: it must ask before
   editing tests, CI, scripts, `pyproject.toml`, `.env.agent`, `.claude/` or
@@ -110,11 +112,11 @@ Each document has one job (agreed in #76):
 | DECISIONS | The record of reasoning: what was decided, why, and what was rejected | Anyone asking "why is it like this?" |
 | AGENTS | The working agreement for agents on this repo | Agents |
 | DEVELOPMENT | How to work on the code: setup, workflow, testing, CI, protecting tests | A contributor |
+| SELF_ASSESSMENT | How this repo measures up against its own model | Anyone checking whether Aints practices what it assesses |
 | CHANGELOG | The release history: what changed in each version | Anyone tracking what changed |
 | ARCHITECTURE, QUICKSTART | v3 only | Kept as history |
 
-Moves under way in #76: "How this repo measures up" is leaving the README for its own file,
-and ARCHITECTURE and QUICKSTART are moving to `docs/v3/`.
+Move under way in #76: ARCHITECTURE and QUICKSTART are moving to `docs/v3/`.
 
 **The rule:** each idea is stated in full in one place, its home. Elsewhere it gets a sentence
 at most, with a link to the home. When a change touches an idea, change it at its home, and
