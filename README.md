@@ -2,7 +2,7 @@
 
 **Aints is a coaching tool that scans GitHub repos for signals of AI-native team behavior by assessing team-level delegation patterns, engineering discipline and comprehension.**
 
-Aints is about Doing the Work Right: delivering quickly and with control, and continuing to understand and own what is delivered. It leads with comprehension, assessing a team's understanding of what it ships in its own right rather than inferring it from speed and stability ([what an engagement is for](METHODOLOGY.md#before-an-engagement-starts)).
+Aints is about Doing the Work Right: delivering quickly and with control, and continuing to understand and own what is delivered. It leads with comprehension, assessing a team's understanding of what it ships in its own right rather than inferring it from speed and stability ([what an engagement is for](VISION.md#what-an-engagement-is-for-doing-the-work-right)).
 
 Aints helps a coach in a large organization read the system through the work of its teams, and decide where to focus their coaching. In our experience, people commit to greatness once they've seen it. Aints is designed to shine a spotlight on the teams that are already showing what good looks like with AI: delegating work to agents, building their engineering discipline into their tooling, and still understanding and owning what they ship. Those teams can be helped to become great, and then help others do the same.
 
@@ -45,7 +45,7 @@ Each team gets a level on each dimension, **Exploring**, **Practicing** or **Sha
 - **Leaders see what they can act on:** system findings and aggregates, and a team's own results only with its agreement, with one stated exception for a serious risk to customers or safety ([what leaders see](METHODOLOGY.md#what-leaders-see)).
 - **Access comes with the engagement.** The sponsor grants read access to every repository in scope before assessment begins ([the terms](METHODOLOGY.md#before-an-engagement-starts)).
 - **Levels start conversations.** They are never used for performance reviews, budgets or headcount ([the terms](METHODOLOGY.md#before-an-engagement-starts)).
-- **Nail it before you scale it.** Validate against a handful of teams you can talk to before running it across an organization.
+- **Nail it before you scale it.** Validate against a handful of teams you can talk to before running it across an organization. ([More](VISION.md#purpose))
 
 ## What Aints is not
 
