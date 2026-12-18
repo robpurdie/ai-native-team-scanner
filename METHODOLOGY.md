@@ -15,8 +15,9 @@ and the model itself, can learn from it. The levels are described in the
 Aints **observes** only what teams and their tools declare. It never guesses at AI use from
 writing style. It then **interprets** what it sees, openly: every interpretation is labeled as a
 hypothesis, with the evidence for it and what would prove it wrong. Finally, the coach
-**discusses** those hypotheses with the team, starting from what was observed, and the model
-changes when it's wrong (decision 22).
+**discusses** those hypotheses with the team. The coach shares the observation first and asks what
+the team makes of it ("most of your PRs merge within minutes of opening; what's going on there?")
+before offering a hypothesis, and the model changes when it's wrong (decision 22).
 
 So everything the scanner reports is provisional, including each level. A level becomes
 confirmed, or changes, only after the conversation with the team (decision 23).
@@ -26,7 +27,8 @@ confirmed, or changes, only after the conversation with the team (decision 23).
 Aints is about Doing the Work Right: delivering quickly and with control, recovering when the
 unexpected happens, and continuing to understand and own what is delivered. Whether the
 organization is doing the right work, maximizing the flow of value to its customers, is a separate
-question that Aints doesn't answer (decision 35).
+question that Aints doesn't answer (decision 35;
+[why](VISION.md#what-an-engagement-is-for-doing-the-work-right)).
 
 **The expected return is stated first.** An engagement that uses Aints states its expected return
 before it starts. We believe the return is some combination of:
@@ -139,8 +141,9 @@ Comprehension questions.
 
 Anything Aints can't see with the access it has is reported as **unknown**, never as absent
 (decision 10). A team isn't marked down for which AI tool it uses, or for what the scanner's
-access doesn't reach (decision 9). [SIGNALS.md](SIGNALS.md#what-read-access-cant-see) lists what
-read access can't see.
+access doesn't reach (decision 9): teams working with agents in their editors leave few traces,
+and which agents a team can use can be decided for it.
+[SIGNALS.md](SIGNALS.md#what-read-access-cant-see) lists what read access can't see.
 
 | Situation | What happens |
 |---|---|
@@ -410,9 +413,9 @@ These terms are part of the engagement agreement (see
 
 ## Limitations
 
-- **A GitHub-only view.** Work done elsewhere, such as in ticketing systems, wikis, design tools or
-  editors, isn't visible unless it's linked from GitHub. Aints is strongest for teams that build
-  software in GitHub, and it's never a complete picture.
+- **A GitHub-only view.** Work done elsewhere, such as in agent sessions, chat threads, ticketing
+  systems, wikis, design tools or editors, isn't visible unless it's linked from GitHub. Aints is
+  strongest for teams that build software in GitHub, and it's never a complete picture.
 - **Declared involvement only.** Aints sees AI involvement only where the team or its tools declare
   it. Where it sees none, delegation is reported as unknown, not low (decision 9), and the gap is
   raised in conversation.
@@ -432,8 +435,8 @@ This repository is assessed against its own model in
 
 No threshold here has yet been tested against real teams. Each is a starting value, published so
 anyone can question it, and calibrated for each organization from the conversation records
-(decision 21). Before running Aints across an organization, validate it against a handful of teams
-you can talk to: nail it before you scale it.
+(decision 21). Validate Aints against a handful of teams before running it across an organization
+([nail it before you scale it](VISION.md#purpose)).
 
 ---
 
