@@ -18,8 +18,8 @@ teams, and decide where to focus their coaching. See README.md and VISION.md.
 - **The docs describe v4; the v4 preview builds part of it.** README.md, VISION.md,
   DECISIONS.md, MATURITY_MODEL.md, SIGNALS.md, METHODOLOGY.md and REPORT_DESIGN.md are v4.
   The v4 preview (`python -m scanner.v4`) is built and tested, and the README's "What's
-  changing in v4" table says which parts. The main scanner, QUICKSTART.md and ARCHITECTURE.md
-  still reflect v3.
+  changing in v4" table says which parts. The main scanner, docs/v3/QUICKSTART.md and
+  docs/v3/ARCHITECTURE.md still reflect v3.
 - **v4 is being built alongside v3** in `src/scanner/v4/` (`python -m scanner.v4`), one small
   issue at a time under #14. Don't change or delete v3 code or tests while doing it. v4
   thresholds live only in `src/scanner/v4/thresholds.py`.
@@ -114,9 +114,7 @@ Each document has one job (agreed in #76):
 | DEVELOPMENT | How to work on the code: setup, workflow, testing, CI, protecting tests | A contributor |
 | SELF_ASSESSMENT | How this repo measures up against its own model | Anyone checking whether Aints practices what it assesses |
 | CHANGELOG | The release history: what changed in each version | Anyone tracking what changed |
-| ARCHITECTURE, QUICKSTART | v3 only | Kept as history |
-
-Move under way in #76: ARCHITECTURE and QUICKSTART are moving to `docs/v3/`.
+| docs/v3/ARCHITECTURE, docs/v3/QUICKSTART | v3 only | Kept as history |
 
 **The rule:** each idea is stated in full in one place, its home. Elsewhere it gets a sentence
 at most, with a link to the home. When a change touches an idea, change it at its home, and
