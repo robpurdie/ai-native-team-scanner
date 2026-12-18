@@ -41,7 +41,8 @@ DECISIONS.md is the source of truth. The ones most often relevant when writing c
   Comprehension level. Its signals raise questions about who understands each layer (intent,
   behavior, implementation); they don't answer them. Only people's understanding counts, and
   the layers set the level as decision 34 describes.
-- **Teams, not repositories:** group work by CODEOWNERS and GitHub team membership.
+- **Teams are groups of people** (decision 38): from a roster, then GitHub team membership, else
+  the whole repository. CODEOWNERS shows who looks after code, not who is on a team.
 - **Bot accounts are not human contributors.**
 - **A minimum number of PRs per team, not contributors:** a human working with agents is a
   legitimate team; PR volume signals enough data to assess, contributor count does not. (The

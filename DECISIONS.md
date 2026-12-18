@@ -355,9 +355,17 @@ claim. The decision is unchanged, and its text below stands as written.*
 **Why:** Agents now write well-formed conventional commits and generate test files freely, so both measures stopped meaning what v3 assumed. Agentic work flows through PRs and squash merges. v3 counted bot accounts as human contributors with no AI use.
 
 ### 17. Teams, not repositories
+*Refined by decision 38: a team is a group of people; CODEOWNERS shows who looks after which
+code, not who is on a team.*
+
 **Decision:** Work is grouped by declared ownership (CODEOWNERS files, GitHub team membership), not by repository.
 **Why:** In large organizations one repo can hold dozens of teams, and one team can own many repos. Stale or missing ownership is itself a finding.
 **Rejected:** One repo equals one team (v3).
+
+### 38. What a team is
+**Decision:** A team is a group of people. Aints gets teams, in order of preference, from a roster the organization provides; from GitHub team membership where it can be read; and otherwise reports on the repository as a whole. Work is attributed to a team through the person who authored it or, for agent work, the person who directed or approved it. Aints infers teams only by combining what the organization has declared, never from patterns of behavior. Every report states which source it used. Individuals are used only to attribute work to teams; no figure is reported per person.
+**Why:** A team is the unit a coach works with, and it is made of people, not code areas. Ownership files describe review routing, which often doesn't match how people work together (one team across many areas, many owners on one area). Reporting the whole repository is more honest than inventing teams.
+**Rejected:** Owner combinations in CODEOWNERS as teams (the v4 preview behavior); grouping people by who works with whom.
 
 ### 18. A minimum number of PRs per team
 **Decision:** A team needs a minimum number of PRs in the window before Aints assesses it. Contributor count isn't used.
