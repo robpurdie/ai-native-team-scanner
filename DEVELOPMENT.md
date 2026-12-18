@@ -423,7 +423,7 @@ runs from the owner's Claude account, not from this repo.
 - **Who acts on it:** it reports proposed changes to the owner, who decides. The review
   changes nothing on GitHub itself; approved changes go through the normal PR process.
 - **Known gap:** if the owner's account or the schedule changes, the review stops. The
-  bus-factor note in the [README](README.md#how-this-repo-measures-up) applies here too.
+  bus-factor note in [SELF_ASSESSMENT.md](SELF_ASSESSMENT.md) applies here too.
 
 ---
 
@@ -448,6 +448,7 @@ ai-native-team-scanner/
 ├── AGENTS.md                   # Working agreement for AI agents
 ├── CLAUDE.md                   # Points Claude Code to AGENTS.md
 ├── README.md                   # Overview
+├── SELF_ASSESSMENT.md          # This repo assessed against its own model
 ├── VISION.md                   # Why, and what Aints believes
 ├── DECISIONS.md                # v4 decisions, reasons and rejected options
 ├── MATURITY_MODEL.md           # Levels and dimensions (v4)
