@@ -75,7 +75,7 @@ The last of these matters most for AI. If agents help a team produce changes sev
 
 Patterns like these should be visible in repositories: repository visibility, deployment cadence, and quiet periods that line up with someone else's calendar. Aints reports them as system findings. Why a team follows a constraint that doesn't apply to it is a question for the conversation, not an assumption: start with the observation ("you deploy monthly, but nothing you own depends on the shared release; what's the thinking there?") and listen.
 
-A repository is not a team. In large organizations one repo can hold dozens of teams, and one team can own many repos. Aints groups work by declared ownership (CODEOWNERS files and GitHub team membership). Where ownership is stale or missing, that's a finding too.
+A repository is not a team, so Aints groups work by declared ownership ([how teams are found](SIGNALS.md#team-grouping)).
 
 ## What we believe
 

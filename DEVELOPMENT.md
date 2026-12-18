@@ -454,8 +454,9 @@ ai-native-team-scanner/
 ├── MATURITY_MODEL.md           # Levels and dimensions (v4)
 ├── SIGNALS.md                  # Signals, hypotheses and thresholds (v4)
 ├── METHODOLOGY.md              # How signals become a level (v4)
-├── ARCHITECTURE.md             # Code architecture (v3)
-├── QUICKSTART.md               # Getting started
+├── docs/v3/                    # v3 docs, kept as history
+│   ├── ARCHITECTURE.md         # Code architecture (v3)
+│   └── QUICKSTART.md           # Getting started
 ├── DEVELOPMENT.md              # This file
 ├── CHANGELOG.md                # Version history
 ├── pyproject.toml              # Project config
