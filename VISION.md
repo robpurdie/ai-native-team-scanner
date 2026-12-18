@@ -4,7 +4,7 @@
 
 Aints is a coaching tool. It helps a coach in a large organization read the system through the work of its teams, and decide where to focus their coaching.
 
-We believe engineers have a responsibility to share better ways of working with each other. In our experience, people commit to greatness once they've seen it, so Aints is designed to shine a spotlight on the teams that are already showing what good looks like. Those teams can be helped to become great, and then help others do the same. As Jonathan Smart puts it, "Nail it before you scale it."
+We believe engineers have a responsibility to share better ways of working with each other. In our experience, people commit to greatness once they've seen it, so Aints is designed to shine a spotlight on the teams that are already showing what good looks like. Those teams can be helped to become great, and then help others do the same. As Jonathan Smart puts it, "Nail it before you scale it." The same holds for Aints itself: before running it across an organization, validate it against a handful of teams you can talk to.
 
 ## What we mean by AI-native
 
@@ -27,14 +27,39 @@ AI tool adoption among software engineers is now close to universal. [DORA's 202
 
 A coach trying to help a whole organization improve has to start somewhere. Sometimes the greatest return comes from strengthening a team whose practices can spread to others. Often, we assume, it comes from changing something in the system that holds every team back. But one coach, or a small coaching team, can't observe hundreds of teams directly to tell which is which.
 
+## What an engagement is for: Doing the Work Right
+
+Aints is about Doing the Work Right: delivering quickly and with control, recovering when the unexpected happens, and continuing to understand and own what is delivered. It leads with comprehension: it treats a team's understanding of what it ships as a subject to assess in its own right, not something to infer from speed and stability. Whether the organization is doing the right work, maximizing the flow of value to its customers, is a separate question that Aints doesn't answer.
+
+### Speed and control, reported together
+
+We believe an engagement's return is some combination of better delivery, sustained comprehension, and systemic blockers found and acted on. Better delivery means speed and control reported together: higher throughput and shorter cycle time, with a lower change failure rate and a lower time to restore service. They're named together because of what the evidence so far suggests. DORA's 2024 research found that, as AI adoption rose, delivery stability fell ([DORA 2024](https://dora.dev/research/2024/dora-report/2024-dora-accelerate-state-of-devops-report.pdf)). Its 2025 research found AI adoption associated with higher throughput, while the association with instability remained ([DORA 2025](https://services.google.com/fh/files/misc/2025_state_of_ai_assisted_software_development.pdf)). Both are surveys, so they show association, not cause. So speed reported on its own, we reason, would hide the part that was getting worse.
+
+### Sustained comprehension is part of the return
+
+We believe a team can stay fast and stable for a while as its understanding erodes, and that the cost arrives later, as slower and riskier change and harder incidents. So keeping that understanding as the team delegates more to agents is part of what an engagement returns, not a side effect of better delivery. That belief is why comprehension is its own dimension ([why it matters most](#comprehension-matters-most-so-it-should-be-most-visible)).
+
+### What better delivery is worth
+
+For leaders who want the link from these measures to value made explicit, we reason that:
+
+- shorter cycle time gets work to customers, and learning back, sooner: if a capability is worth a certain amount per week, each week saved is worth that amount
+- a lower change failure rate frees capacity now spent on rework
+- a shorter time to restore service lowers what incidents cost
+- higher throughput explores more options for the same spend
+- we believe sustained comprehension protects how fast a team can deliver later, not just how fast it delivers now
+
+We also reason that comparing teams on delivery measures gives wrong answers, not just unwelcome ones: different codebases, risk profiles and dependencies make the same number mean different things.
+
+One caveat always goes with all of this: faster delivery of the wrong things just delivers the wrong things faster. Better delivery becomes value only when the organization is aiming at the right work.
+
+How an engagement states its expected return, sets a delivery baseline, and gets leaders' commitment to act on system findings is in [METHODOLOGY.md](METHODOLOGY.md#before-an-engagement-starts).
+
 ## Reading the system through the work of its teams
 
 Whatever Aints finds is shaped by the system people work in: tools, admin settings, policies, how work is organized. Following Deming, we assume most of what we see is the system.
 
-But not all of it. Within the same system, under the same constraints, some teams still work differently, and that difference is practice that can be learned and shared. So Aints reports two kinds of findings:
-
-- **System findings:** patterns common across teams, for whoever can change the system. Where decisions sit is among the most important: who must approve a merge, whether teams can change their own CI and agent configuration, and whether agent capabilities are controlled by teams or switched on and off centrally. Another is whether repositories are visible across the organization by default, or private by default. Some code has good reason to be restricted: sensitive data, security, regulation. But when everything is private whether it needs to be or not, the sensitive cases become a blanket reason, and sharing better ways of working gets harder for everyone.
-- **Team findings:** differences between teams under the same constraints, for the coach
+But not all of it. Within the same system, under the same constraints, some teams still work differently, and that difference is practice that can be learned and shared. So Aints reports **system findings**, patterns common across teams, to whoever can change the system, and **team findings**, differences between teams under the same constraints, to the coach ([how they're reported](METHODOLOGY.md#system-findings-and-team-findings); the system signals are in [SIGNALS.md](SIGNALS.md#system-signals)). Where decisions sit is among the most important system findings.
 
 This gives leaders something useful that isn't a ranking: what the system enables and what it blocks.
 
@@ -42,7 +67,7 @@ This gives leaders something useful that isn't a ranking: what the system enable
 
 One system pattern deserves special attention: a constraint that is genuine for some teams becomes the default for everyone. In our experience, it looks like this:
 
-- **Private by default.** Some repositories hold sensitive data and must be restricted. Over time, every repository becomes private, whether it needs to be or not.
+- **Private by default.** Some repositories hold sensitive data and must be restricted. Over time, every repository becomes private, whether it needs to be or not. The sensitive cases become a blanket reason, and sharing better ways of working gets harder for everyone.
 - **Change freezes.** Teams working on financial systems stop changes at quarter-end, for good reason. Teams with no financial systems adopt the same freeze.
 - **Release windows.** Teams whose changes touch large systems without automated end-to-end testing can only deploy in scheduled monthly windows. Teams with no such dependencies deploy on the same monthly schedule.
 
@@ -98,11 +123,13 @@ Aints reads the evidence teams leave in their GitHub repositories and assesses e
 
 ### Observe, interpret, discuss
 
-We have to make sense of what we find, and we have to discuss it, and what we think might be going on, with the people involved. Aints works in three steps, each with its own rule:
+We have to make sense of what we find, and we have to discuss it, and what we think might be going on, with the people involved. So Aints works in three steps, each with its own rule: it observes only what teams and their tools declare, labels every interpretation as a hypothesis, and tests the hypotheses with the people involved ([how](METHODOLOGY.md#the-method-observe-interpret-discuss)).
 
-1. **Observe:** only what teams and their tools declare, such as agent-authored PRs, issues assigned to agents, co-author trailers, AI tool names in commit subjects and committed configuration. Aints never guesses at AI use from writing style. It will miss some teams; it won't invent any. And when it sees no declared AI involvement, it reports delegation as unknown, not low: teams working with agents in their editors leave few traces, and which agents a team can use can be decided for it. Aints shouldn't score a team on which tool it uses.
-2. **Interpret:** every interpretation is labeled as a hypothesis, with the evidence for it and what would prove it wrong. A maturity model can't avoid interpretation; it can avoid hiding it. (v3 treated well-formed conventional commits as evidence of human review. The observation was accurate; the interpretation stopped being true once agents wrote the commits. Unlabeled, nobody questioned it.)
-3. **Discuss:** test the hypotheses with the people involved. Share the observation first and ask what they make of it ("most of your PRs merge within minutes of opening; what's going on there?") before offering a hypothesis. Often they explain it better than the hypothesis did. When they show a hypothesis is wrong, the model changes.
+Observing only what's declared means Aints never guesses at AI use from writing style. It will miss some teams; it won't invent any. When it sees no declared AI involvement, it reports delegation as unknown, not low, so no team is scored on which tool it uses ([when Aints can't see something](METHODOLOGY.md#when-aints-cant-see-something)).
+
+Labeling interpretations matters because a maturity model can't avoid interpretation; it can avoid hiding it. v3 treated well-formed conventional commits as evidence of human review. The observation was accurate; the interpretation stopped being true once agents wrote the commits. Unlabeled, nobody questioned it.
+
+Discussing matters because the people involved often explain what was observed better than the hypothesis did. When they show a hypothesis is wrong, the model changes.
 
 This is inspect and adapt, applied to Aints itself.
 
@@ -112,7 +139,7 @@ A 90-day window, recomputed monthly, shows which way each team is heading ([time
 
 ## What a repository can and can't tell you
 
-A repository shows what a team's way of working leaves behind. It doesn't show everything: much agentic work happens in agent sessions, chat threads and tickets, and comprehension lives in people's heads, not in code.
+A repository shows what a team's way of working leaves behind. It doesn't show everything: comprehension lives in people's heads, not in code, and much of the work happens where Aints can't see it ([limitations](METHODOLOGY.md#limitations)).
 
 So **Aints informs the coach's decision; it doesn't make it. It suggests where to look, and talking with the teams settles where to start.** The conversation is part of the method, not a footnote to it.
 
