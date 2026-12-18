@@ -1,7 +1,7 @@
 """Guard the committed Claude Code settings that enforce parts of AGENTS.md.
 
 These tests fail if the rules are removed or weakened, so the enforcement can't
-disappear silently. See README.md, "How this repo measures up".
+disappear silently. See SELF_ASSESSMENT.md.
 """
 
 import json

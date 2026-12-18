@@ -355,6 +355,15 @@ example when a signal crosses a threshold it hadn't crossed when the finding was
 rule is a starting hypothesis too. Unknowns answered in conversation are recorded the same way;
 that's how a provisional Sharing becomes confirmed.
 
+**In the v4 preview.** With `--report`, the scan writes the record for each team, one TOML file
+per team in a folder named after the report (`results/v4-records/` for `results/v4.md`). The
+scan won't overwrite a record that's been filled in, or that holds anything it didn't write,
+such as a coach's own comments or notes. Give the next scan `--record <folder>` to show what
+each conversation recorded beside its finding; records don't change levels or set
+Comprehension yet. Give it your copy from the private repository, not the folder the new
+report's records go to: the scan stops if the two are the same, and it stops on any record it
+can't use, naming the file and the problem.
+
 ### Calibrating the model
 
 Across teams, the records calibrate Aints itself. When a signal's hypothesis is disproved again and
@@ -416,9 +425,8 @@ These terms are part of the engagement agreement (see
   knows about. New tools are added as their conventions settle; until then, their work is unknown,
   not absent.
 
-This repository is assessed against its own model in the README's
-[How this repo measures up](README.md#how-this-repo-measures-up), including what Aints can't see
-in it.
+This repository is assessed against its own model in
+[How this repo measures up](SELF_ASSESSMENT.md), including what Aints can't see in it.
 
 ## Thresholds are hypotheses
 

@@ -138,6 +138,7 @@ DOCS = (
     "MATURITY_MODEL.md",
     "REPORT_DESIGN.md",
     "README.md",
+    "SELF_ASSESSMENT.md",
     "AGENTS.md",
     "SIGNALS.md",
     "VISION.md",
