@@ -30,7 +30,7 @@ Comprehension is **set only in conversation**. It looks at three layers, intent,
 
 Aints reports **system findings**, patterns common across teams, to whoever can change the system, and **team findings**, differences between teams under the same constraints, to the coach ([why](VISION.md#reading-the-system-through-the-work-of-its-teams); [how they're reported](METHODOLOGY.md#system-findings-and-team-findings)).
 
-Aints groups work by owning team, using declared ownership (CODEOWNERS files and GitHub team membership), not by repository. In large organizations one repo rarely equals one team.
+A team is a group of people, not a repository or a code area. Aints takes teams from a roster the organization provides, then from GitHub team membership, and otherwise reports on the repository as a whole, saying which it used ([decision 38](DECISIONS.md)). CODEOWNERS files show who looks after which code.
 
 ## Three levels, named for what teams are doing
 
@@ -82,8 +82,8 @@ The full assessment, practice by practice, is in [SELF_ASSESSMENT.md](SELF_ASSES
 | Two dimensions; the lower one sets the level | Three dimensions: AI Delegation & Governance, Engineering Practices and Comprehension; each team reported as a profile, a level on each dimension, with no overall level ([decision 36](DECISIONS.md)) | Designed (the preview's report shows a profile, a level on each dimension, with no overall level; the conversation record still holds one ([#74](https://github.com/robpurdie/ai-native-team-scanner/issues/74)), and the Comprehension risk flag isn't built yet) |
 | *(new)* | Comprehension as a dimension, in three layers (intent, behavior, implementation), set only in conversation. Repo signals (ownership spread, changes small enough to understand, review depth relative to size, rework of agent changes, intent written down) raise questions; they never set its level | Designed (the preview shows Comprehension as to be confirmed in conversation, with signals 8 and 10 as questions; signals 9, 12 and 13 aren't built yet) |
 | *(new)* | Bot accounts separated from human contributors | Built |
-| One repository = one team | Work grouped by owning team, from CODEOWNERS | Built |
-| *(new)* | Work grouped by GitHub team membership | Designed |
+| One repository = one team | A team is a group of people: from a roster the organization provides, then GitHub team membership, otherwise the whole repository; each PR attributed to a team through its author or, for agent work, the person who directed or approved it ([decision 38](DECISIONS.md)) | Designed (the preview still groups PRs by the owners CODEOWNERS names, which decision 38 replaces) |
+| *(new)* | Each report states which team source it used: roster, GitHub teams or whole repository | Designed |
 | *(new)* | System findings reported separately from team findings | Designed |
 | *(new)* | Findings reported as labeled hypotheses; levels provisional until the conversation, recorded as confirmed, revised or disproved | Designed (the preview writes a pre-filled conversation record for each team, and with `--record` shows each recorded outcome beside its finding; records don't change levels yet) |
 | *(new)* | A report that opens with each team's level and where to start the conversation, chosen by a fixed rule: Comprehension first, then one thing to explore, then one practice that's working, asked about with a spotlight question ([METHODOLOGY.md](METHODOLOGY.md#where-to-start-the-conversation)) | Built |

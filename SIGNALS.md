@@ -84,9 +84,12 @@ Exploring on it.
 
 ### Team grouping
 
-- **What Aints observes:** which team owns the code each PR changes, from CODEOWNERS files and
-  GitHub team membership. One repository can hold many teams, and one team can own many
-  repositories (decision 17).
+- **What Aints observes:** which team each PR belongs to, and who looks after the code it
+  changes. A team is a group of people, taken from a roster the organization provides, then from
+  GitHub team membership, and otherwise the repository as a whole; each PR belongs to the team of
+  its author or, for agent work, of the person who directed or approved it (decision 38). Who
+  looks after the code comes from CODEOWNERS files, which show ownership, not who is on a team.
+  One repository can hold many teams, and one team can work in many repositories.
 - **Hypothesis:** where ownership isn't declared, or names a team that no longer works on that
   code, nobody is clearly responsible for it.
 - **Why we think it's worth testing:** *In our experience,* in large organizations, ownership
@@ -100,9 +103,9 @@ Exploring on it.
 - **Starting threshold:** raises a question (a finding about ownership) when more than 20% of the
   files changed in the window match no CODEOWNERS rule, or when no member of a named owning team
   wrote or reviewed a PR touching its code in the window.
-- **Can read access see it?** *Partly.* CODEOWNERS files: yes. GitHub team membership needs
-  permission to read the organization's members; without it, Aints groups work by CODEOWNERS
-  alone.
+- **Can read access see it?** *Partly.* CODEOWNERS files: yes. A roster: yes, when the
+  organization provides one. GitHub team membership needs permission to read the organization's
+  members; without it or a roster, Aints reports on the repository as a whole and says so.
 
 ### People and bots
 
@@ -651,7 +654,7 @@ Anything here is reported as **unknown**, never as absent (decision 10).
 | Check results, without permission to read checks | Separate permission | Signals 2, 5a |
 | Hooks installed only on people's machines | Not in the repository | Signal 5 |
 | Agent settings that aren't committed | Not in the repository | Signals 3, 4 |
-| GitHub team membership, without permission to read members | Separate permission | Team grouping |
+| GitHub team membership, without permission to read members | Separate permission | Team grouping, when there's no roster: the whole repository is reported |
 | Whether tests cover a change | Needs the tests to be run, unless a coverage report is posted | Signal 6 |
 | Loosened assertions | Not reliably detectable | Signal 7 |
 | Review that happens live, such as pairing, mobbing or a walkthrough | It leaves no comments or timestamps | Signal 10 |

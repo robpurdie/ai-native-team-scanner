@@ -69,9 +69,12 @@ commit, before the engagement starts, to act on or respond to what is found.
 
 ## What is assessed
 
-- **Teams, not repositories.** Work is grouped by the team that owns it, from CODEOWNERS files and
-  GitHub team membership. One repository can hold many teams, and one team can own many
-  repositories (decision 17).
+- **Teams, not repositories.** A team is a group of people. Aints takes teams from a roster the
+  organization provides, then from GitHub team membership, and otherwise reports on the
+  repository as a whole, saying which it used. Each PR counts toward the team of the person who
+  wrote it or, for agent work, who directed or approved it. One repository can hold many teams,
+  and one team can work in many repositories (decision 38). Individuals are used only to work out
+  which team did the work; no figure is reported per person.
 - **Pull requests (PRs), not commits.** A PR is a proposed change that others can see and review
   before it joins the main line of code. Aints looks at merged PRs (decision 16).
 - **People, not bots.** Automated accounts are never counted as people (decision 16).
