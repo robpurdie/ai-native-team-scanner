@@ -115,7 +115,7 @@ python3 -m scanner.cli owner/repo --output results/scan.json --report results/re
 python3 -m scanner.cli --batch repos.txt --output results/batch.json --report results/batch_report.md
 ```
 
-See [QUICKSTART.md](QUICKSTART.md) for details.
+See [QUICKSTART.md](docs/v3/QUICKSTART.md) for details.
 
 ## Running the v4 preview
 

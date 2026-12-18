@@ -1,5 +1,7 @@
 # Architecture: AI-Native Team Scanner
 
+> This describes v3, which the main scanner still runs. It's kept as history; the v4 design is in the docs at the repository's root.
+
 This document describes the system architecture for detecting AI-native teams through GitHub repository analysis.
 
 ## High-Level System Architecture

@@ -1,7 +1,7 @@
 # Quick Start Guide
 
-> **This guide covers the v3 scanner.** To try v4, see
-> [Running the v4 preview](README.md#running-the-v4-preview) in the README.
+> This describes v3, which the main scanner still runs. It's kept as history; the v4 design is in the docs at the repository's root. To try v4, see
+> [Running the v4 preview](../../README.md#running-the-v4-preview) in the README.
 
 Get the AI-Native Team Scanner running in 5 minutes.
 
@@ -218,17 +218,17 @@ pytest -vv
 
 Now that the scanner is working:
 
-1. **Read the methodology**: See [MATURITY_MODEL.md](MATURITY_MODEL.md) for how levels are determined
-2. **Understand the vision**: See [VISION.md](VISION.md) for the bigger picture
+1. **Read the methodology**: See [MATURITY_MODEL.md](../../MATURITY_MODEL.md) for how levels are determined
+2. **Understand the vision**: See [VISION.md](../../VISION.md) for the bigger picture
 3. **Scan your repos**: Start with your own repositories
 4. **Calibrate thresholds**: Adjust thresholds in `ScoringThresholds` for your organization
 5. **Build batch scanning**: Scan multiple repos and aggregate results
 
 ## Getting Help
 
-- Check the [README.md](README.md) for project overview
-- See [METHODOLOGY.md](METHODOLOGY.md) for technical details
-- Review [DEVELOPMENT.md](DEVELOPMENT.md) for contributing
+- Check the [README.md](../../README.md) for project overview
+- See [METHODOLOGY.md](../../METHODOLOGY.md) for technical details
+- Review [DEVELOPMENT.md](../../DEVELOPMENT.md) for contributing
 - Open an issue on GitHub for bugs or questions
 
 ## What This Scanner Does
