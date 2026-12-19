@@ -792,11 +792,12 @@ class TestTeamSource:
             assert design.count(sentence) == 1
         assert design.count("no team roster was provided") == 1
 
-    def test_not_yet_built_names_both_unbuilt_sources(self):
-        listed = "Also not yet built:\n- Issues assigned to agents\n"
-        listed += "- A team roster in the configuration\n- GitHub team membership\n"
+    def test_not_yet_built_names_the_unbuilt_source(self):
+        listed = "Also not yet built:\n- Issues assigned to agents\n- GitHub team membership\n"
         assert listed in report(prs(10))
         assert listed in REPORT_DESIGN
+        assert "A team roster in the configuration" not in report(prs(10))
+        assert "A team roster in the configuration" not in REPORT_DESIGN
 
 
 class TestLessCommonCases:

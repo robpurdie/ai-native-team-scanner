@@ -53,6 +53,9 @@ MAX_UNOWNED_FILE_SHARE = Threshold(
 # named owner (#37). {days} is the scan's window length.
 NO_CODEOWNERS_QUESTION = "Who looks after the code changed in the {days} days?"
 
+# Team grouping's question about agents' pull requests that name no person (#87).
+NO_PERSON_QUESTION = "Who directed this work, and who checked it before it was merged?"
+
 CHANGES_WITH_TESTS = LevelThreshold(
     practicing=0.50,
     sharing=0.75,

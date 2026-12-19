@@ -72,6 +72,7 @@ def fetch_merged_prs(repo: Any, window: ObservationWindow) -> list:
                 comments=comments,
                 comments_unread=comments_unread,
                 head_sha=pull.head.sha or "",
+                assignees=tuple((a.login, a.type == "Bot") for a in pull.assignees),
             )
         )
     return pulls

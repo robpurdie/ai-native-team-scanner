@@ -367,6 +367,24 @@ code, not who is on a team.*
 **Why:** A team is the unit a coach works with, and it is made of people, not code areas. Ownership files describe review routing, which often doesn't match how people work together (one team across many areas, many owners on one area). Reporting the whole repository is more honest than inventing teams.
 **Rejected:** Owner combinations in CODEOWNERS as teams (the v4 preview behavior); grouping people by who works with whom.
 
+### 39. How a roster attributes pull requests to teams
+*Refines decision 38.*
+
+**Decision:** With a roster, each merged PR counts toward the team of one person: its author, if a person wrote it. For a PR from an agent account, Aints looks for the person in this order, and the first way that names anyone decides, even if they aren't on the roster:
+1. a person credited as co-author in its commits
+2. a person assigned to the PR
+3. the last person to approve it before the merge
+
+A way that names people on different teams doesn't decide, so the next one is tried. A co-author counts only when the trailer uses GitHub's no-reply address, which contains a login; any other address is skipped, not guessed.
+
+PRs that reach no team are never dropped or guessed. They go in a group called "Not on the roster", which keeps two kinds apart: PRs whose person isn't on the roster, with the logins to add, and agent PRs where no person could be found, with a question for the conversation. The group isn't a team, so it gets no levels, findings or conversation record. Teams on the roster with no merged PRs in the repository are named in one line.
+
+**Why:** Whoever directed the work comes before whoever approved it. GitHub says Copilot's commits credit the developer who asked for the work as co-author, and that this developer can't approve the PR ([GitHub's documentation](https://docs.github.com/en/copilot/concepts/agents/coding-agent/risks-and-mitigations), a vendor source), so for Copilot the approver is someone else, who may be on another team. An assignee is a weaker sign, because we assume some teams also use assignees for tracking or review. Approval comes last, but it is often all there is: in this repository, every PR from the agent account merged between September 20 and December 19, 2026 had a person's approval, and none had a human co-author or assignee. Trying each way until one matches the roster would be guessing.
+
+**Known limit:** no figure is reported per person, but when only one person is missing from the roster, the group's count is in effect theirs. The same is true of a team of one.
+
+**Rejected:** Whoever merged the PR (merging may be neither directing nor approving). Other people who committed to the PR (fixing something isn't directing it). A configured person for each agent account (wrong for accounts several people share). Whoever assigned the linked issue to the agent isn't used yet, because the scan doesn't read issues; it can be reconsidered when it does. Giving the group levels, as if it were a team.
+
 ### 18. A minimum number of PRs per team
 **Decision:** A team needs a minimum number of PRs in the window before Aints assesses it. Contributor count isn't used.
 **Why:** PRs are the unit of analysis, so PR volume is what says whether there's enough data. A human working with agents is a legitimate team.

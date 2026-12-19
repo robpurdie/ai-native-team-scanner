@@ -151,6 +151,8 @@ v4 (`src/scanner/v4/`), where new work goes:
 - `codeowners.py`, `paths.py`, `areas.py`: reading CODEOWNERS and matching paths; no grouping
   or reporting
 - `config.py`: reading the configuration
+- `attribution.py`: which team each PR counts toward, through one person; nothing counted per
+  person
 - `detectors.py`: signal detection only, no scoring
 - `thresholds.py`: every threshold and its hypothesis text, and nowhere else
 - `levels.py`: level rules only; no detection or reporting
