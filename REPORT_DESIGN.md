@@ -12,6 +12,9 @@ teams.
 December 12, 2026): merged pull requests, their reviews, comments and automated checks, and
 the repository's ownership and agent instruction files.
 
+**Where the teams came from:** no team roster was provided and GitHub team membership wasn't
+read, so the whole repository is reported as one team.
+
 > ⏳ **Everything here is provisional.** Each level and finding is a hypothesis to test with
 > the team. The scan never confirms a level, and it never sets Comprehension: only the
 > conversation can. This version checks 4 of the 9 signals that count toward a level, so no
@@ -27,8 +30,8 @@ the repository's ownership and agent instruction files.
 🚧 Every signal checked on this dimension meets Sharing. Shown as Practicing only because some
 of its signals aren't checked yet (see *Not yet checked*).
 
-This covers the whole repository, so it may include several teams' work: no team roster was
-provided, and GitHub team membership wasn't read.
+The whole repository may include several teams' work, so its levels may not describe any one of
+them.
 
 Delegation is AI Delegation & Governance, and Engineering is Engineering Practices. Each team
 gets a level on each dimension; there's no overall level.
@@ -194,6 +197,7 @@ Other questions:
 
 Also not yet built:
 - Issues assigned to agents
+- A team roster in the configuration
 - GitHub team membership
 - Using the conversation record to change levels: the scan reads records back and shows each
   outcome beside its finding, but doesn't yet change a level or set Comprehension
@@ -220,8 +224,7 @@ request can count more than once).
 <summary>How teams were found</summary>
 
 Aints takes teams from a roster the organization provides, then from GitHub team membership,
-and otherwise reads the whole repository as one team. This scan read the whole repository: no
-team roster was provided, and GitHub team membership wasn't read.
+and otherwise reads the whole repository as one team.
 
 CODEOWNERS shows who looks after which code, not who is on a team. This repository has no
 CODEOWNERS file, so no owners are named.

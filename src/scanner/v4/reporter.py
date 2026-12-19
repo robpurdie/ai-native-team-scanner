@@ -16,7 +16,6 @@ from scanner.v4.assessment import (
     NOT_BUILT_COUNTING,
     NOT_YET_CHECKED_GROUPS,
     SHARED_READING,
-    WHOLE_REPOSITORY,
     area_label,
     area_people,
     path_list,
@@ -38,6 +37,7 @@ from scanner.v4.models import (
     TeamFinding,
     TeamGroup,
     TeamLevel,
+    TeamSource,
     Threshold,
 )
 from scanner.v4.numbers import with_commas
@@ -62,10 +62,19 @@ from scanner.v4.thresholds import (
 )
 
 TO_BE_CONFIRMED = "To be confirmed in conversation"
-# Why the whole repository is reported as one team.
-NO_TEAM_SOURCE = "no team roster was provided, and GitHub team membership wasn't read"
+# Where the teams came from, as the opening lines say it (decision 38). Nowhere else repeats it.
+TEAM_SOURCES = {
+    TeamSource.ROSTER: "a roster the organization provided",
+    TeamSource.GITHUB_TEAMS: "GitHub team membership",
+    TeamSource.WHOLE_REPOSITORY: (
+        "no team roster was provided and GitHub team membership wasn't read, so the whole "
+        "repository is reported as one team"
+    ),
+}
+# How to read the whole repository's row. Why it's one row is in the opening lines.
 WHOLE_REPOSITORY_NOTE = (
-    "This covers the whole repository, so it may include several teams' work: " f"{NO_TEAM_SOURCE}."
+    "The whole repository may include several teams' work, so its levels may not describe any one "
+    "of them."
 )
 SPOTLIGHT_HEADING = "✨ What's working"
 
@@ -774,7 +783,7 @@ def _counts(report: _Report) -> str:
 
 def _covers_whole_repository(result: SkeletonAssessment) -> bool:
     """Whether the scan fell back to reporting the repository as one team (decision 38)."""
-    return [group.name for group in result.groups] == [WHOLE_REPOSITORY]
+    return result.team_source is TeamSource.WHOLE_REPOSITORY
 
 
 def _at_a_glance(report: _Report) -> list:
@@ -882,8 +891,6 @@ def _teams_found(report: _Report) -> list:
         "Aints takes teams from a roster the organization provides, then from GitHub team "
         "membership, and otherwise reads the whole repository as one team."
     ]
-    if _covers_whole_repository(result):
-        body[0] += f" This scan read the whole repository: {NO_TEAM_SOURCE}."
     owners = "CODEOWNERS shows who looks after which code, not who is on a team."
     findings = _findings(result, "ownership")
     if source.status == "missing":
@@ -1301,6 +1308,8 @@ def render(
         f"**What Aints looked at:** the last {report.days} days of work in this repository "
         f"({_window(report)}): merged pull requests, their reviews, comments and automated "
         "checks, and the repository's ownership and agent instruction files.",
+        "",
+        f"**Where the teams came from:** {TEAM_SOURCES[result.team_source]}.",
         "",
         callout + ".",
         "",

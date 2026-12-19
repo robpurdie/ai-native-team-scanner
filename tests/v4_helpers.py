@@ -9,7 +9,7 @@ from github import GithubException, UnknownObjectException
 
 from scanner.models import ObservationWindow
 from scanner.v4.assessment import assess
-from scanner.v4.models import AccountLists, CodeownersSource, PullRequest, Review
+from scanner.v4.models import AccountLists, CodeownersSource, PullRequest, Review, TeamSource
 
 FIXTURES = Path(__file__).parent / "fixtures" / "v4"
 WINDOW_END = datetime(2026, 12, 12, tzinfo=timezone.utc)
@@ -112,6 +112,7 @@ def assess_teams(
     lists: AccountLists = NO_LISTS,
     repository: str = "example-org/example-repo",
     source: CodeownersSource = NO_CODEOWNERS,
+    team_source: TeamSource = TeamSource.ROSTER,
     **kwargs,
 ):
     """An assessment of several teams, given each team's PRs by name; a PR can be in more than one.
@@ -119,7 +120,7 @@ def assess_teams(
     for them, to keep every part that handles several teams tested.
     """
     pulls = {pull.number: pull for team in teams.values() for pull in team}
-    with patch("scanner.v4.assessment._teams", return_value=teams):
+    with patch("scanner.v4.assessment._teams", return_value=(team_source, teams)):
         return assess(repository, WINDOW, list(pulls.values()), source, lists, **kwargs)
 
 

@@ -17,6 +17,7 @@ from scanner.v4.models import (
     Level,
     SignalStatus,
     TeamLevel,
+    TeamSource,
     TestFilePatterns,
 )
 from scanner.v4.reporter import display_title, render
@@ -683,8 +684,8 @@ class TestWholeRepositoryFallback:
     """
 
     NOTE = (
-        "This covers the whole repository, so it may include several teams' work: no team roster "
-        "was provided, and GitHub team membership wasn't read."
+        "The whole repository may include several teams' work, so its levels may not describe any "
+        "one of them."
     )
     SOURCES = {
         "several owners": codeowners("* @org/platform\n/payments/ @org/payments\n"),
@@ -712,9 +713,7 @@ class TestWholeRepositoryFallback:
         details = self.teams_found(report(prs(10), self.SOURCES[source]))
         assert (
             "Aints takes teams from a roster the organization provides, then from GitHub team "
-            "membership, and otherwise reads the whole repository as one team. This scan read the "
-            "whole repository: no team roster was provided, and GitHub team membership wasn't "
-            "read." in details
+            "membership, and otherwise reads the whole repository as one team.\n" in details
         )
         assert "CODEOWNERS shows who looks after which code, not who is on a team." in details
         assert "Teams come from the repository's CODEOWNERS file" not in details
@@ -726,6 +725,78 @@ class TestWholeRepositoryFallback:
     def test_how_teams_were_found_says_no_owners_are_named(self):
         details = self.teams_found(report(prs(10)))
         assert "This repository has no CODEOWNERS file, so no owners are named." in details
+
+
+class TestTeamSource:
+    """Decision 38: every report says in its opening lines where its teams came from (#90)."""
+
+    REASON = "no team roster was provided and GitHub team membership wasn't read"
+    LINES = {
+        TeamSource.ROSTER: "**Where the teams came from:** a roster the organization provided.",
+        TeamSource.GITHUB_TEAMS: "**Where the teams came from:** GitHub team membership.",
+        TeamSource.WHOLE_REPOSITORY: (
+            f"**Where the teams came from:** {REASON}, so the whole repository is reported as "
+            "one team."
+        ),
+    }
+    NOTE = TestWholeRepositoryFallback.NOTE
+
+    @staticmethod
+    def opening(text):
+        return text.split("\n## ")[0]
+
+    def from_source(self, team_source, names=("Payments", "Search")):
+        teams = {name: prs(10, start=1 + 20 * i) for i, name in enumerate(names)}
+        return render(assess_teams(teams, LISTS, team_source=team_source))
+
+    def check_opening(self, text, team_source):
+        paragraphs = self.opening(text).split("\n\n")
+        at = paragraphs.index(self.LINES[team_source])
+        assert paragraphs[at - 1].startswith("**What Aints looked at:**")
+        assert text.count("**Where the teams came from:**") == 1
+
+    def test_every_source_has_a_line(self):
+        assert set(self.LINES) == set(TeamSource)
+
+    def test_a_roster(self):
+        self.check_opening(self.from_source(TeamSource.ROSTER), TeamSource.ROSTER)
+
+    def test_github_teams(self):
+        self.check_opening(self.from_source(TeamSource.GITHUB_TEAMS), TeamSource.GITHUB_TEAMS)
+
+    def test_the_whole_repository(self):
+        self.check_opening(report(prs(10)), TeamSource.WHOLE_REPOSITORY)
+
+    def test_the_whole_repository_with_no_pull_requests(self):
+        self.check_opening(report([]), TeamSource.WHOLE_REPOSITORY)
+
+    def test_the_opening_line_and_the_note_dont_repeat_each_other(self):
+        text = report(prs(10))
+        glance = part(text, "## At a glance")
+        assert self.REASON in self.opening(text)
+        assert self.NOTE in glance
+        # Each is said once in the whole report, the details included.
+        assert text.count("no team roster was provided") == 1
+        assert text.count("GitHub team membership wasn't read") == 1
+        assert text.count("reported as one team") == 1
+        assert text.count("several teams' work") == 1
+
+    @pytest.mark.parametrize("team_source", [TeamSource.ROSTER, TeamSource.GITHUB_TEAMS])
+    @pytest.mark.parametrize("names", [("Payments",), ("Whole repository",), ("A", "B")])
+    def test_no_note_when_a_source_names_the_teams(self, team_source, names):
+        assert "several teams' work" not in self.from_source(team_source, names)
+
+    def test_report_design_says_the_same(self):
+        design = flat(REPORT_DESIGN)
+        for sentence in (self.LINES[TeamSource.WHOLE_REPOSITORY], self.NOTE):
+            assert design.count(sentence) == 1
+        assert design.count("no team roster was provided") == 1
+
+    def test_not_yet_built_names_both_unbuilt_sources(self):
+        listed = "Also not yet built:\n- Issues assigned to agents\n"
+        listed += "- A team roster in the configuration\n- GitHub team membership\n"
+        assert listed in report(prs(10))
+        assert listed in REPORT_DESIGN
 
 
 class TestLessCommonCases:

@@ -56,6 +56,7 @@ from scanner.v4.models import (
     SizeExcludedPatterns,
     SkeletonAssessment,
     TeamGroup,
+    TeamSource,
     TestFilePatterns,
     Threshold,
 )
@@ -98,6 +99,7 @@ CANT_SEE = [
 # Built into the v4 design but not into this version. Not unknown: just not checked yet.
 NOT_YET_CHECKED = [
     "Issues assigned to agents (declared AI involvement)",
+    "A team roster in the configuration (team grouping)",
     "GitHub team membership, and whether a named owning team worked on its code in the window "
     "(team grouping)",
     "Signal 1: Human review of agent work",
@@ -134,6 +136,7 @@ NOT_YET_CHECKED_GROUPS = (
         "Also not yet built",
         (
             "Issues assigned to agents",
+            "A team roster in the configuration",
             "GitHub team membership",
             "Using the conversation record to change levels: the scan reads records back and "
             "shows each outcome beside its finding, but doesn't yet change a level or set "
@@ -193,12 +196,12 @@ def _names(names: Iterable[str]) -> str:
     return ", ".join(sorted(names)) if names else "none"
 
 
-def _teams(counted: list) -> dict:
-    """Each team's merged PRs, by the team's name. Nothing the scan reads names teams yet (a
-    roster is #86, GitHub team membership #89), so the whole repository is one team. CODEOWNERS
-    never names teams: it shows who looks after which code (decision 38).
+def _teams(counted: list) -> tuple:
+    """(where the teams came from, each team's merged PRs by the team's name). Nothing the scan
+    reads names teams yet (a roster is #86, GitHub team membership #89), so the whole repository is
+    one team. CODEOWNERS never names teams: it shows who looks after which code (decision 38).
     """
-    return {WHOLE_REPOSITORY: counted}
+    return TeamSource.WHOLE_REPOSITORY, {WHOLE_REPOSITORY: counted}
 
 
 def _owners_and_area(path: str, rules: list) -> tuple:
@@ -357,7 +360,7 @@ def assess(
     changed = {path for pr in counted for path in pr.files}
     unowned = {path for path in changed if not _owners_and_area(path, rules)[0]}
     groups = []
-    group_prs = _teams(counted)
+    team_source, group_prs = _teams(counted)
     group_agent_prs: dict = {}
     for name in sorted(group_prs):
         group = TeamGroup(name=name)
@@ -484,6 +487,7 @@ def assess(
         bots=bots,
         bot_pr_count=len(bot_prs),
         codeowners=source,
+        team_source=team_source,
         groups=groups,
         findings=findings,
         cant_see=cant_see,
