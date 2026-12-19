@@ -13,6 +13,14 @@ class AccountKind(Enum):
     BOT = "bot"
 
 
+class TeamSource(Enum):
+    """Where a scan's teams came from, in order of preference (DECISIONS.md, decision 38)."""
+
+    ROSTER = "roster"
+    GITHUB_TEAMS = "github_teams"
+    WHOLE_REPOSITORY = "whole_repository"
+
+
 class Involvement(Enum):
     """The declared ways a PR shows AI involvement (DECISIONS.md, decision 8)."""
 
@@ -489,6 +497,7 @@ class SkeletonAssessment:
     bots: list
     bot_pr_count: int
     codeowners: CodeownersSource
+    team_source: TeamSource
     groups: list
     findings: list
     cant_see: list
