@@ -31,13 +31,23 @@ from scanner.v4.thresholds import COMPREHENSION_LAYERS, OWNERSHIP_SPREAD, REVIEW
 
 # The record's format. Each change to its fields gets a new number, and earlier ones are still read
 # as they were written (decision 40): 1 held one level outcome for the whole team; 2 holds one for
-# each dimension.
-FORMAT_VERSION = 2
-READABLE_VERSIONS = (1, 2)
+# each dimension; 3's Comprehension layers ask only about people's understanding.
+FORMAT_VERSION = 3
+READABLE_VERSIONS = (1, 2, 3)
 RECORDED_BY = "coach"
 
 # The tables under [level], one for each dimension the scan gives a level.
 LEVEL_TABLES = ("delegation", "engineering")
+
+# The fields each Comprehension layer has, in each format. Until format 3 a layer asked who
+# understood it, agents and written artifacts included; only people's understanding counts
+# (decision 34).
+_FORMER_LAYER_FIELDS = ("understood_by", "more_than_one_person", "covered_in_review")
+LAYER_FIELDS = {
+    1: _FORMER_LAYER_FIELDS,
+    2: _FORMER_LAYER_FIELDS,
+    3: ("director_or_approver_understands", "people_who_understand", "covered_in_review"),
+}
 
 # The longest a file name gets, before ".toml" and any suffix that tells two teams apart.
 MAX_FILE_NAME = 80
@@ -270,11 +280,12 @@ def _comprehension(group: TeamGroup, days: int) -> list:
             "",
             f"[comprehension.{layer.lower()}]",
             f"# {ask}",
-            'understood_by = ""         # any of: people, agents, written artifacts (separate '
-            "with commas)",
-            'more_than_one_person = ""  # yes or no',
-            f'covered_in_review = ""     # yes or no: did the team\'s review of {reviewed} cover '
-            "this layer?",
+            'director_or_approver_understands = ""  # yes or no: does whoever directed or approved '
+            f"{reviewed} understand this layer?",
+            'people_who_understand = ""             # none, one or more than one: people on the '
+            "team, not agents or documents",
+            f'covered_in_review = ""                 # yes or no: did the team\'s '
+            f"review of {reviewed} cover this layer?",
         ]
     return lines + _ownership_spread(group, days) + _review_depth(group)
 
@@ -410,11 +421,7 @@ def _coach_values(record: dict) -> list:
     values.append(comprehension["level"])
     for layer, _ in COMPREHENSION_LAYERS:
         fields = comprehension[layer.lower()]
-        values += [
-            fields["understood_by"],
-            fields["more_than_one_person"],
-            fields["covered_in_review"],
-        ]
+        values += [fields[name] for name in LAYER_FIELDS[record["format_version"]]]
     for name in _QUESTION_TABLES:
         table = comprehension[name]
         raised = table["raises_question"]
@@ -448,11 +455,11 @@ _DIMENSION_LEVEL_KEYS: dict = {
     name: dict.fromkeys(("reported", "outcome", "changed_to", "explanation"))
     for name in LEVEL_TABLES
 }
-_LEVEL_KEYS = {1: _WHOLE_TEAM_LEVEL_KEYS, 2: _DIMENSION_LEVEL_KEYS}
+_LEVEL_KEYS = {1: _WHOLE_TEAM_LEVEL_KEYS, 2: _DIMENSION_LEVEL_KEYS, 3: _DIMENSION_LEVEL_KEYS}
 
-# Every key a scan can write, except [level]'s, table by table, so that any other key is the
-# coach's. A table is a dict of its keys; "finding" is a list of tables, each with the keys below.
-_LAYER_KEYS = {"understood_by": None, "more_than_one_person": None, "covered_in_review": None}
+# Every key a scan can write, except those that differ by format ([level]'s and the Comprehension
+# layers': see _schema), table by table, so that any other key is the coach's. A table is
+# a dict of its keys; "finding" is a list of tables, each with the keys below.
 _SCHEMA: dict = {
     "format_version": None,
     "recorded_by": None,
@@ -467,7 +474,6 @@ _SCHEMA: dict = {
         "anchor_pr": None,
         "anchor_agent_involved": None,
         "level": None,
-        **{layer.lower(): _LAYER_KEYS for layer, _ in COMPREHENSION_LAYERS},
         "ownership_spread": dict.fromkeys(
             ("status", "areas_with_two_or_more_people", "areas", *_QUESTION_KEYS)
         ),
@@ -502,6 +508,18 @@ _SCHEMA: dict = {
 }
 
 
+def _schema(version: int) -> dict:
+    """Every key a scan writing this format can write."""
+    layers = {
+        layer.lower(): dict.fromkeys(LAYER_FIELDS[version]) for layer, _ in COMPREHENSION_LAYERS
+    }
+    return {
+        **_SCHEMA,
+        "level": _LEVEL_KEYS[version],
+        "comprehension": {**_SCHEMA["comprehension"], **layers},
+    }
+
+
 def _only_known_keys(data: object, schema: object) -> bool:
     """Whether data holds only keys the scan writes, each shaped as the scan writes it."""
     if isinstance(schema, dict):
@@ -530,5 +548,4 @@ def can_overwrite(existing: str, fresh: str) -> bool:
     if not _comment_lines(existing) <= _comment_lines(fresh) | _FORMER_COMMENTS:
         return False
     record = tomllib.loads(existing)
-    schema = {**_SCHEMA, "level": _LEVEL_KEYS[record["format_version"]]}
-    return _only_known_keys(record, schema)
+    return _only_known_keys(record, _schema(record["format_version"]))

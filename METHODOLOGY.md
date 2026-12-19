@@ -385,11 +385,11 @@ The coach gives the next scan a local copy of them.
 A record is a TOML file, one per team, that the scanner writes pre-filled alongside each report
 (decision 33). It holds what was observed, each finding's hypothesis and the Comprehension
 questions. The coach records each hypothesis as **confirmed**, **revised** (with the team's
-explanation) or **disproved**. For each Comprehension layer, the record asks who understands it
-(people, agents, written artifacts), whether more than one person does, and whether the team's
-review covered it. Only people's understanding counts toward Comprehension's level (decision 34):
-what an agent understands, or what's written down, belongs to how the team delegates and verifies
-its work. The coach sets the level from the layers, as
+explanation) or **disproved**. For each Comprehension layer, the record asks whether whoever
+directed or approved the change understands it, how many people on the team do (none, one or more
+than one), and whether the team's review covered it. Only people's understanding counts
+(decision 34): what an agent understands, or what's written down, belongs to how the team delegates
+and verifies its work, so the record has no place for it. The coach sets the level from the layers, as
 [MATURITY_MODEL.md](MATURITY_MODEL.md#comprehension) describes. The coach also records answers to
 unknowns and, for each of AI Delegation & Governance and Engineering Practices, whether its level
 is **confirmed** or **changed**. A change needs the new level and a short explanation; an
@@ -421,7 +421,7 @@ scan won't overwrite a record that's been filled in, or that holds anything it d
 such as a coach's own comments or notes. Give the next scan `--record <folder>` to show what
 each conversation recorded beside its finding. Each dimension's recorded level is shown once,
 after the Comprehension section, with the explanation and what the scan reads now if that differs;
-Comprehension's recorded level is shown in its own section. Records don't change levels or set
+Comprehension's recorded level and layers are shown in its own section. Records don't change levels or set
 Comprehension yet. Give it your copy from the private repository, not the folder the new
 report's records go to: the scan stops if the two are the same, and it stops on any record it
 can't use, naming the file and the problem.
@@ -432,6 +432,10 @@ converting it or changing the file
 ([decision 40](DECISIONS.md#40-a-level-outcome-for-each-dimension-and-how-older-records-are-read)).
 Format 1 held one outcome for the team's level as a whole. The report shows it as recorded and
 doesn't apply it to either dimension, because the record doesn't say which one it was about.
+Formats 1 and 2 also asked who understood each Comprehension layer, agents and written artifacts
+included, but not whether whoever directed or approved the change did. The report shows those
+answers as recorded, says which don't count toward Comprehension, and assumes nothing about what
+wasn't asked.
 
 ### Calibrating the model
 

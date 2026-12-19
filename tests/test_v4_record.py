@@ -32,7 +32,11 @@ CHECKED = MERGED_AT - timedelta(hours=1)
 PASSED = (CiResult("check runs", "ci", CHECKED, CHECKED, "success"),)
 LISTS = AccountLists(agent_accounts=frozenset({"agent-xyz"}), machine_accounts=frozenset())
 
-COACH_LAYER_FIELDS = ("understood_by", "more_than_one_person", "covered_in_review")
+COACH_LAYER_FIELDS = (
+    "director_or_approver_understands",
+    "people_who_understand",
+    "covered_in_review",
+)
 EXPLANATION_COMMENT = (
     "# the team's explanation, never who said it. Write it to make sense on its own: the report "
     "shows it beside its finding"
@@ -128,7 +132,7 @@ class TestReadsBack:
 class TestHeader:
     def test_header_values(self):
         record = parsed(sharing_team())
-        assert record["format_version"] == 2
+        assert record["format_version"] == 3
         assert record["recorded_by"] == "coach"
         assert record["repository"] == "example-org/example-repo"
         assert record["team"] == "Whole repository"
@@ -220,7 +224,7 @@ class TestComprehension:
     def test_layer_comments(self):
         text = only_record(sharing_team())
         assert "# Why was the change made?" in text
-        assert "people, agents, written artifacts" in text
+        assert "none, one or more than one: people on the team, not agents or documents" in text
         assert "did the team's review of #10 cover this layer?" in text
 
     def test_not_in_the_findings_list(self):
@@ -595,8 +599,11 @@ class TestIsBlank:
             ('outcome = ""      # confirmed or changed', 'outcome = "confirmed"'),
             ('changed_to = ""', 'changed_to = "sharing"'),
             ('level = ""  # exploring', 'level = "practicing"  # exploring'),
-            ('understood_by = ""', 'understood_by = "people"'),
-            ('more_than_one_person = ""', 'more_than_one_person = "yes"'),
+            (
+                'director_or_approver_understands = ""',
+                'director_or_approver_understands = "yes"',
+            ),
+            ('people_who_understand = ""', 'people_who_understand = "one"'),
             ('covered_in_review = ""', 'covered_in_review = "no"'),
             ('explanation = ""', 'explanation = "They pair on it."'),
             ('meets_sharing = ""', 'meets_sharing = "yes"'),

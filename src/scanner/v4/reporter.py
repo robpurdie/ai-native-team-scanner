@@ -29,6 +29,7 @@ from scanner.v4.models import (
     Level,
     LevelThreshold,
     PrReviewDepth,
+    RecordedLayer,
     RecordedLevel,
     RecordedOutcome,
     RecordedTeam,
@@ -1299,15 +1300,63 @@ def _day(day: date) -> str:
 
 
 def _recorded_comprehension(team: RecordedTeam | None) -> list:
-    """Comprehension's level as the coach recorded it, if they set one."""
-    if team is None or not team.comprehension_level:
+    """Comprehension's level as the coach recorded it, then what they recorded for each layer."""
+    if team is None:
         return []
-    return [
-        f"**Recorded in conversation ({_day(team.recorded_on)}):** Comprehension is "
-        f"{team.comprehension_level.title()}. This version shows what was recorded, but doesn't "
-        "use it to set the level.",
-        "",
+    out = []
+    if team.comprehension_level:
+        out += [
+            f"**Recorded in conversation ({_day(team.recorded_on)}):** Comprehension is "
+            f"{team.comprehension_level.title()}. This version shows what was recorded, but "
+            "doesn't use it to set the level.",
+            "",
+        ]
+    if team.layers:
+        out += [f"**Layers recorded in conversation ({_day(team.recorded_on)}):**", ""]
+        out += [f"- **{layer.layer}:** {_recorded_layer(layer)}." for layer in team.layers]
+        out.append("")
+        if any(layer.before_format_3 for layer in team.layers):
+            out += [FORMER_LAYERS_NOTE, ""]
+    return out
+
+
+# Under the layers of a record written before format 3 (decision 40).
+FORMER_LAYERS_NOTE = (
+    "Recorded before the record asked about whoever directed or approved the change, so whether "
+    "they understand it isn't known. Only people's understanding counts toward Comprehension, not "
+    "that of agents or written artifacts."
+)
+
+_DIRECTOR_OR_APPROVER = {
+    "yes": "whoever directed or approved the change understands it",
+    "no": "whoever directed or approved the change doesn't understand it",
+}
+_PEOPLE = {
+    "none": "nobody on the team understands it",
+    "one": "one person on the team understands it",
+    "more than one": "more than one person on the team understands it",
+}
+_MORE_THAN_ONE = {
+    "yes": "more than one person understands it",
+    "no": "no more than one person understands it",
+}
+_COVERED = {
+    "yes": "the team's review covered it",
+    "no": "the team's review didn't cover it",
+}
+
+
+def _recorded_layer(found: RecordedLayer) -> str:
+    """What the coach recorded for one layer, leaving out what they left blank."""
+    by = f"recorded as understood by {_and(list(found.understood_by))}"
+    parts = [
+        by if found.understood_by else "",
+        _MORE_THAN_ONE.get(found.more_than_one_person, ""),
+        _DIRECTOR_OR_APPROVER.get(found.director_or_approver, ""),
+        _PEOPLE.get(found.people, ""),
+        _COVERED.get(found.covered_in_review, ""),
     ]
+    return "; ".join(part for part in parts if part)
 
 
 def _reported(value: str) -> str:

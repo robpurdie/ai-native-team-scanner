@@ -24,13 +24,14 @@ from pathlib import Path
 from scanner.v4.models import (
     DELEGATION,
     ENGINEERING,
+    RecordedLayer,
     RecordedLevel,
     RecordedOutcome,
     RecordedTeam,
     RecordsRead,
     SkeletonAssessment,
 )
-from scanner.v4.record import LEVEL_TABLES, READABLE_VERSIONS, build_records
+from scanner.v4.record import LAYER_FIELDS, LEVEL_TABLES, READABLE_VERSIONS, build_records
 from scanner.v4.reporter import team_name
 from scanner.v4.thresholds import COMPREHENSION_LAYERS
 
@@ -39,6 +40,8 @@ LEVEL_OUTCOMES = ("confirmed", "changed")
 LEVELS = ("exploring", "practicing", "sharing")
 REPORTED = LEVELS + ("unknown", "none")
 YES_NO = ("yes", "no")
+PEOPLE_WHO_UNDERSTAND = ("none", "one", "more than one")
+# What a layer's understood_by could hold before format 3.
 UNDERSTOOD_BY = ("people", "agents", "written artifacts")
 
 # The dimension each of [level]'s tables is for, and signals 8 and 10's tables by the report's key.
@@ -90,14 +93,14 @@ def _choice(table: object, key: str, name: str, allowed: tuple) -> str:
     raise _Problem(f"{name} is {_shown(value)}; it can be {_or(allowed)}, or blank")
 
 
-def _understood_by(table: object, name: str) -> None:
+def _understood_by(table: object, name: str) -> tuple:
     value = _field(table, "understood_by", f"{name}.understood_by")
     if isinstance(value, str):
         if value.strip() == "":
-            return
+            return ()
         parts = [part.strip().lower() for part in value.split(",")]
         if all(part in UNDERSTOOD_BY for part in parts):
-            return
+            return tuple(who for who in UNDERSTOOD_BY if who in parts)
     raise _Problem(
         f"{name}.understood_by is {_shown(value)}; it can be any of {_or(UNDERSTOOD_BY)}, "
         "separated by commas, or blank"
@@ -168,16 +171,53 @@ def _levels(record: dict, version: int, recorded_on: date) -> tuple:
 
 
 def _comprehension_level(record: dict) -> str:
-    """Comprehension's level, or "" if the coach left it blank. Its layers are checked too."""
+    """Comprehension's level, or "" if the coach left it blank."""
     comprehension = _field(record, "comprehension", "comprehension.level")
-    level = _choice(comprehension, "level", "comprehension.level", LEVELS)
+    return _choice(comprehension, "level", "comprehension.level", LEVELS)
+
+
+def _former_layer(fields: object, layer: str, name: str) -> tuple:
+    """A layer before format 3: (the layer, whether the coach answered anything)."""
+    understood_by = _understood_by(fields, name)
+    more = _choice(fields, "more_than_one_person", f"{name}.more_than_one_person", YES_NO)
+    covered = _choice(fields, "covered_in_review", f"{name}.covered_in_review", YES_NO)
+    found = RecordedLayer(
+        layer=layer,
+        covered_in_review=covered,
+        before_format_3=True,
+        understood_by=understood_by,
+        more_than_one_person=more,
+    )
+    return found, bool(understood_by or more or covered)
+
+
+def _layer(fields: object, layer: str, name: str) -> tuple:
+    """(the layer, whether the coach answered anything). Only people's understanding is asked."""
+    director = "director_or_approver_understands"
+    understands = _choice(fields, director, f"{name}.{director}", YES_NO)
+    people = _choice(
+        fields, "people_who_understand", f"{name}.people_who_understand", PEOPLE_WHO_UNDERSTAND
+    )
+    covered = _choice(fields, "covered_in_review", f"{name}.covered_in_review", YES_NO)
+    found = RecordedLayer(layer, covered, director_or_approver=understands, people=people)
+    return found, bool(understands or people or covered)
+
+
+def _layers(record: dict, version: int) -> tuple:
+    """Each Comprehension layer the coach answered, read in the record's own format. Nothing here
+    sets Comprehension's level: the coach does.
+    """
+    read = _former_layer if version < 3 else _layer
+    out = []
     for layer, _ in COMPREHENSION_LAYERS:
         name = f"comprehension.{layer.lower()}"
-        fields = _field(comprehension, layer.lower(), f"{name}.understood_by")
-        _understood_by(fields, name)
-        _choice(fields, "more_than_one_person", f"{name}.more_than_one_person", YES_NO)
-        _choice(fields, "covered_in_review", f"{name}.covered_in_review", YES_NO)
-    return level
+        fields = _field(
+            record["comprehension"], layer.lower(), f"{name}.{LAYER_FIELDS[version][0]}"
+        )
+        found, answered = read(fields, layer, name)
+        if answered:
+            out.append(found)
+    return tuple(out)
 
 
 def _signal_tables(record: dict) -> dict:
@@ -258,6 +298,7 @@ class _Record:
         self.recorded_on = _recorded_on(record)
         self.levels = _levels(record, version, self.recorded_on)
         self.comprehension_level = _comprehension_level(record)
+        self.layers = _layers(record, version)
         self.signals = _signal_tables(record)
         self.findings = _findings(record)
 
@@ -378,6 +419,7 @@ def read_records(folder: str | Path, result: SkeletonAssessment) -> RecordsRead:
                 outcomes=outcomes,
                 levels=tuple(_level_now(level, fresh[record.team]) for level in record.levels),
                 comprehension_level=record.comprehension_level,
+                layers=record.layers,
             )
         )
         unmatched_findings += [(name, record.team, finding_id) for finding_id in unmatched]
