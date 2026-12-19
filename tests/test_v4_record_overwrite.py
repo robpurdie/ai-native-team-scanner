@@ -66,7 +66,12 @@ class TestUnchangedRecords:
 class TestCoachComments:
     @pytest.mark.parametrize(
         "after",
-        ['recorded_by = "coach"', "[level]", 'changed_to = ""', "[comprehension.behavior]"],
+        [
+            'recorded_by = "coach"',
+            "[level.delegation]",
+            'changed_to = ""',
+            "[comprehension.behavior]",
+        ],
     )
     def test_a_comment_line_anywhere(self, after):
         changed = insert_after(
@@ -95,7 +100,7 @@ class TestCoachKeys:
         assert not can_overwrite(changed, FRESH)
 
     def test_a_key_in_a_table(self):
-        changed = insert_after(FRESH, "[level]", 'notes = "Follow up in January"')
+        changed = insert_after(FRESH, "[level.delegation]", 'notes = "Follow up in January"')
         assert not can_overwrite(changed, FRESH)
 
     def test_a_key_in_a_finding(self):

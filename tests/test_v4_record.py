@@ -128,7 +128,7 @@ class TestReadsBack:
 class TestHeader:
     def test_header_values(self):
         record = parsed(sharing_team())
-        assert record["format_version"] == 1
+        assert record["format_version"] == 2
         assert record["recorded_by"] == "coach"
         assert record["repository"] == "example-org/example-repo"
         assert record["team"] == "Whole repository"
@@ -164,29 +164,34 @@ class TestHeader:
 class TestLevel:
     def test_what_the_scan_reported(self):
         level = parsed(sharing_team())["level"]
-        assert level["overall"] == "practicing"
-        assert level["delegation"] == "practicing"
-        assert level["engineering"] == "practicing"
+        assert "overall" not in level
+        assert level["delegation"]["reported"] == "practicing"
+        assert level["engineering"]["reported"] == "practicing"
 
     def test_delegation_unknown(self):
         level = parsed(delegation_unknown_team())["level"]
-        assert level["delegation"] == "unknown"
-        assert level["engineering"] == "exploring"
-        assert level["overall"] == "exploring"
+        assert level["delegation"]["reported"] == "unknown"
+        assert level["engineering"]["reported"] == "exploring"
+        assert "overall" not in level
 
     def test_no_level_with_too_few_prs(self):
         level = parsed(assess("o/r", WINDOW, prs(3), NO_CODEOWNERS, LISTS))["level"]
-        assert (level["overall"], level["delegation"], level["engineering"]) == ("none",) * 3
+        assert {name: table["reported"] for name, table in level.items()} == {
+            "delegation": "none",
+            "engineering": "none",
+        }
 
-    def test_coach_fields_blank(self):
-        level = parsed(sharing_team())["level"]
+    @pytest.mark.parametrize("dimension", ["delegation", "engineering"])
+    def test_coach_fields_blank(self, dimension):
+        level = parsed(sharing_team())["level"][dimension]
         assert level["outcome"] == ""
         assert level["changed_to"] == ""
+        assert level["explanation"] == ""
 
     def test_allowed_values_in_comments(self):
         text = only_record(sharing_team())
-        assert 'outcome = ""     # confirmed or changed' in text
-        assert 'changed_to = ""  # exploring, practicing or sharing' in text
+        assert text.count('outcome = ""      # confirmed or changed') == 2
+        assert text.count('changed_to = ""   # exploring, practicing or sharing') == 2
 
 
 # ---------------------------------------------------------------------------- comprehension
@@ -392,7 +397,11 @@ class TestFindings:
 
     def test_explanation_comment_above_every_explanation(self):
         lines = only_record(delegation_unknown_team()).splitlines()
-        explanations = [i for i, line in enumerate(lines) if line.startswith("explanation =")]
+        # The level tables' explanations carry their own comment, on the same line.
+        own = 'explanation = ""  # why, never who said it; needed when outcome is changed'
+        explanations = [
+            i for i, line in enumerate(lines) if line.startswith("explanation =") and line != own
+        ]
         assert explanations
         for i in explanations:
             assert lines[i - 1] == EXPLANATION_COMMENT
@@ -428,10 +437,11 @@ class TestCoachFields:
     def test_no_coach_field_is_filled_in(self):
         record = parsed(delegation_unknown_team())
         values = [
-            record["level"]["outcome"],
-            record["level"]["changed_to"],
-            record["comprehension"]["level"],
+            record["level"][dimension][field]
+            for dimension in ("delegation", "engineering")
+            for field in ("outcome", "changed_to", "explanation")
         ]
+        values.append(record["comprehension"]["level"])
         for layer in ("intent", "behavior", "implementation"):
             values += [record["comprehension"][layer][f] for f in COACH_LAYER_FIELDS]
         for finding in record["finding"]:
@@ -582,7 +592,7 @@ class TestIsBlank:
     @pytest.mark.parametrize(
         "old, new",
         [
-            ('outcome = ""     # confirmed or changed', 'outcome = "confirmed"'),
+            ('outcome = ""      # confirmed or changed', 'outcome = "confirmed"'),
             ('changed_to = ""', 'changed_to = "sharing"'),
             ('level = ""  # exploring', 'level = "practicing"  # exploring'),
             ('understood_by = ""', 'understood_by = "people"'),
@@ -590,7 +600,7 @@ class TestIsBlank:
             ('covered_in_review = ""', 'covered_in_review = "no"'),
             ('explanation = ""', 'explanation = "They pair on it."'),
             ('meets_sharing = ""', 'meets_sharing = "yes"'),
-            ('outcome = ""      #', 'outcome = "revised"      #'),
+            ('outcome = ""      # confirmed, revised', 'outcome = "revised"  # confirmed, revised'),
         ],
     )
     def test_any_coach_field_filled_in(self, old, new):

@@ -1,15 +1,13 @@
 """The v4 level rules. Scoring only: no detection, no reporting.
 
 Within a dimension the lowest signal sets the level (METHODOLOGY.md, "From signals to a
-level"). Each team gets a level on each dimension, with no overall level (decision 36): the
-overall level computed here is kept only for the conversation record until #74 replaces it, and
-the report never shows it. The dimensions are AI Delegation & Governance,
-Engineering Practices and Comprehension. Comprehension is set only in conversation (decision 32),
-so in a scan it's always unknown and counts neither way: nothing here takes a Comprehension level,
-and its signals only raise questions. Unknown signals count neither way. Signals not built
-yet also count neither way, except that they cap the level at Practicing: Sharing needs every
-Sharing condition, and one that isn't checked yet isn't met. Every level is provisional; nothing
-here can confirm one.
+level"). Each team gets a level on each dimension, with no overall level (decision 36). The
+dimensions are AI Delegation & Governance, Engineering Practices and Comprehension.
+Comprehension is set only in conversation (decision 32), so in a scan it's always unknown and
+counts neither way: nothing here takes a Comprehension level, and its signals only raise questions.
+Unknown signals count neither way. Signals not built yet also count neither way, except that they
+cap the level at Practicing: Sharing needs every Sharing condition, and one that isn't checked yet
+isn't met. Every level is provisional; nothing here can confirm one.
 """
 
 from scanner.v4.models import (
@@ -157,8 +155,7 @@ def _delegation_unknown_reason(results: dict, agent_involved_count: int) -> str:
 
 
 def team_level(results: list, enough_data: bool, agent_involved_count: int) -> TeamLevel:
-    """A team's provisional level on each dimension from its counting signals, and the lowest of
-    the dimensions that are known, which only the conversation record still uses (#74).
+    """A team's provisional level on each dimension from its counting signals.
     Comprehension is always unknown in a scan, so it counts neither way. Missing counting signals
     count as not built; question-only signals among `results` are ignored.
     """
@@ -178,19 +175,7 @@ def team_level(results: list, enough_data: bool, agent_involved_count: int) -> T
     elif engineering is None:
         no_level = "Engineering Practices unknown: none of its signals could be read"
 
-    level, held = None, False
-    if not no_level:
-        known = [d for d in (delegation, engineering) if d is not None]
-        level = _capped(min(known, key=lambda lv: lv.value), bool(unbuilt))
-        # Held back when every known dimension is Sharing on the signals it checks.
-        pairs = [(delegation, delegation_held), (engineering, engineering_held)]
-        held = level is Level.PRACTICING and all(
-            d is Level.SHARING or was_held for d, was_held in pairs if d is not None
-        )
-
     return TeamLevel(
-        level=level,
-        upper_limit=level is not None and level is not Level.EXPLORING and bool(unbuilt),
         delegation=delegation,
         engineering=engineering,
         assessed=_keys(by_key, SignalStatus.ASSESSED),
@@ -198,7 +183,6 @@ def team_level(results: list, enough_data: bool, agent_involved_count: int) -> T
         not_built=unbuilt,
         delegation_unknown_reason=reason,
         no_level_reason=no_level,
-        held_back=held,
         delegation_held_back=delegation_held,
         engineering_held_back=engineering_held,
     )

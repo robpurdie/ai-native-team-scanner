@@ -180,8 +180,8 @@ isn't lost and the model can improve.
 - **A question for the conversation,** starting from the observation
 
 **The record.** After the conversation, the coach records each hypothesis as **confirmed**,
-**revised** (with the team's explanation) or **disproved**, and the level as confirmed or
-changed. The team sees the record and can correct it, under the same rules as the results.
+**revised** (with the team's explanation) or **disproved**, and each dimension's level as confirmed
+or changed. The team sees the record and can correct it, under the same rules as the results.
 
 **The next scan** reads the record. Findings the team has already explained are shown as
 explained rather than flagged again, unless something has changed.

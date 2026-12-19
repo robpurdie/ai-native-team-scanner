@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **The v4 conversation record holds a level outcome for each dimension, not one for the team** (#74, decisions 36 and 40). `[level.delegation]` and `[level.engineering]` each have `reported`, `outcome`, `changed_to` and `explanation`; a changed level needs the new level and an explanation, or the scan stops and names the field. With `--record`, the report now shows each dimension's recorded level, and Comprehension's, which earlier versions checked but never showed. Records are now written as `format_version = 2`. Records in format 1 still read as they were written: their one outcome for the whole team is shown, and isn't applied to either dimension
 - **The v4 preview reports the whole repository as one team** (#88, decision 38), instead of treating each combination of owners in CODEOWNERS as a team, and says it may include several teams' work. CODEOWNERS still drives the ownership findings and signal 8's areas, now listed under who looks after them. The team is named "Whole repository", so a conversation record written under an earlier name, such as "Whole repository (no owners named)", matches only once its `team` line is changed to `team = "Whole repository"`
 - **The v4 preview's opening lines say where the teams came from** (#90, decision 38): a roster, GitHub team membership or the whole repository. The note under the At a glance table now says only how to read that row
 

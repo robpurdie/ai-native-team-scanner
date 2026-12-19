@@ -16,14 +16,12 @@ def signal(key, level=None, unknown=False):
     return SignalResult(key, key, DIMENSION[key], SignalStatus.ASSESSED, level)
 
 
-def team(*signals, delegation=P, engineering=P, delegation_unknown=False, level=P, enough=True):
+def team(*signals, delegation=P, engineering=P, delegation_unknown=False, enough=True):
     by_key = {key: not_built(key) for key, _, _ in COUNTING_SIGNALS}
     by_key.update({s.key: s for s in signals})
     group = TeamGroup(name="@org/a", enough_data=enough, delegation_unknown=delegation_unknown)
     group.signals = list(by_key.values())
     group.level = TeamLevel(
-        level=level if enough else None,
-        upper_limit=False,
         delegation=None if delegation_unknown else delegation,
         engineering=engineering,
         assessed=(),
@@ -74,17 +72,15 @@ class TestWhereToStart:
         ]
 
     def test_takes_from_the_lowest_dimension(self):
-        group = team(
-            signal("2", P), signal("6", E), signal("5a", P), delegation=P, engineering=E, level=E
-        )
+        group = team(signal("2", P), signal("6", E), signal("5a", P), delegation=P, engineering=E)
         assert ("explore", "6") in keys(where_to_start(group))
 
     def test_lowest_dimension_wins_even_over_a_lower_numbered_signal(self):
-        group = team(signal("2", P), signal("5a", P), delegation=P, engineering=E, level=E)
+        group = team(signal("2", P), signal("5a", P), delegation=P, engineering=E)
         assert ("explore", "5a") in keys(where_to_start(group))
 
     def test_dimensions_tied_consider_the_signals_from_both(self):
-        group = team(signal("4", P), signal("6", E), delegation=E, engineering=E, level=E)
+        group = team(signal("4", P), signal("6", E), delegation=E, engineering=E)
         assert ("explore", "6") in keys(where_to_start(group))
 
     def test_signals_tied_go_to_the_lower_number(self):
@@ -92,7 +88,7 @@ class TestWhereToStart:
         assert ("explore", "5a") in keys(where_to_start(group))
 
     def test_exactly_one_question_from_the_explore_step(self):
-        group = team(signal("2", E), signal("4", E), signal("5a", E), signal("6", E), level=E)
+        group = team(signal("2", E), signal("4", E), signal("5a", E), signal("6", E))
         explore = [p for p in where_to_start(group) if p.kind in ("explore", "unknown")]
         assert len(explore) == 1
 
@@ -117,7 +113,7 @@ class TestWhereToStart:
         assert keys(where_to_start(group))[-1] == ("working", "5a")
 
     def test_at_most_three(self):
-        group = team(signal("2", S), signal("4", E), signal("5a", S), signal("6", E), level=E)
+        group = team(signal("2", S), signal("4", E), signal("5a", S), signal("6", E))
         assert len(where_to_start(group)) == 3
 
     def test_a_team_without_enough_data_starts_with_comprehension_then_the_data_gap(self):

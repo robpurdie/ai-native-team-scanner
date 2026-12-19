@@ -257,11 +257,10 @@ class TestDelegationBecomesAssessable:
         assert level.delegation is Level.PRACTICING  # Sharing, capped: signals 1, 3, 4 not built
         assert level.delegation_unknown_reason == ""
 
-    def test_low_verification_lowers_the_team_level(self):
+    def test_low_verification_lowers_delegation_only(self):
         level = team(run(mix(5, 10))).level
         assert level.delegation is Level.EXPLORING
         assert level.engineering is Level.PRACTICING
-        assert level.level is Level.EXPLORING
 
     def test_unreadable_checks_leave_delegation_unknown_with_a_precise_reason(self):
         level = team(run(agent_prs(10, results=(), unread=(CHECK_RUNS,)))).level

@@ -84,7 +84,7 @@ class TestMatching:
 
     def test_a_team_this_scan_doesnt_find_is_listed(self, tmp_path):
         save(tmp_path, "r.toml", real_record())
-        other = set_field(real_record(), "level", "outcome", '""')
+        other = set_field(real_record(), "level.delegation", "outcome", '""')
         other = other.replace(f'team = "{TEAM}"', 'team = "@example-org/gone"')
         save(tmp_path, "gone.toml", other)
         recorded = read(tmp_path)
@@ -169,13 +169,13 @@ class TestChecks:
         path.write_bytes(b'team = "\xff"\n')
         assert error(tmp_path) == f"Can't use the record {path}: it isn't UTF-8 text."
 
-    def test_another_format_version(self, tmp_path):
-        path = save(
-            tmp_path, "r.toml", real_record().replace("format_version = 1", "format_version = 2")
-        )
+    @pytest.mark.parametrize("version", ["0", "99", "true", "1.0", '"2"'])
+    def test_another_format_version(self, tmp_path, version):
+        text = real_record().replace("format_version = 2", f"format_version = {version}")
+        path = save(tmp_path, "r.toml", text)
         assert error(tmp_path) == (
-            f"Can't use the record {path}: its format_version is 2, and this version of Aints "
-            "reads format_version 1."
+            f"Can't use the record {path}: its format_version is {version}, and this version of "
+            "Aints reads format_version 1 or 2."
         )
 
     def test_another_repository(self, tmp_path):
@@ -197,8 +197,8 @@ class TestChecks:
         [
             ("signal-6", "outcome", '"maybe"', "confirmed, revised or disproved"),
             ("review_depth", "outcome", '"agreed"', "confirmed, revised or disproved"),
-            ("level", "outcome", '"revised"', "confirmed or changed"),
-            ("level", "changed_to", '"expert"', "exploring, practicing or sharing"),
+            ("level.delegation", "outcome", '"revised"', "confirmed or changed"),
+            ("level.engineering", "changed_to", '"expert"', "exploring, practicing or sharing"),
             ("comprehension", "level", '"high"', "exploring, practicing or sharing"),
             ("intent", "more_than_one_person", '"maybe"', "yes or no"),
             ("behavior", "covered_in_review", '"partly"', "yes or no"),
@@ -261,7 +261,7 @@ class TestChecks:
     @pytest.mark.parametrize(
         "where, field, named",
         [
-            ("level", "outcome", "level.outcome"),
+            ("level.delegation", "outcome", "level.delegation.outcome"),
             ("comprehension", "level", "comprehension.level"),
             (
                 "implementation",
@@ -370,7 +370,7 @@ class TestLessCommonRecords:
             tmp_path,
             "r.toml",
             "\n".join(lines[:start]).replace(
-                "format_version = 1", 'format_version = 1\nfinding = "none"'
+                "format_version = 2", 'format_version = 2\nfinding = "none"'
             ),
         )
         assert (

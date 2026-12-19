@@ -89,12 +89,13 @@ def blank_record(result=None, ran_at: datetime = RAN_AT) -> str:
 
 def section_bounds(lines: list, where: str) -> tuple:
     """(start, end) of a table: "ownership_spread" or "review_depth" for signals 8 and 10's
-    tables, "level", "comprehension", a layer, or a finding's id.
+    tables, "level.delegation" or "level.engineering", "level" (in a format 1 record),
+    "comprehension", a layer, or a finding's id.
     """
     if where in ("ownership_spread", "review_depth", "intent", "behavior", "implementation"):
         header = f"[comprehension.{where}]"
         starts = [i for i, line in enumerate(lines) if line.startswith(header)]
-    elif where in ("level", "comprehension"):
+    elif where in ("level", "level.delegation", "level.engineering", "comprehension"):
         starts = [i for i, line in enumerate(lines) if line.split("  #")[0] == f"[{where}]"]
     else:
         starts = [

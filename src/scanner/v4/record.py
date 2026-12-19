@@ -29,8 +29,15 @@ from scanner.v4.models import (
 from scanner.v4.reporter import team_findings, team_name
 from scanner.v4.thresholds import COMPREHENSION_LAYERS, OWNERSHIP_SPREAD, REVIEW_DEPTH
 
-FORMAT_VERSION = 1
+# The record's format. Each change to its fields gets a new number, and earlier ones are still read
+# as they were written (decision 40): 1 held one level outcome for the whole team; 2 holds one for
+# each dimension.
+FORMAT_VERSION = 2
+READABLE_VERSIONS = (1, 2)
 RECORDED_BY = "coach"
+
+# The tables under [level], one for each dimension the scan gives a level.
+LEVEL_TABLES = ("delegation", "engineering")
 
 # The longest a file name gets, before ".toml" and any suffix that tells two teams apart.
 MAX_FILE_NAME = 80
@@ -152,28 +159,31 @@ def _header(
 
 
 def _scan_levels(group: TeamGroup) -> tuple:
-    """(overall, delegation, engineering) as the scan reported them."""
+    """(delegation, engineering) as the scan reported them."""
     team = group.level
     if team is None or not group.enough_data:
-        return "none", "none", "none"
-    overall = _level(team.level) if team.level is not None else "none"
+        return "none", "none"
     delegation = "unknown" if team.delegation_unknown_reason else _level(team.delegation)
-    return overall, delegation, _level(team.engineering)
+    return delegation, _level(team.engineering)
 
 
-def _level_table(group: TeamGroup) -> list:
-    overall, delegation, engineering = _scan_levels(group)
-    return [
-        "",
-        "[level]",
-        "# What the scan reported. Leave as is.",
-        f"overall = {toml_string(overall)}",
-        f"delegation = {toml_string(delegation)}",
-        f"engineering = {toml_string(engineering)}",
-        "# For the coach:",
-        'outcome = ""     # confirmed or changed',
-        'changed_to = ""  # exploring, practicing or sharing; only when outcome is changed',
-    ]
+def _level_tables(group: TeamGroup) -> list:
+    """A table for each dimension the scan gives a level (decision 36). Comprehension's level is
+    the coach's alone, in its own table.
+    """
+    lines = []
+    for name, reported in zip(LEVEL_TABLES, _scan_levels(group)):
+        lines += [
+            "",
+            f"[level.{name}]",
+            "# What the scan reported. Leave as is.",
+            f"reported = {toml_string(reported)}",
+            "# For the coach:",
+            'outcome = ""      # confirmed or changed',
+            'changed_to = ""   # exploring, practicing or sharing; only when outcome is changed',
+            'explanation = ""  # why, never who said it; needed when outcome is changed',
+        ]
+    return lines
 
 
 def _signal(group: TeamGroup, key: str) -> SignalResult:
@@ -339,7 +349,7 @@ def _record_text(
     local_changes: bool,
 ) -> str:
     lines = _header(result, group, ran_at, commit, local_changes)
-    lines += _level_table(group)
+    lines += _level_tables(group)
     lines += _comprehension(group, (result.window_end - result.window_start).days)
     lines += _findings(result, group)
     return "\n".join(lines) + "\n"
@@ -377,11 +387,25 @@ _QUESTION_KEYS = (
 )
 
 
+def _level_coach_values(record: dict) -> list:
+    """The level fields the coach fills in, in the record's own format. Raises KeyError for a
+    format this version doesn't know.
+    """
+    level = record["level"]
+    if _LEVEL_KEYS[record["format_version"]] is _WHOLE_TEAM_LEVEL_KEYS:
+        return [level["outcome"], level["changed_to"]]
+    return [
+        level[name][field]
+        for name in LEVEL_TABLES
+        for field in ("outcome", "changed_to", "explanation")
+    ]
+
+
 def _coach_values(record: dict) -> list:
     """Every field the coach fills in. Raises KeyError, TypeError or AttributeError when the
     record isn't shaped like one.
     """
-    values = [record["level"]["outcome"], record["level"]["changed_to"]]
+    values = _level_coach_values(record)
     comprehension = record["comprehension"]
     values.append(comprehension["level"])
     for layer, _ in COMPREHENSION_LAYERS:
@@ -416,8 +440,18 @@ def is_blank(text: str) -> bool:
     return all(isinstance(value, str) and value == "" for value in values)
 
 
-# Every key a scan can write, table by table, so that any other key is the coach's. A table is a
-# dict of its keys; "finding" is a list of tables, each with the keys below.
+# The [level] table's keys in each format.
+_WHOLE_TEAM_LEVEL_KEYS: dict = dict.fromkeys(
+    ("overall", "delegation", "engineering", "outcome", "changed_to")
+)
+_DIMENSION_LEVEL_KEYS: dict = {
+    name: dict.fromkeys(("reported", "outcome", "changed_to", "explanation"))
+    for name in LEVEL_TABLES
+}
+_LEVEL_KEYS = {1: _WHOLE_TEAM_LEVEL_KEYS, 2: _DIMENSION_LEVEL_KEYS}
+
+# Every key a scan can write, except [level]'s, table by table, so that any other key is the
+# coach's. A table is a dict of its keys; "finding" is a list of tables, each with the keys below.
 _LAYER_KEYS = {"understood_by": None, "more_than_one_person": None, "covered_in_review": None}
 _SCHEMA: dict = {
     "format_version": None,
@@ -429,7 +463,6 @@ _SCHEMA: dict = {
     "ran_at": None,
     "aints_commit": None,
     "aints_local_changes": None,
-    "level": dict.fromkeys(("overall", "delegation", "engineering", "outcome", "changed_to")),
     "comprehension": {
         "anchor_pr": None,
         "anchor_agent_involved": None,
@@ -496,4 +529,6 @@ def can_overwrite(existing: str, fresh: str) -> bool:
         return False
     if not _comment_lines(existing) <= _comment_lines(fresh) | _FORMER_COMMENTS:
         return False
-    return _only_known_keys(tomllib.loads(existing), _SCHEMA)
+    record = tomllib.loads(existing)
+    schema = {**_SCHEMA, "level": _LEVEL_KEYS[record["format_version"]]}
+    return _only_known_keys(record, schema)

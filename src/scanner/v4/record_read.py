@@ -5,6 +5,9 @@ Every record in the folder is checked before any is used. A record that can't be
 scan, naming the file and the problem. A record for a team this scan doesn't find, or a finding it
 doesn't produce, isn't an error: it's listed in the report.
 
+Records in earlier formats are read as they were written (decision 40): nothing in them is
+converted, and the file is never changed.
+
 What the scan observed when the record was written is compared with what it observes now, using
 the record this scan would write, so both sides are the same plain values. Only what the scan
 concludes is compared: a finding's status and level, and whether signal 8 or 10 raised its
@@ -14,21 +17,32 @@ record").
 """
 
 import tomllib
+from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
 
-from scanner.v4.models import RecordedOutcome, RecordedTeam, RecordsRead, SkeletonAssessment
-from scanner.v4.record import FORMAT_VERSION, build_records
+from scanner.v4.models import (
+    DELEGATION,
+    ENGINEERING,
+    RecordedLevel,
+    RecordedOutcome,
+    RecordedTeam,
+    RecordsRead,
+    SkeletonAssessment,
+)
+from scanner.v4.record import LEVEL_TABLES, READABLE_VERSIONS, build_records
 from scanner.v4.reporter import team_name
 from scanner.v4.thresholds import COMPREHENSION_LAYERS
 
 FINDING_OUTCOMES = ("confirmed", "revised", "disproved")
 LEVEL_OUTCOMES = ("confirmed", "changed")
 LEVELS = ("exploring", "practicing", "sharing")
+REPORTED = LEVELS + ("unknown", "none")
 YES_NO = ("yes", "no")
 UNDERSTOOD_BY = ("people", "agents", "written artifacts")
 
-# Signals 8 and 10's tables in a record, by the report's key.
+# The dimension each of [level]'s tables is for, and signals 8 and 10's tables by the report's key.
+LEVEL_DIMENSIONS = dict(zip(LEVEL_TABLES, (DELEGATION, ENGINEERING)))
 SIGNAL_TABLES = {"8": "ownership_spread", "10": "review_depth"}
 
 # What's compared between then and now: what the scan concludes, never its counts.
@@ -104,18 +118,66 @@ def _has_coach_fields(table: dict) -> bool:
     return table.get("raises_question") is True or table.get("status") == "unknown"
 
 
-def _check_level_and_comprehension(record: dict) -> None:
+def _whole_team_level(record: dict, recorded_on: date) -> tuple:
+    """Format 1's one outcome for the whole team, as recorded: it can't be told which dimension it
+    was about, so it's never applied to one.
+    """
     level = _field(record, "level", "level.outcome")
-    _choice(level, "outcome", "level.outcome", LEVEL_OUTCOMES)
-    _choice(level, "changed_to", "level.changed_to", LEVELS)
+    outcome = _choice(level, "outcome", "level.outcome", LEVEL_OUTCOMES)
+    changed_to = _choice(level, "changed_to", "level.changed_to", LEVELS)
+    if not (outcome or changed_to):
+        return ()
+    overall = level.get("overall") if isinstance(level, dict) else None
+    reported = overall if isinstance(overall, str) else ""
+    return (RecordedLevel("", outcome, reported, changed_to, "", recorded_on),)
+
+
+def _dimension_level(record: dict, table: str, recorded_on: date) -> RecordedLevel:
+    """One dimension's outcome. A change needs the new level and why."""
+    name = f"level.{table}"
+    level = _field(_field(record, "level", f"{name}.outcome"), table, f"{name}.outcome")
+    reported = _field(level, "reported", f"{name}.reported")
+    if reported not in REPORTED:
+        raise _Problem(
+            f"{name}.reported is {_shown(reported)}; the scan writes {_or(REPORTED)} there"
+        )
+    outcome = _choice(level, "outcome", f"{name}.outcome", LEVEL_OUTCOMES)
+    changed_to = _choice(level, "changed_to", f"{name}.changed_to", LEVELS)
+    explanation = _explanation(level, f"{name}.explanation")
+    if outcome == "changed":
+        for field, value in (("changed_to", changed_to), ("explanation", explanation)):
+            if not value.strip():
+                raise _Problem(
+                    f'{name}.{field} is blank; it\'s needed when {name}.outcome is "changed"'
+                )
+    elif changed_to:
+        raise _Problem(
+            f'{name}.changed_to is {_shown(changed_to)}, but {name}.outcome isn\'t "changed"'
+        )
+    return RecordedLevel(
+        LEVEL_DIMENSIONS[table], outcome, str(reported), changed_to, explanation, recorded_on
+    )
+
+
+def _levels(record: dict, version: int, recorded_on: date) -> tuple:
+    """Each level outcome the coach recorded, read in the record's own format."""
+    if version == 1:
+        return _whole_team_level(record, recorded_on)
+    levels = [_dimension_level(record, table, recorded_on) for table in LEVEL_TABLES]
+    return tuple(level for level in levels if level.outcome)
+
+
+def _comprehension_level(record: dict) -> str:
+    """Comprehension's level, or "" if the coach left it blank. Its layers are checked too."""
     comprehension = _field(record, "comprehension", "comprehension.level")
-    _choice(comprehension, "level", "comprehension.level", LEVELS)
+    level = _choice(comprehension, "level", "comprehension.level", LEVELS)
     for layer, _ in COMPREHENSION_LAYERS:
         name = f"comprehension.{layer.lower()}"
         fields = _field(comprehension, layer.lower(), f"{name}.understood_by")
         _understood_by(fields, name)
         _choice(fields, "more_than_one_person", f"{name}.more_than_one_person", YES_NO)
         _choice(fields, "covered_in_review", f"{name}.covered_in_review", YES_NO)
+    return level
 
 
 def _signal_tables(record: dict) -> dict:
@@ -179,10 +241,12 @@ class _Record:
         except tomllib.TOMLDecodeError as error:
             raise _Problem(f"it isn't valid TOML ({error})") from None
         version = _field(record, "format_version", "format_version")
-        if version != FORMAT_VERSION or isinstance(version, bool):
+        if not isinstance(version, int) or isinstance(version, bool):
+            version = None
+        if version not in READABLE_VERSIONS:
             raise _Problem(
-                f"its format_version is {_shown(version)}, and this version of Aints reads "
-                f"format_version {FORMAT_VERSION}"
+                f"its format_version is {_shown(record['format_version'])}, and this version of "
+                f"Aints reads format_version {_or(tuple(str(v) for v in READABLE_VERSIONS))}"
             )
         recorded_for = _field(record, "repository", "repository")
         if recorded_for != repository:
@@ -192,7 +256,8 @@ class _Record:
             raise _Problem(f"team is {_shown(team)}; it must be text in quotes")
         self.team = team
         self.recorded_on = _recorded_on(record)
-        _check_level_and_comprehension(record)
+        self.levels = _levels(record, version, self.recorded_on)
+        self.comprehension_level = _comprehension_level(record)
         self.signals = _signal_tables(record)
         self.findings = _findings(record)
 
@@ -260,6 +325,14 @@ def _match(record: _Record, fresh: dict) -> tuple:
     return outcomes, unmatched
 
 
+def _level_now(level: RecordedLevel, fresh: dict) -> RecordedLevel:
+    """The recorded level with what the scan reports for its dimension now."""
+    for table, dimension in LEVEL_DIMENSIONS.items():
+        if level.dimension == dimension:
+            return replace(level, now=fresh["level"][table]["reported"])
+    return level
+
+
 # ---------------------------------------------------------------------------- the folder
 
 
@@ -297,7 +370,16 @@ def read_records(folder: str | Path, result: SkeletonAssessment) -> RecordsRead:
             unmatched_teams.append((name, record.team))
             continue
         outcomes, unmatched = _match(record, fresh[record.team])
-        teams.append(RecordedTeam(file=name, team=record.team, outcomes=outcomes))
+        teams.append(
+            RecordedTeam(
+                file=name,
+                team=record.team,
+                recorded_on=record.recorded_on,
+                outcomes=outcomes,
+                levels=tuple(_level_now(level, fresh[record.team]) for level in record.levels),
+                comprehension_level=record.comprehension_level,
+            )
+        )
         unmatched_findings += [(name, record.team, finding_id) for finding_id in unmatched]
     return RecordsRead(
         folder=str(folder),

@@ -263,8 +263,6 @@ class TestLevelSectionBranchesSetByHand:
     def test_known_delegation_level_is_shown_as_provisional(self):
         result = self._result()
         result.groups[0].level = TeamLevel(
-            level=Level.PRACTICING,
-            upper_limit=False,
             delegation=Level.PRACTICING,
             engineering=Level.SHARING,
             assessed=("1", "6"),
@@ -286,8 +284,6 @@ class TestLevelSectionBranchesSetByHand:
     def _sharing(self, unknown, delegation=Level.SHARING):
         result = self._result()
         result.groups[0].level = TeamLevel(
-            level=delegation,
-            upper_limit=False,
             delegation=delegation,
             engineering=Level.SHARING,
             assessed=("1", "6"),
@@ -945,8 +941,6 @@ class TestAProfileWithNoOverallLevel:
     def test_engineering_with_no_readable_signal_has_no_level_on_that_dimension(self):
         result = assess("example-org/example-repo", WINDOW, prs(10), NO_CODEOWNERS, LISTS)
         result.groups[0].level = TeamLevel(
-            level=None,
-            upper_limit=False,
             delegation=Level.PRACTICING,
             engineering=None,
             assessed=("1",),

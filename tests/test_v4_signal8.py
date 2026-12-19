@@ -253,7 +253,7 @@ class TestSignal8:
         low, high = team_at(0), team_at(10)
         assert signal8(run(spread(0, 10))).raises_question is True
         assert low == high
-        assert low.level is Level.PRACTICING
+        assert low.engineering is Level.PRACTICING
 
     def test_finding_asks_its_question_only_below_80_percent(self):
         below = run(spread(79, 100))
