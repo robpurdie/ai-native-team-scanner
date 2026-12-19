@@ -54,6 +54,7 @@ from scanner.v4.thresholds import (
     COMPREHENSION_OPENING,
     MIN_AGENT_INVOLVED_PRS,
     MIN_MERGED_PRS,
+    NO_PERSON_QUESTION,
     PLAIN_NAMES,
     QUICK_APPROVAL_MIN_LINES,
     QUICK_APPROVAL_MINUTES,
@@ -71,17 +72,14 @@ TEAM_SOURCES = {
         "repository is reported as one team"
     ),
 }
-# The same, when there is a roster but the teams didn't come from it: attributing pull requests to
-# its teams is #87.
-ROSTER_NOT_USED = (
-    "a team roster was provided but this version doesn't use it yet, and GitHub team membership "
-    "wasn't read, so the whole repository is reported as one team"
-)
 # How to read the whole repository's row. Why it's one row is in the opening lines.
 WHOLE_REPOSITORY_NOTE = (
     "The whole repository may include several teams' work, so its levels may not describe any one "
     "of them."
 )
+# The pull requests that count toward no team on the roster (decision 39).
+NOT_ON_ROSTER = "Not on the roster"
+NO_TEAM_HAS_PRS = "No team on the roster has merged pull requests here"
 SPOTLIGHT_HEADING = "✨ What's working"
 
 _THRESHOLDS = {
@@ -178,7 +176,7 @@ class _Report:
 
     def recorded_text(self, group: TeamGroup, key: str) -> str:
         """What the team's conversation record says about one finding, or "" if nothing."""
-        team = self._teams.get(self.team_name(group))
+        team = self._teams.get(team_name(self.result, group))
         found = team.outcomes.get(key) if team else None
         return recorded_line(found) if found else ""
 
@@ -199,11 +197,12 @@ class _Report:
         return f" The exceptions are {self.pr_list(numbers)}."
 
     def team_name(self, group: TeamGroup) -> str:
-        return team_name(self.result, group)
+        """A team's name in markdown: a roster's names are shown as typed."""
+        return plain(team_name(self.result, group))
 
 
 def team_name(result: SkeletonAssessment, group: TeamGroup) -> str:
-    """A team's name as the report shows it."""
+    """A team's name as it was given, which is how conversation records are matched."""
     return group.name
 
 
@@ -792,19 +791,72 @@ def _covers_whole_repository(result: SkeletonAssessment) -> bool:
     return result.team_source is TeamSource.WHOLE_REPOSITORY
 
 
-def _team_source(result: SkeletonAssessment) -> str:
-    if result.roster_provided and _covers_whole_repository(result):
-        return ROSTER_NOT_USED
-    return TEAM_SOURCES[result.team_source]
+def _outside_teams(report: _Report) -> list:
+    """The lines under the table about what isn't in it: pull requests in no team, then teams with
+    no pull requests.
+    """
+    outside, out = report.result.not_on_roster, []
+    if outside is not None and (outside.pr_numbers or outside.no_person):
+        people = _plural(len(outside.pr_numbers), "merged pull request", "merged pull requests")
+        agents = _plural(len(outside.no_person), "agent pull request", "agent pull requests")
+        out += [
+            "",
+            f"**{NOT_ON_ROSTER}:** {people} whose person isn't on the roster, and {agents} where "
+            "no person could be found.",
+        ]
+    if report.result.quiet_teams:
+        names = _and([plain(name) for name in report.result.quiet_teams])
+        out += ["", f"On the roster, with no merged pull requests here: {names}."]
+    return out
+
+
+def _not_on_roster(report: _Report) -> list:
+    """The pull requests in no team, in two kinds: whose person isn't on the roster, with who to
+    add, and agents' with no person found. Only totals: never a count for one person.
+    """
+    outside = report.result.not_on_roster
+    if outside is None or not (outside.pr_numbers or outside.no_person):
+        return []
+    out = [
+        f"## {NOT_ON_ROSTER}",
+        "",
+        "These merged pull requests aren't part of any team in this report, so they have no levels "
+        "or findings.",
+        "",
+    ]
+    if outside.pr_numbers:
+        count = _plural(len(outside.pr_numbers), "merged pull request", "merged pull requests")
+        text = f"**People who aren't on the roster.** {count} came through people not on it."
+        if outside.logins:
+            text += (
+                " To count this work toward a team, add these logins to the roster: "
+                f"{', '.join(f'`{login}`' for login in outside.logins)}."
+            )
+        if outside.deleted:
+            text += " Some came through a deleted account, which can't be added."
+        out += [text, ""]
+    if outside.no_person:
+        numbers = tuple(outside.no_person)
+        count = _plural(len(numbers), "agent pull request", "agent pull requests")
+        text = (
+            f"**Agent pull requests where no person could be found.** {count}: "
+            f"{report.pr_list(numbers)}. No co-author, assignee or approval pointed to one team."
+        )
+        if outside.reviews_unread:
+            text += (
+                f" Reviews couldn't be read on {with_commas(outside.reviews_unread)} of them, so "
+                "who approved those is unknown."
+            )
+        out += [f"{text} 💬 {NO_PERSON_QUESTION}", ""]
+    return out
 
 
 def _at_a_glance(report: _Report) -> list:
-    out = [
-        "## At a glance",
-        "",
-        "| Team | Delegation | Engineering | Comprehension |",
-        "|---|---|---|---|",
-    ]
+    out = ["## At a glance", ""]
+    if report.result.groups:
+        out += ["| Team | Delegation | Engineering | Comprehension |", "|---|---|---|---|"]
+    else:
+        out.append(f"{NO_TEAM_HAS_PRS}, so there are no levels to show.")
     marked = False
     for group in report.result.groups:
         levels = _dimensions(group)
@@ -814,6 +866,7 @@ def _at_a_glance(report: _Report) -> list:
         out += ["", HELD_BACK_NOTE]
     if _covers_whole_repository(report.result):
         out += ["", WHOLE_REPOSITORY_NOTE]
+    out += _outside_teams(report)
     out += [
         "",
         "Delegation is AI Delegation & Governance, and Engineering is Engineering Practices. "
@@ -903,6 +956,13 @@ def _teams_found(report: _Report) -> list:
         "Aints takes teams from a roster the organization provides, then from GitHub team "
         "membership, and otherwise reads the whole repository as one team."
     ]
+    if result.team_source is TeamSource.ROSTER:
+        body[0] += (
+            " Each merged pull request counts toward the team of the person who wrote it. One from "
+            "an agent account counts toward the team of the first person found: a co-author "
+            "credited in its commits, then whoever is assigned to it, then the last person who "
+            "approved it before the merge."
+        )
     owners = "CODEOWNERS shows who looks after which code, not who is on a team."
     findings = _findings(result, "ownership")
     if source.status == "missing":
@@ -952,6 +1012,13 @@ def _area_lines(areas: list) -> list:
     return lines
 
 
+def _nothing(report: _Report, what: str) -> str:
+    """Why a part that lists something for each team is empty."""
+    if not report.result.groups:
+        return f"{NO_TEAM_HAS_PRS}."
+    return f"{what} in the {report.days} days."
+
+
 def _people_per_area(report: _Report) -> list:
     body = [
         "An area is a path named in CODEOWNERS, or a top-level folder where no CODEOWNERS rule "
@@ -963,7 +1030,7 @@ def _people_per_area(report: _Report) -> list:
     ]
     groups = [g for g in report.result.groups if g.areas]
     if not groups:
-        body.append(f"No areas changed in the {report.days} days.")
+        body.append(_nothing(report, "No areas changed"))
     for group in groups:
         if report.several:
             body += [f"**{report.team_name(group)}:**", ""]
@@ -1063,7 +1130,7 @@ def _quick_approvals(report: _Report) -> list:
     ]
     groups = [g for g in report.result.groups if g.review_depth is not None and g.pr_count]
     if not groups:
-        body.append(f"No merged pull requests in the {report.days} days.")
+        body.append(_nothing(report, "No merged pull requests"))
     for group in groups:
         depth = group.review_depth
         if report.several:
@@ -1321,7 +1388,7 @@ def render(
         f"({_window(report)}): merged pull requests, their reviews, comments and automated "
         "checks, and the repository's ownership and agent instruction files.",
         "",
-        f"**Where the teams came from:** {_team_source(result)}.",
+        f"**Where the teams came from:** {TEAM_SOURCES[result.team_source]}.",
         "",
         callout + ".",
         "",
@@ -1329,6 +1396,7 @@ def render(
     out += _at_a_glance(report)
     for group in result.groups:
         out += _team_sections(group, report)
+    out += _not_on_roster(report)
     out += [
         "## 🌫️ What this scan can't see",
         "",

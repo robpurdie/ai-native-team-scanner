@@ -4,6 +4,7 @@ configuration, and how closely a large change was reviewed. No scoring.
 Only declarations count. Aints never infers AI use from writing style (DECISIONS.md, decision 8).
 """
 
+import re
 from collections.abc import Iterable
 from datetime import datetime
 
@@ -224,6 +225,43 @@ def latest_human_approval(pr: PullRequest, lists: AccountLists) -> Review | None
         and _is_person(r.reviewer, r.reviewer_is_bot, lists)
     ]
     return max(approvals, key=lambda r: r.submitted_at, default=None)
+
+
+# A co-author trailer with GitHub's no-reply address, the only kind that holds a login. Any other
+# address is left alone: turning it into a login would be a guess.
+_NOREPLY_COAUTHOR = re.compile(
+    r"^co-authored-by:(.*<(?:\d+\+)?([a-z0-9-]+)@users\.noreply\.github\.com>)\s*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _people(accounts: Iterable[tuple], lists: AccountLists) -> tuple:
+    """The people among (login, is_bot) pairs, each once, in order."""
+    found: dict = {}
+    for login, is_bot in accounts:
+        if _is_person(login, is_bot, lists):
+            found.setdefault(login.lower(), login)
+    return tuple(found.values())
+
+
+def human_coauthors(pr: PullRequest, lists: AccountLists) -> tuple:
+    """The people credited as co-authors in the PR's commits, where the trailer holds a login. A
+    trailer that names an AI tool never counts, even if its address looks like a person's.
+    """
+    return _people(
+        (
+            (login, False)
+            for message in pr.commit_messages
+            for value, login in _NOREPLY_COAUTHOR.findall(message)
+            if not CoAuthorDetector.detect_ai_coauthor(f"Co-authored-by: {value}")[0]
+        ),
+        lists,
+    )
+
+
+def assigned_people(pr: PullRequest, lists: AccountLists) -> tuple:
+    """The people assigned to the PR."""
+    return _people(pr.assignees, lists)
 
 
 def approved_final_commit(pr: PullRequest, approval: Review) -> bool | None:

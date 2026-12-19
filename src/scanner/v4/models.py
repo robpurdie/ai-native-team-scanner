@@ -76,7 +76,8 @@ class AccountLists:
 @dataclass(frozen=True)
 class Roster:
     """The teams an organization's configuration lists (DECISIONS.md, decision 38). Used only to
-    work out which team did the work: never shown in a report.
+    work out which team did the work: the report shows a member's login only for their own part in
+    it, as it does without a roster.
 
     teams: every team's name, in the order listed.
     team_of: each person's login, in lower case, and the one team their work counts toward: their
@@ -156,6 +157,7 @@ class PullRequest:
     comments_unread: whether the comments couldn't be read, or weren't read. A PR built without
     comment data hasn't read them, so whether anyone commented is unknown, not "nobody".
     head_sha: the PR's final commit; "" if it isn't known.
+    assignees: (login, is_bot) for each account assigned to the PR.
     """
 
     number: int
@@ -177,6 +179,7 @@ class PullRequest:
     comments: tuple = ()
     comments_unread: bool = True
     head_sha: str = ""
+    assignees: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -499,6 +502,35 @@ class TeamGroup:
 
 
 @dataclass
+class NotOnRoster:
+    """Merged PRs that count toward no team on the roster (decision 39). Not a team, so it has no
+    levels, findings or conversation record, and it holds no count for any one person.
+
+    pr_numbers: PRs whose person isn't on the roster. logins: those people, sorted, to add to it.
+    deleted: a deleted account is among them; it can't be added.
+    no_person: agent PRs where no person could be found. reviews_unread: on how many of those the
+    reviews couldn't be read, so who approved them is unknown.
+    """
+
+    pr_numbers: list = field(default_factory=list)
+    logins: tuple = ()
+    deleted: bool = False
+    no_person: list = field(default_factory=list)
+    reviews_unread: int = 0
+
+
+@dataclass(frozen=True)
+class Attribution:
+    """Where every counted PR landed, given a roster: each team's PRs by the team's name, the rest,
+    and the teams with none.
+    """
+
+    teams: dict
+    not_on_roster: NotOnRoster
+    quiet_teams: tuple = ()
+
+
+@dataclass
 class SkeletonAssessment:
     """Everything the v4 preview report shows, including each team's provisional level."""
 
@@ -524,7 +556,8 @@ class SkeletonAssessment:
     pr_titles: dict = field(default_factory=dict)  # every counted PR's title, by number
     merged_pr_count: int = 0  # counted PRs, each once, whichever teams own it
     agent_involved_pr_count: int = 0  # of those, the ones with declared AI involvement
-    roster_provided: bool = False  # the configuration has a team roster, used or not
+    not_on_roster: NotOnRoster | None = None  # PRs in no team; None without a roster
+    quiet_teams: tuple = ()  # the roster's teams with no merged PRs here, in its order
 
 
 # ---------------------------------------------------------------------------- conversation records

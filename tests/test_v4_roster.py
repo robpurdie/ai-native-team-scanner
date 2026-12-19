@@ -1,4 +1,6 @@
-"""v4: a team roster in the configuration (#86, decision 38). Loaded and checked, not used yet."""
+"""v4: a team roster in the configuration, loaded and checked (#86, decision 38). How it's used to
+attribute pull requests to teams is in test_v4_attribution.py (#87).
+"""
 
 from pathlib import Path
 from unittest.mock import Mock
@@ -246,11 +248,7 @@ class TestCommand:
 
 
 class TestReport:
-    LINE = (
-        "**Where the teams came from:** a team roster was provided but this version doesn't use "
-        "it yet, and GitHub team membership wasn't read, so the whole repository is reported as "
-        "one team."
-    )
+    LINE = "**Where the teams came from:** a roster the organization provided."
     WITHOUT = (
         "**Where the teams came from:** no team roster was provided and GitHub team membership "
         "wasn't read, so the whole repository is reported as one team."
@@ -263,20 +261,25 @@ class TestReport:
             "example-org/example-repo", WINDOW, pulls, NO_CODEOWNERS, NO_LISTS, roster=roster
         )
 
-    def test_only_the_opening_line_changes(self, load):
+    def test_the_same_work_on_one_team_has_the_same_levels(self, load):
         without = render(self.result())
         text = render(self.result(load(VALID)))
-        assert without.count(self.WITHOUT) == 1
-        assert text == without.replace(self.WITHOUT, self.LINE)
+        assert without.count(self.WITHOUT) == 1 and self.LINE not in without
+        assert text.count(self.LINE) == 1 and self.WITHOUT not in text
+        row = next(line for line in without.splitlines() if line.startswith("| Whole repository |"))
+        assert row.replace("Whole repository", "Payments") in text.splitlines()
 
-    def test_pull_requests_stay_with_the_whole_repository(self, load):
+    def test_pull_requests_go_to_the_rosters_teams(self, load):
         result = self.result(load(VALID))
-        assert result.team_source is TeamSource.WHOLE_REPOSITORY
-        assert [group.name for group in result.groups] == ["Whole repository"]
+        assert result.team_source is TeamSource.ROSTER
+        assert [group.name for group in result.groups] == ["Payments"]
+        assert result.groups[0].pr_count == 12
 
-    def test_the_roster_itself_isnt_in_the_report(self, load):
+    def test_the_report_names_teams_but_not_members_with_no_part_in_the_work(self, load):
         text = render(self.result(load(VALID)))
-        for private in ("Payments", "Search", "octo-ben", "octo-cy"):
+        for name in ("Payments", "Search"):
+            assert name in text
+        for private in ("octo-ben", "octo-cy"):
             assert private not in text
 
     def test_report_design_has_the_same_line(self):

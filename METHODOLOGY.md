@@ -123,9 +123,17 @@ writes nothing if:
 - the roster isn't written as above, for example when a setting for the whole scan is below the
   teams, where it would be read as part of one
 
-**The preview checks the roster but doesn't use it yet**
-([#87](https://github.com/robpurdie/ai-native-team-scanner/issues/87)): it still reports the
-whole repository as one team, and the report says so.
+With a roster, each merged PR counts toward the team of the person who wrote it. For a PR from an
+agent account, the scan looks for a person credited as co-author, then a person assigned to the PR,
+then the last person to approve it before the merge
+([decision 39](DECISIONS.md#39-how-a-roster-attributes-pull-requests-to-teams)).
+
+PRs that reach no team are listed under **Not on the roster**, in two kinds:
+
+- **People who aren't on the roster:** the report gives the logins to add. Add each person to their
+  team and scan again. Some may belong to no team in scope, such as outside contributors.
+- **Agent PRs where no person could be found:** ask the team who directed the work and who checked
+  it. Crediting or assigning that person on the PR lets the next scan find them.
 
 A roster is the organization's data about people. Keep the configuration file that holds it in the
 organization's private repository, with the [conversation records](#where-records-live), and never

@@ -8,6 +8,7 @@ from collections.abc import Iterable
 
 from scanner.models import ObservationWindow
 from scanner.v4.areas import ROOT_AREA, area_of
+from scanner.v4.attribution import attribute
 from scanner.v4.codeowners import parse_codeowners, rule_for
 from scanner.v4.config import (
     BUILTIN_AGENT_CONFIG_PATTERNS,
@@ -44,6 +45,7 @@ from scanner.v4.models import (
     AgentConfigReading,
     AgentConfigSource,
     AreaPeople,
+    Attribution,
     CodeownersSource,
     Finding,
     Level,
@@ -100,7 +102,6 @@ CANT_SEE = [
 # Built into the v4 design but not into this version. Not unknown: just not checked yet.
 NOT_YET_CHECKED = [
     "Issues assigned to agents (declared AI involvement)",
-    "A team roster in the configuration (team grouping)",
     "GitHub team membership, and whether a named owning team worked on its code in the window "
     "(team grouping)",
     "Signal 1: Human review of agent work",
@@ -137,7 +138,6 @@ NOT_YET_CHECKED_GROUPS = (
         "Also not yet built",
         (
             "Issues assigned to agents",
-            "A team roster in the configuration",
             "GitHub team membership",
             "Using the conversation record to change levels: the scan reads records back and "
             "shows each outcome beside its finding, but doesn't yet change a level or set "
@@ -197,12 +197,14 @@ def _names(names: Iterable[str]) -> str:
     return ", ".join(sorted(names)) if names else "none"
 
 
-def _teams(counted: list) -> tuple:
-    """(where the teams came from, each team's merged PRs by the team's name). Nothing the scan
-    reads names teams yet (a roster is checked but not used until #87, and GitHub team membership
-    is #89), so the whole repository is one team. CODEOWNERS never names teams: it shows who looks
-    after which code (decision 38).
+def _teams(counted: list, attribution: Attribution | None) -> tuple:
+    """(where the teams came from, each team's merged PRs by the team's name). With a roster, each
+    PR is attributed to a team through a person. Without one, nothing the scan reads names teams yet
+    (GitHub team membership is #89), so the whole repository is one team. CODEOWNERS never names
+    teams: it shows who looks after which code (decision 38).
     """
+    if attribution is not None:
+        return TeamSource.ROSTER, attribution.teams
     return TeamSource.WHOLE_REPOSITORY, {WHOLE_REPOSITORY: counted}
 
 
@@ -338,7 +340,7 @@ def assess(
     """Assess one repository's merged PRs in the window, with each team's provisional level.
     agent_config is what the repository's files hold now; without it, signal 4 can only be read
     from PRs that changed agent configuration. size_patterns are the files left out of a PR's line
-    count (signal 10). roster isn't used yet (#87): the assessment says only that there was one.
+    count (signal 10). roster is the organization's teams; without it, the repository is one team.
     """
     patterns = test_patterns or TestFilePatterns(builtin=BUILTIN_TEST_PATTERNS)
     config_patterns = agent_config_patterns or AgentConfigPatterns(
@@ -363,7 +365,8 @@ def assess(
     changed = {path for pr in counted for path in pr.files}
     unowned = {path for path in changed if not _owners_and_area(path, rules)[0]}
     groups = []
-    team_source, group_prs = _teams(counted)
+    attribution = attribute(counted, kinds, roster, lists) if roster is not None else None
+    team_source, group_prs = _teams(counted, attribution)
     group_agent_prs: dict = {}
     for name in sorted(group_prs):
         group = TeamGroup(name=name)
@@ -503,7 +506,8 @@ def assess(
         pr_titles={pr.number: pr.title for pr in counted},
         merged_pr_count=len(counted),
         agent_involved_pr_count=sum(1 for pr in counted if agent_involvement(pr, kinds[pr.author])),
-        roster_provided=roster is not None,
+        not_on_roster=attribution.not_on_roster if attribution else None,
+        quiet_teams=attribution.quiet_teams if attribution else (),
     )
 
 

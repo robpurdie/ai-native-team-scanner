@@ -64,7 +64,7 @@ def main(
         help=(
             "TOML file listing agent_accounts, machine_accounts, test_patterns, "
             "agent_config_patterns and size_excluded_patterns, and a team roster (teams and "
-            "primary_teams), which is checked but not used yet"
+            "primary_teams)"
         ),
     )
     parser.add_argument(

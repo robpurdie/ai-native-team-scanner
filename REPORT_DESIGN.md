@@ -197,7 +197,6 @@ Other questions:
 
 Also not yet built:
 - Issues assigned to agents
-- A team roster in the configuration
 - GitHub team membership
 - Using the conversation record to change levels: the scan reads records back and shows each
   outcome beside its finding, but doesn't yet change a level or set Comprehension
@@ -303,9 +302,33 @@ give the scan an earlier scan's records folder with --record.
 
 ---
 
-**Not part of the sample: when a roster is provided.** Until pull requests are attributed to a
-roster's teams ([#87](https://github.com/robpurdie/ai-native-team-scanner/issues/87)), the report
-still covers the whole repository, and only this line changes:
+**Not part of the sample: when a roster is provided.** The report then covers each of the roster's
+teams that has merged pull requests
+([decision 39](DECISIONS.md#39-how-a-roster-attributes-pull-requests-to-teams)). The opening line
+becomes:
 
-> **Where the teams came from:** a team roster was provided but this version doesn't use it yet,
-> and GitHub team membership wasn't read, so the whole repository is reported as one team.
+> **Where the teams came from:** a roster the organization provided.
+
+Under the At a glance table, one line counts the pull requests in no team, and one names the teams
+with none. Each appears only when there's something to say:
+
+> **Not on the roster:** 7 merged pull requests whose person isn't on the roster, and 2 agent pull
+> requests where no person could be found.
+>
+> On the roster, with no merged pull requests here: Search.
+
+After the teams, a section gives the details. It has no levels or findings, and it never gives a
+count for one person:
+
+> ## Not on the roster
+>
+> These merged pull requests aren't part of any team in this report, so they have no levels or
+> findings.
+>
+> **People who aren't on the roster.** 7 merged pull requests came through people not on it. To
+> count this work toward a team, add these logins to the roster: `octo-dee`, `octo-eli`.
+>
+> **Agent pull requests where no person could be found.** 2 agent pull requests: #40 (Add search),
+> #41. No co-author, assignee or approval pointed to one team. Reviews couldn't be read on 1 of
+> them, so who approved those is unknown. 💬 Who directed this work, and who checked it before it
+> was merged?
