@@ -51,6 +51,7 @@ from scanner.v4.models import (
     PullRequest,
     ReviewDepth,
     ReviewDepthKind,
+    Roster,
     SignalResult,
     SignalStatus,
     SizeExcludedPatterns,
@@ -198,8 +199,9 @@ def _names(names: Iterable[str]) -> str:
 
 def _teams(counted: list) -> tuple:
     """(where the teams came from, each team's merged PRs by the team's name). Nothing the scan
-    reads names teams yet (a roster is #86, GitHub team membership #89), so the whole repository is
-    one team. CODEOWNERS never names teams: it shows who looks after which code (decision 38).
+    reads names teams yet (a roster is checked but not used until #87, and GitHub team membership
+    is #89), so the whole repository is one team. CODEOWNERS never names teams: it shows who looks
+    after which code (decision 38).
     """
     return TeamSource.WHOLE_REPOSITORY, {WHOLE_REPOSITORY: counted}
 
@@ -331,11 +333,12 @@ def assess(
     agent_config_patterns: AgentConfigPatterns | None = None,
     agent_config: AgentConfigSource | None = None,
     size_patterns: SizeExcludedPatterns | None = None,
+    roster: Roster | None = None,
 ) -> SkeletonAssessment:
     """Assess one repository's merged PRs in the window, with each team's provisional level.
     agent_config is what the repository's files hold now; without it, signal 4 can only be read
     from PRs that changed agent configuration. size_patterns are the files left out of a PR's line
-    count (signal 10).
+    count (signal 10). roster isn't used yet (#87): the assessment says only that there was one.
     """
     patterns = test_patterns or TestFilePatterns(builtin=BUILTIN_TEST_PATTERNS)
     config_patterns = agent_config_patterns or AgentConfigPatterns(
@@ -500,6 +503,7 @@ def assess(
         pr_titles={pr.number: pr.title for pr in counted},
         merged_pr_count=len(counted),
         agent_involved_pr_count=sum(1 for pr in counted if agent_involvement(pr, kinds[pr.author])),
+        roster_provided=roster is not None,
     )
 
 

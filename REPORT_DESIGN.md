@@ -300,3 +300,12 @@ No conversation records were read. To show what a conversation recorded beside e
 give the scan an earlier scan's records folder with --record.
 
 </details>
+
+---
+
+**Not part of the sample: when a roster is provided.** Until pull requests are attributed to a
+roster's teams ([#87](https://github.com/robpurdie/ai-native-team-scanner/issues/87)), the report
+still covers the whole repository, and only this line changes:
+
+> **Where the teams came from:** a team roster was provided but this version doesn't use it yet,
+> and GitHub team membership wasn't read, so the whole repository is reported as one team.

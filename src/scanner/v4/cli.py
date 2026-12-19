@@ -20,6 +20,7 @@ from scanner.v4.assessment import assess
 from scanner.v4.config import (
     load_account_lists,
     load_agent_config_patterns,
+    load_roster,
     load_size_excluded_patterns,
     load_test_patterns,
 )
@@ -62,7 +63,8 @@ def main(
         "-c",
         help=(
             "TOML file listing agent_accounts, machine_accounts, test_patterns, "
-            "agent_config_patterns and size_excluded_patterns"
+            "agent_config_patterns and size_excluded_patterns, and a team roster (teams and "
+            "primary_teams), which is checked but not used yet"
         ),
     )
     parser.add_argument(
@@ -92,6 +94,7 @@ def main(
         return 2
     try:
         lists = load_account_lists(args.config)
+        roster = load_roster(args.config, lists)
         test_patterns = load_test_patterns(args.config)
         config_patterns = load_agent_config_patterns(args.config)
         size_patterns = load_size_excluded_patterns(args.config)
@@ -120,6 +123,7 @@ def main(
         agent_config_patterns=config_patterns,
         agent_config=agent_config,
         size_patterns=size_patterns,
+        roster=roster,
     )
     version = commit_reader()
     commit, local_changes = version if version else (None, False)
