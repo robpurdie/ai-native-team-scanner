@@ -13,7 +13,7 @@ import dataclasses
 import pytest
 from github import GithubException
 
-from scanner.v4.assessment import NO_DECLARED_OWNER, NOT_YET_CHECKED, assess
+from scanner.v4.assessment import NOT_YET_CHECKED, WHOLE_REPOSITORY, assess
 from scanner.v4.config import BUILTIN_AGENT_CONFIG_PATTERNS, load_agent_config_patterns
 from scanner.v4.detectors import changes_agent_config
 from scanner.v4.github_source import fetch_agent_config
@@ -31,7 +31,7 @@ from tests.v4_helpers import (
     MERGED_AT,
     NO_CODEOWNERS,
     WINDOW,
-    codeowners,
+    assess_teams,
     forbidden,
     load_recorded,
     mock_repo,
@@ -64,7 +64,7 @@ def run(pulls, source=NO_CODEOWNERS, config=FOUND, patterns=None, lists=LISTS):
     )
 
 
-def signal4(result, name=NO_DECLARED_OWNER):
+def signal4(result, name=WHOLE_REPOSITORY):
     group = next(g for g in result.groups if g.name == name)
     return next(s for s in group.signals if s.key == "4")
 
@@ -281,22 +281,24 @@ class TestUnreadableReviews:
 
 
 class TestRepoWide:
-    OWNERS = "/payments/ @org/payments\n/web/ @org/web\n"
+    @staticmethod
+    def several():
+        """Three teams, one of which changed agent configuration."""
+        teams = {
+            "@org/docs": [config_pr(1, "alice", files=("AGENTS.md",))],
+            "@org/payments": [pr(2, "bob", files=("payments/a.py",), reviews=())],
+            "@org/web": [pr(3, "carol", files=("web/b.py",), reviews=())],
+        }
+        return assess_teams(teams, LISTS, agent_config=FOUND)
 
     def test_every_team_gets_the_same_reading(self):
-        pulls = [
-            config_pr(1, "alice", files=("AGENTS.md",)),
-            pr(2, "bob", files=("payments/a.py",), reviews=()),
-            pr(3, "carol", files=("web/b.py",), reviews=()),
-        ]
-        result = run(pulls, source=codeowners(self.OWNERS))
+        result = self.several()
         readings = {g.name: next(s for s in g.signals if s.key == "4") for g in result.groups}
-        assert readings["@org/payments"] == readings["@org/web"] == readings[NO_DECLARED_OWNER]
+        assert readings["@org/payments"] == readings["@org/web"] == readings["@org/docs"]
         assert readings["@org/web"].level is Level.PRACTICING
 
     def test_one_finding_saying_its_shared(self):
-        pulls = [config_pr(1, "alice"), pr(2, "bob", files=("payments/a.py",), reviews=())]
-        result = run(pulls, source=codeowners(self.OWNERS))
+        result = self.several()
         found = [f for f in result.findings if f.title.startswith("Agent configuration")]
         assert len(found) == 1
         assert SHARED in found[0].observation
@@ -329,7 +331,7 @@ class TestLevel:
         ]
 
     def team(self, result):
-        return next(g for g in result.groups if g.name == NO_DECLARED_OWNER).level
+        return next(g for g in result.groups if g.name == WHOLE_REPOSITORY).level
 
     def test_exploring_signal_4_makes_delegation_exploring(self):
         result = run(self.agent_prs(10), config=FOUND)

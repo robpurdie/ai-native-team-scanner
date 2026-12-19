@@ -9,7 +9,7 @@ from datetime import timedelta
 import pytest
 from github import GithubException
 
-from scanner.v4.assessment import CANT_SEE, NO_DECLARED_OWNER, NOT_YET_CHECKED, assess
+from scanner.v4.assessment import CANT_SEE, NOT_YET_CHECKED, WHOLE_REPOSITORY, assess
 from scanner.v4.detectors import ci_ran
 from scanner.v4.github_source import fetch_merged_prs
 from scanner.v4.models import Level, SignalStatus
@@ -48,11 +48,11 @@ def run(pulls):
     return assess("example-org/example-repo", WINDOW, pulls, NO_CODEOWNERS, NO_LISTS)
 
 
-def team(result, name=NO_DECLARED_OWNER):
+def team(result, name=WHOLE_REPOSITORY):
     return next(g for g in result.groups if g.name == name)
 
 
-def signal5a(result, name=NO_DECLARED_OWNER):
+def signal5a(result, name=WHOLE_REPOSITORY):
     return next(s for s in team(result, name).signals if s.key == "5a")
 
 
@@ -189,7 +189,7 @@ class TestFinding:
     def test_unknown_finding_says_unknown_not_low_and_asks(self):
         pulls = prs(10, ci_times=(), ci_unread=(CHECK_RUNS, STATUSES))
         finding = finding5a(run(pulls))
-        assert finding.title == f"CI ran on merged PRs, unknown: {NO_DECLARED_OWNER}"
+        assert finding.title == f"CI ran on merged PRs, unknown: {WHOLE_REPOSITORY}"
         assert "couldn't be read" in finding.observation
         assert "unknown, not low" in finding.observation
         assert finding.question == CI_RAN.question

@@ -15,7 +15,7 @@ from scanner.v4.record import build_records, toml_string
 from tests.v4_helpers import MERGED_AT, NO_CODEOWNERS, WINDOW, pr, review
 
 REPOSITORY = "robpurdie/ai-native-team-scanner"
-TEAM = "Whole repository (no owners named)"
+TEAM = "Whole repository"
 LISTS = AccountLists(agent_accounts=frozenset({"agent-robpurdie"}), machine_accounts=frozenset())
 CONFIG = AgentConfigSource(status="found", paths=("AGENTS.md",))
 RAN_AT = datetime(2026, 12, 15, 9, 30, tzinfo=timezone(timedelta(hours=-5)))

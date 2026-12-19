@@ -15,7 +15,7 @@ import pytest
 from github import GithubException
 
 from scanner.v4 import cli
-from scanner.v4.assessment import NO_DECLARED_OWNER, NOT_YET_CHECKED, assess
+from scanner.v4.assessment import NOT_YET_CHECKED, WHOLE_REPOSITORY, assess
 from scanner.v4.config import BUILTIN_SIZE_EXCLUDED_PATTERNS, load_size_excluded_patterns
 from scanner.v4.detectors import CI_CLOCK, COMMIT_CLOCK, counted_lines, last_change, review_depth
 from scanner.v4.github_source import fetch_merged_prs
@@ -132,7 +132,7 @@ def run(pulls, lists=LISTS, size_patterns=None):
 
 
 def team(result):
-    return next(g for g in result.groups if g.name == NO_DECLARED_OWNER)
+    return next(g for g in result.groups if g.name == WHOLE_REPOSITORY)
 
 
 def signal10(result):
@@ -545,7 +545,7 @@ class TestFindings:
 
     def test_raised(self):
         finding = self.finding(run(mix(4, 6)))
-        assert finding.title == f"Review depth: {NO_DECLARED_OWNER}"
+        assert finding.title == f"Review depth: {WHOLE_REPOSITORY}"
         assert "4 of 10 merged PRs a person approved were quick approvals (40%)" in (
             finding.observation
         )
@@ -560,7 +560,7 @@ class TestFindings:
 
     def test_unknown(self):
         finding = self.finding(run([big(1, comments_unread=True)]))
-        assert finding.title == f"Review depth, unknown: {NO_DECLARED_OWNER}"
+        assert finding.title == f"Review depth, unknown: {WHOLE_REPOSITORY}"
         assert "unknown, not" in finding.observation
 
     def test_comprehension_finding_has_signal_10_as_context(self):

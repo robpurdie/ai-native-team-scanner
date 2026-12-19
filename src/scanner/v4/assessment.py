@@ -81,8 +81,9 @@ from scanner.v4.thresholds import (
     VERIFICATION,
 )
 
-NO_DECLARED_OWNER = "No declared owner"
-OWNERSHIP_UNKNOWN = "Ownership unknown (CODEOWNERS couldn't be read)"
+# The one team reported when nothing names teams (decision 38). Conversation records are matched
+# by this name.
+WHOLE_REPOSITORY = "Whole repository"
 
 # What read access can't see, for the checks this version makes (SIGNALS.md, "What read access
 # can't see"). Different from NOT_YET_CHECKED: these stay unknown however the scanner improves.
@@ -192,28 +193,18 @@ def _names(names: Iterable[str]) -> str:
     return ", ".join(sorted(names)) if names else "none"
 
 
-def _file_owner(path: str, source: CodeownersSource, rules: list) -> tuple:
-    """(group name, area) for one changed file."""
-    rule = rule_for(path, rules) if source.status == "found" else None
-    area = area_of(path, rule)
-    if source.status == "unreadable":
-        return OWNERSHIP_UNKNOWN, area
-    if rule is None or not rule.owners:
-        return NO_DECLARED_OWNER, area
-    return " ".join(rule.owners), area
+def _teams(counted: list) -> dict:
+    """Each team's merged PRs, by the team's name. Nothing the scan reads names teams yet (a
+    roster is #86, GitHub team membership #89), so the whole repository is one team. CODEOWNERS
+    never names teams: it shows who looks after which code (decision 38).
+    """
+    return {WHOLE_REPOSITORY: counted}
 
 
-def _group_names(pr: PullRequest, source: CodeownersSource, rules: list) -> tuple:
-    if source.status == "unreadable":
-        return (OWNERSHIP_UNKNOWN,), []
-    names, unowned = [], []
-    for path in pr.files:
-        name, _area = _file_owner(path, source, rules)
-        if name == NO_DECLARED_OWNER:
-            unowned.append(path)
-        if name not in names:
-            names.append(name)
-    return tuple(names or [NO_DECLARED_OWNER]), unowned
+def _owners_and_area(path: str, rules: list) -> tuple:
+    """(owners, area) for one changed file. No owners when no rule names any for it."""
+    rule = rule_for(path, rules)
+    return (tuple(rule.owners) if rule else ()), area_of(path, rule)
 
 
 def _accounts(pulls: list, counted: list) -> list:
@@ -224,18 +215,18 @@ def _accounts(pulls: list, counted: list) -> list:
     return accounts
 
 
-def _areas(
-    name: str, pulls: list, source: CodeownersSource, rules: list, lists: AccountLists
-) -> list:
-    """The areas of a team's own files, each with the people counted there (signal 8)."""
+def _areas(pulls: list, rules: list, lists: AccountLists) -> list:
+    """The areas of code a team's PRs changed, each with its owners and the people counted there
+    (signal 8). An owned path and an unowned folder of the same name are two areas.
+    """
     by_area: dict = {}
     for pr in pulls:
         for path in pr.files:
-            owner, area = _file_owner(path, source, rules)
-            if owner == name and pr not in by_area.setdefault(area, []):
-                by_area[area].append(pr)
+            owners, area = _owners_and_area(path, rules)
+            if pr not in by_area.setdefault((area, owners), []):
+                by_area[area, owners].append(pr)
     areas = []
-    for area, area_prs in sorted(by_area.items()):
+    for (area, owners), area_prs in sorted(by_area.items()):
         people, complete = set(), True
         for pr in area_prs:
             found, read = pr_people(pr, lists)
@@ -253,6 +244,7 @@ def _areas(
                 complete=complete,
                 pr_numbers=tuple(pr.number for pr in area_prs),
                 deleted=deleted,
+                owners=owners,
             )
         )
     return areas
@@ -362,28 +354,23 @@ def assess(
     bots = sorted({a for a, k in every_kind.items() if k is AccountKind.BOT})
 
     rules, errors = parse_codeowners(source.text) if source.status == "found" else ([], [])
-    groups: dict = {}
-    group_prs: dict = {}
+    changed = {path for pr in counted for path in pr.files}
+    unowned = {path for path in changed if not _owners_and_area(path, rules)[0]}
+    groups = []
+    group_prs = _teams(counted)
     group_agent_prs: dict = {}
-    changed, unowned = set(), set()
-    for pr in counted:
-        names, pr_unowned = _group_names(pr, source, rules)
-        changed.update(pr.files)
-        unowned.update(pr_unowned)
-        reasons = agent_involvement(pr, kinds[pr.author])
-        for name in names:
-            group = groups.setdefault(name, TeamGroup(name=name))
+    for name in sorted(group_prs):
+        group = TeamGroup(name=name)
+        groups.append(group)
+        for pr in group_prs[name]:
             group.pr_numbers.append(pr.number)
-            group_prs.setdefault(name, []).append(pr)
+            reasons = agent_involvement(pr, kinds[pr.author])
             if reasons:
                 group.agent_involved_count += 1
                 group_agent_prs.setdefault(name, []).append(pr)
             for reason in reasons:
                 key = reason.value
                 group.involvement_counts[key] = group.involvement_counts.get(key, 0) + 1
-    if not groups:
-        default = OWNERSHIP_UNKNOWN if source.status == "unreadable" else NO_DECLARED_OWNER
-        groups[default] = TeamGroup(name=default)
 
     findings = [
         _finding(
@@ -408,18 +395,17 @@ def assess(
     config_signal = _config_signal(reading)
     findings.extend(_agent_config_findings(reading, config_signal))
 
-    ordered = sorted(groups.values(), key=lambda g: (g.name == NO_DECLARED_OWNER, g.name))
-    for group in ordered:
+    for group in groups:
         group.enough_data = group.pr_count >= MIN_MERGED_PRS.value
         group.delegation_unknown = group.agent_involved_count < MIN_AGENT_INVOLVED_PRS.value
-        group.areas = _areas(group.name, group_prs.get(group.name, []), source, rules, lists)
+        group.areas = _areas(group_prs[group.name], rules, lists)
         readings = [
             review_depth(pr, lists, excluded, QUICK_APPROVAL_MIN_LINES, QUICK_APPROVAL_MINUTES)
-            for pr in group_prs.get(group.name, [])
+            for pr in group_prs[group.name]
         ]
         group.review_depth = _review_depth(readings)
         group.signals = _signals(
-            group_prs.get(group.name, []),
+            group_prs[group.name],
             group_agent_prs.get(group.name, []),
             patterns,
             group.areas,
@@ -428,12 +414,12 @@ def assess(
         )
         group.level = team_level(group.signals, group.enough_data, group.agent_involved_count)
         agent_anchor = _latest(group_agent_prs.get(group.name, []))
-        group.anchor = agent_anchor or _latest(group_prs.get(group.name, []))
+        group.anchor = agent_anchor or _latest(group_prs[group.name])
         group.anchor_agent = agent_anchor is not None
         findings.extend(
             _group_findings(
                 group,
-                group_prs.get(group.name, []),
+                group_prs[group.name],
                 group_agent_prs.get(group.name, []),
                 window.duration_days,
             )
@@ -460,7 +446,7 @@ def assess(
         )
     unread_comments = {
         r.number
-        for group in ordered
+        for group in groups
         if group.review_depth is not None
         for r in group.review_depth.unknown
         if r.unread == "comments"
@@ -498,7 +484,7 @@ def assess(
         bots=bots,
         bot_pr_count=len(bot_prs),
         codeowners=source,
-        groups=ordered,
+        groups=groups,
         findings=findings,
         cant_see=cant_see,
         not_yet_checked=list(NOT_YET_CHECKED),
@@ -724,7 +710,7 @@ def _ownership_findings(
             _finding(
                 "No declared ownership",
                 "The repository has no CODEOWNERS file, so none of the code changed in the "
-                "window has a declared owner. Its work is read as one group.",
+                "window has a declared owner.",
                 MAX_UNOWNED_FILE_SHARE,
                 question=NO_CODEOWNERS_QUESTION.format(days=days),
             )

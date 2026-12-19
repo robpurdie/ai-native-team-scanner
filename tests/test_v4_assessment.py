@@ -6,7 +6,7 @@ The level rules are tested in test_v4_levels.py, and signal 6 in test_v4_signal6
 from datetime import timedelta
 
 from scanner.models import ObservationWindow
-from scanner.v4.assessment import NO_DECLARED_OWNER, OWNERSHIP_UNKNOWN, assess
+from scanner.v4.assessment import WHOLE_REPOSITORY, assess
 from scanner.v4.models import AccountLists, CodeownersSource
 from scanner.v4.thresholds import MIN_AGENT_INVOLVED_PRS, MIN_MERGED_PRS
 from tests.v4_helpers import NO_CODEOWNERS, NO_LISTS, WINDOW, codeowners, pr, prs
@@ -75,24 +75,24 @@ class TestPeopleAndBots:
 class TestEnoughData:
     def test_nine_prs_is_not_enough_data(self):
         result = run(prs(9))
-        assert group(result, NO_DECLARED_OWNER).enough_data is False
+        assert group(result, WHOLE_REPOSITORY).enough_data is False
         assert any("Not enough data" in t for t in titles(result))
 
     def test_ten_prs_is_enough(self):
         result = run(prs(10))
-        assert group(result, NO_DECLARED_OWNER).enough_data is True
+        assert group(result, WHOLE_REPOSITORY).enough_data is True
         assert not any("Not enough data" in t for t in titles(result))
 
     def test_non_agent_bot_prs_do_not_count_toward_the_minimum(self):
         result = run(prs(9) + prs(5, start=100, author="dependabot[bot]"))
-        assert group(result, NO_DECLARED_OWNER).pr_count == 9
-        assert group(result, NO_DECLARED_OWNER).enough_data is False
+        assert group(result, WHOLE_REPOSITORY).pr_count == 9
+        assert group(result, WHOLE_REPOSITORY).enough_data is False
         assert result.bot_pr_count == 5
 
     def test_agent_account_prs_do_count(self):
         pulls = prs(9) + [pr(50, "agent-robpurdie")]
         result = run(pulls, lists=AGENT_LISTS)
-        assert group(result, NO_DECLARED_OWNER).enough_data is True
+        assert group(result, WHOLE_REPOSITORY).enough_data is True
 
     def test_bot_prs_are_reported_as_a_separate_observation(self):
         result = run(prs(10) + prs(3, start=100, author="dependabot[bot]"))
@@ -106,7 +106,7 @@ class TestEnoughData:
 class TestDeclaredInvolvement:
     def test_four_agent_involved_prs_gives_delegation_unknown(self):
         result = run(prs(6) + prs(4, start=50, messages=(TRAILER,)))
-        g = group(result, NO_DECLARED_OWNER)
+        g = group(result, WHOLE_REPOSITORY)
         assert g.agent_involved_count == 4
         assert g.delegation_unknown is True
         finding = next(f for f in result.findings if "unknown, not low" in f.title)
@@ -114,7 +114,7 @@ class TestDeclaredInvolvement:
 
     def test_five_agent_involved_prs_does_not(self):
         result = run(prs(5) + prs(5, start=50, messages=(TRAILER,)))
-        assert group(result, NO_DECLARED_OWNER).delegation_unknown is False
+        assert group(result, WHOLE_REPOSITORY).delegation_unknown is False
         assert not any("unknown, not low" in t for t in titles(result))
 
     def test_counts_by_reason(self):
@@ -123,7 +123,7 @@ class TestDeclaredInvolvement:
             + prs(1, start=10, messages=(TRAILER,))
             + prs(1, start=20, messages=("Fix with Copilot",))
         )
-        g = group(run(pulls, lists=AGENT_LISTS), NO_DECLARED_OWNER)
+        g = group(run(pulls, lists=AGENT_LISTS), WHOLE_REPOSITORY)
         assert g.involvement_counts == {
             "agent_author": 2,
             "co_author_trailer": 1,
@@ -134,7 +134,7 @@ class TestDeclaredInvolvement:
 class TestTeamGrouping:
     def test_no_codeowners_gives_one_group_and_the_ownership_question(self):
         result = run(prs(10))
-        assert [g.name for g in result.groups] == [NO_DECLARED_OWNER]
+        assert [g.name for g in result.groups] == [WHOLE_REPOSITORY]
         finding = next(f for f in result.findings if f.title == "No declared ownership")
         assert finding.question == "Who looks after the code changed in the 90 days?"
 
@@ -153,23 +153,30 @@ class TestTeamGrouping:
                 "Who looks after it?"
             )
 
-    def test_prs_grouped_by_codeowners(self):
+    def test_codeowners_naming_several_owners_still_gives_one_team(self):
+        # Decision 38: CODEOWNERS shows who looks after code, not who is on a team.
         source = codeowners("* @org/platform\n/payments/ @org/payments\n")
         pulls = prs(3, files=("app.py",)) + prs(2, start=10, files=("payments/x.py",))
         result = run(pulls, source)
-        assert group(result, "@org/platform").pr_count == 3
-        assert group(result, "@org/payments").pr_count == 2
+        assert [g.name for g in result.groups] == [WHOLE_REPOSITORY]
+        assert group(result, WHOLE_REPOSITORY).pr_numbers == [1, 2, 3, 10, 11]
 
-    def test_pr_touching_two_teams_counts_for_both(self):
+    def test_pr_touching_two_owners_code_counts_once(self):
         source = codeowners("* @org/platform\n/payments/ @org/payments\n")
         result = run([pr(1, files=("app.py", "payments/x.py"))], source)
-        assert group(result, "@org/platform").pr_count == 1
-        assert group(result, "@org/payments").pr_count == 1
+        assert [g.name for g in result.groups] == [WHOLE_REPOSITORY]
+        assert group(result, WHOLE_REPOSITORY).pr_count == 1
 
-    def test_unmatched_files_go_to_no_declared_owner(self):
+    def test_prs_changing_only_unowned_files_count_for_the_whole_repository(self):
         source = codeowners("/payments/ @org/payments\n")
         result = run([pr(1, files=("app.py",))], source)
-        assert group(result, NO_DECLARED_OWNER).pr_count == 1
+        assert group(result, WHOLE_REPOSITORY).pr_count == 1
+
+    def test_no_declared_ownership_doesnt_explain_the_team(self):
+        # The whole repository is reported because nothing names teams, whatever CODEOWNERS says.
+        finding = next(f for f in run(prs(10)).findings if f.title == "No declared ownership")
+        assert "one group" not in finding.observation
+        assert "has a declared owner" in finding.observation
 
     def test_more_than_20_percent_unowned_raises_the_question(self):
         source = codeowners("/owned/ @org/a\n")
@@ -194,7 +201,7 @@ class TestTeamGrouping:
     def test_unreadable_codeowners_is_unknown_not_unowned(self):
         source = CodeownersSource(status="unreadable", error="403 Forbidden")
         result = run(prs(10), source)
-        assert [g.name for g in result.groups] == [OWNERSHIP_UNKNOWN]
+        assert [g.name for g in result.groups] == [WHOLE_REPOSITORY]
         assert "No declared ownership" not in titles(result)
         assert any("CODEOWNERS" in item for item in result.cant_see)
 
@@ -233,9 +240,9 @@ class TestFindingsAndLists:
 class TestEmptyWindow:
     def test_no_prs_is_not_enough_data(self):
         result = run([])
-        assert [g.name for g in result.groups] == [NO_DECLARED_OWNER]
-        assert group(result, NO_DECLARED_OWNER).enough_data is False
+        assert [g.name for g in result.groups] == [WHOLE_REPOSITORY]
+        assert group(result, WHOLE_REPOSITORY).enough_data is False
 
     def test_no_prs_with_unreadable_codeowners(self):
         result = run([], CodeownersSource(status="unreadable", error="403"))
-        assert [g.name for g in result.groups] == [OWNERSHIP_UNKNOWN]
+        assert [g.name for g in result.groups] == [WHOLE_REPOSITORY]

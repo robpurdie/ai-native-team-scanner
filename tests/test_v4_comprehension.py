@@ -12,7 +12,7 @@ from unittest.mock import Mock
 import pytest
 
 from scanner.v4 import cli
-from scanner.v4.assessment import NO_DECLARED_OWNER, assess
+from scanner.v4.assessment import WHOLE_REPOSITORY, assess
 from scanner.v4.levels import team_level
 from scanner.v4.models import AccountLists
 from scanner.v4.reporter import render
@@ -22,7 +22,7 @@ from tests.v4_helpers import (
     NO_CODEOWNERS,
     WINDOW,
     WINDOW_END,
-    codeowners,
+    assess_teams,
     load_recorded,
     mock_repo,
     pr,
@@ -47,7 +47,7 @@ def merged(days_ago, **kwargs):
     return replace(pr(**kwargs), merged_at=MERGED_AT - timedelta(days=days_ago))
 
 
-def comprehension(result, name=NO_DECLARED_OWNER):
+def comprehension(result, name=WHOLE_REPOSITORY):
     return next(f for f in result.findings if f.title == f"Comprehension: {name}")
 
 
@@ -57,9 +57,9 @@ def flat(text):
 
 FIXTURES = {
     "one team": lambda: run(prs(10, files=("src/a.py", "tests/test_a.py"))),
-    "several teams": lambda: run(
-        prs(10, files=("a/x.py",)) + prs(10, start=100, files=("b/x.py",)),
-        codeowners("/a/ @org/a\n/b/ @org/b\n"),
+    "several teams": lambda: assess_teams(
+        {"@org/a": prs(10, files=("a/x.py",)), "@org/b": prs(10, start=100, files=("b/x.py",))},
+        LISTS,
     ),
     "not enough data": lambda: run(prs(3)),
     "delegation unknown": lambda: run(prs(10, author="alice")),
@@ -157,8 +157,8 @@ class TestOneFindingPerTeam:
     def test_sits_right_before_the_ownership_spread_finding(self):
         result = run(prs(10, files=("src/a.py",), reviews=()))
         titles = [f.title for f in result.findings]
-        at = titles.index(f"Comprehension: {NO_DECLARED_OWNER}")
-        assert titles[at + 1] == f"Ownership spread: {NO_DECLARED_OWNER}"
+        at = titles.index(f"Comprehension: {WHOLE_REPOSITORY}")
+        assert titles[at + 1] == f"Ownership spread: {WHOLE_REPOSITORY}"
 
     def test_each_team_keeps_its_own_pair_together(self):
         result = FIXTURES["several teams"]()

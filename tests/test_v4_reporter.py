@@ -28,7 +28,16 @@ from scanner.v4.thresholds import (
     MIN_MERGED_PRS,
     SPOTLIGHT_QUESTION,
 )
-from tests.v4_helpers import MERGED_AT, NO_CODEOWNERS, WINDOW, codeowners, pr, prs, review
+from tests.v4_helpers import (
+    MERGED_AT,
+    NO_CODEOWNERS,
+    WINDOW,
+    assess_teams,
+    codeowners,
+    pr,
+    prs,
+    review,
+)
 
 LISTS = AccountLists(
     agent_accounts=frozenset({"agent-robpurdie", "copilot-swe-agent[bot]"}),
@@ -62,11 +71,14 @@ def level_places(text):
 
 def mixed_report():
     """Teams at several levels, and one with no level."""
-    source = codeowners("/a/ @org/a\n/b/ @org/b\n/c/ @org/c\n")
-    pulls = prs(10, files=("a/x.py", "tests/test_x.py"))
-    pulls += prs(10, start=100, files=("b/x.py",))
-    pulls += prs(3, start=200, files=("c/x.py",))
-    return report(pulls, source)
+    tested = prs(10, files=("a/x.py", "tests/test_x.py"))
+    teams = {
+        "@org/a": tested,
+        "@org/b": prs(10, start=100, files=("b/x.py",)),
+        "@org/c": prs(3, start=200, files=("c/x.py",)),
+        "@org/tests": tested,
+    }
+    return render(assess_teams(teams, LISTS))
 
 
 class TestSkeletonReport:
@@ -137,7 +149,7 @@ class TestLevelsAreOnlyEverProvisional:
     def test_every_level_shown_is_marked_provisional(self):
         places = level_places(mixed_report())
         shown = [p for p in places if any(level in p for level in LEVELS)]
-        # Three teams with an Engineering level (@org/a, @org/b and the unowned tests), one
+        # Three teams with an Engineering level (@org/a, @org/b and @org/tests), one
         # without; no team's delegation is known.
         assert len(shown) == 3
         for place in shown:
@@ -549,21 +561,19 @@ class TestTheDesign:
         assert "**This team:** 9 of 10. Practicing needs 80%, Sharing needs 95%." in text
         assert "**This team:** 9 of 10. Practicing needs 50%, Sharing needs 75%." in text
 
-    def test_teams_are_alphabetical_with_unowned_code_last(self):
-        source = codeowners("/b/ @org/b\n/a/ @org/a\n")
-        pulls = prs(10, files=("c/x.py",)) + prs(10, start=20, files=("b/x.py",))
-        pulls += prs(10, start=40, files=("a/x.py",))
-        text = report(pulls, source)
-        assert [cells(row)[0] for row in glance_rows(text)] == [
-            "@org/a",
-            "@org/b",
-            "Code with no named owner",
-        ]
-        teams = [line for line in text.splitlines() if re.match(r"## (@|Code)", line)]
-        assert teams == ["## @org/a", "## @org/b", "## Code with no named owner"]
+    def test_teams_are_alphabetical(self):
+        teams = {
+            "@org/c": prs(10),
+            "@org/b": prs(10, start=20),
+            "@org/a": prs(10, start=40),
+        }
+        text = render(assess_teams(teams, LISTS))
+        assert [cells(row)[0] for row in glance_rows(text)] == ["@org/a", "@org/b", "@org/c"]
+        headings = [line for line in text.splitlines() if line.startswith("## @")]
+        assert headings == ["## @org/a", "## @org/b", "## @org/c"]
 
     def test_without_codeowners_the_team_is_the_whole_repository(self):
-        assert cells(glance_rows(report(prs(10)))[0])[0] == "Whole repository (no owners named)"
+        assert cells(glance_rows(report(prs(10)))[0])[0] == "Whole repository"
 
     def test_one_team_has_no_team_heading(self):
         text = report(prs(10))
@@ -665,6 +675,57 @@ class TestNothingDroppedFromTheDetails:
         assert "**CODEOWNERS lines GitHub ignores.**" in details
         assert "came from bots that aren't agents" in details
         assert "`release-robot`" in details
+
+
+class TestWholeRepositoryFallback:
+    """Decision 38: nothing names teams yet, so the report covers the repository as a whole, and
+    says it may include several teams' work.
+    """
+
+    NOTE = (
+        "This covers the whole repository, so it may include several teams' work: no team roster "
+        "was provided, and GitHub team membership wasn't read."
+    )
+    SOURCES = {
+        "several owners": codeowners("* @org/platform\n/payments/ @org/payments\n"),
+        "no CODEOWNERS": NO_CODEOWNERS,
+        "unreadable": CodeownersSource(status="unreadable", error="403 Forbidden"),
+    }
+
+    @staticmethod
+    def teams_found(text):
+        return text.split("<summary>How teams were found</summary>")[1].split("</details>")[0]
+
+    @pytest.mark.parametrize("source", SOURCES)
+    def test_one_team_and_a_note_under_the_table(self, source):
+        pulls = prs(10) + prs(10, start=20, files=("payments/x.py",))
+        text = report(pulls, self.SOURCES[source])
+        rows = glance_rows(text)
+        assert [cells(row)[0] for row in rows] == ["Whole repository"]
+        assert f"{rows[0]}\n\n{self.NOTE}\n" in text
+
+    def test_no_note_when_there_are_several_teams(self):
+        assert self.NOTE not in mixed_report()
+
+    @pytest.mark.parametrize("source", SOURCES)
+    def test_how_teams_were_found_gives_the_order_of_sources(self, source):
+        details = self.teams_found(report(prs(10), self.SOURCES[source]))
+        assert (
+            "Aints takes teams from a roster the organization provides, then from GitHub team "
+            "membership, and otherwise reads the whole repository as one team. This scan read the "
+            "whole repository: no team roster was provided, and GitHub team membership wasn't "
+            "read." in details
+        )
+        assert "CODEOWNERS shows who looks after which code, not who is on a team." in details
+        assert "Teams come from the repository's CODEOWNERS file" not in details
+
+    def test_how_teams_were_found_names_the_codeowners_file(self):
+        details = self.teams_found(report(prs(10), self.SOURCES["several owners"]))
+        assert "This repository's is `.github/CODEOWNERS`." in details
+
+    def test_how_teams_were_found_says_no_owners_are_named(self):
+        details = self.teams_found(report(prs(10)))
+        assert "This repository has no CODEOWNERS file, so no owners are named." in details
 
 
 class TestLessCommonCases:

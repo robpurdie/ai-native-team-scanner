@@ -42,7 +42,7 @@ def earlier(tmp_path):
     folder = tmp_path / "coach-copy"
     for path in sorted((tmp_path / "first" / "v4-records").glob("*.toml")):
         text = path.read_text(encoding="utf-8")
-        if path.name == "example-org-platform.toml":
+        if path.name == "whole-repository.toml":
             text = fill(text, "enough-data", "revised", "Most of its work is in another repo.")
         save(folder, path.name, text)
     return folder
@@ -65,7 +65,7 @@ class TestReadsRecords:
         assert run("--record", str(earlier)) == 0
         out = capsys.readouterr().out
         assert (
-            f"{RECORDED} ({recorded_day(earlier / 'example-org-platform.toml')}):** revised. "
+            f"{RECORDED} ({recorded_day(earlier / 'whole-repository.toml')}):** revised. "
             "Most of its work is in another repo."
         ) in out
         assert f"Read from the records folder {plain(earlier.name)}." in out
@@ -95,7 +95,7 @@ class TestReadsRecords:
 
 class TestStopsOnABadRecord:
     def test_names_the_file_and_the_problem_and_writes_nothing(self, earlier, tmp_path, capsys):
-        bad = earlier / "example-org-payments.toml"
+        bad = earlier / "whole-repository.toml"
         bad.write_text(set_field(bad.read_text("utf-8"), "level", "outcome", '"maybe"'), "utf-8")
         report = tmp_path / "second" / "v4.md"
         assert run("--report", str(report), "--record", str(earlier)) == 2
@@ -106,7 +106,7 @@ class TestStopsOnABadRecord:
         assert captured.out == ""
 
     def test_a_record_for_another_repository(self, earlier, tmp_path, capsys):
-        path = earlier / "example-org-payments.toml"
+        path = earlier / "whole-repository.toml"
         text = path.read_text("utf-8").replace(REPOSITORY, "example-org/other")
         path.write_text(text, "utf-8")
         assert run("--report", str(tmp_path / "second" / "v4.md"), "--record", str(earlier)) == 2

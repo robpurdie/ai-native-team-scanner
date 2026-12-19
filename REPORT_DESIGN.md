@@ -22,10 +22,13 @@ the repository's ownership and agent instruction files.
 
 | Team | Delegation | Engineering | Comprehension |
 |---|---|---|---|
-| Whole repository (no owners named) | Practicing (provisional) | Practicing 🚧 (provisional) | To be confirmed in conversation |
+| Whole repository | Practicing (provisional) | Practicing 🚧 (provisional) | To be confirmed in conversation |
 
 🚧 Every signal checked on this dimension meets Sharing. Shown as Practicing only because some
 of its signals aren't checked yet (see *Not yet checked*).
+
+This covers the whole repository, so it may include several teams' work: no team roster was
+provided, and GitHub team membership wasn't read.
 
 Delegation is AI Delegation & Governance, and Engineering is Engineering Practices. Each team
 gets a level on each dimension; there's no overall level.
@@ -216,8 +219,12 @@ request can count more than once).
 <details>
 <summary>How teams were found</summary>
 
-Teams come from the repository's CODEOWNERS file, which names who owns each part of the code.
-This repository has none, so all its work is read as one group: "Whole repository".
+Aints takes teams from a roster the organization provides, then from GitHub team membership,
+and otherwise reads the whole repository as one team. This scan read the whole repository: no
+team roster was provided, and GitHub team membership wasn't read.
+
+CODEOWNERS shows who looks after which code, not who is on a team. This repository has no
+CODEOWNERS file, so no owners are named.
 
 💬 Who looks after the code changed in the 90 days?
 

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The v4 preview reports the whole repository as one team** (#88, decision 38), instead of treating each combination of owners in CODEOWNERS as a team, and says it may include several teams' work. CODEOWNERS still drives the ownership findings and signal 8's areas, now listed under who looks after them. The team is named "Whole repository", so a conversation record written under an earlier name, such as "Whole repository (no owners named)", matches only once its `team` line is changed to `team = "Whole repository"`
+
 ### Added
 - **v4 provisional levels** (#29). Within a dimension the lowest signal sets the level; the team's level is the lower of AI Delegation & Governance and Engineering Practices. Unknown signals count neither way. AI Delegation & Governance is unknown below 5 agent-involved PRs, or when neither signal 1 nor 2 can be seen, and the level then rests on Engineering Practices. Every level is shown as provisional and never as confirmed. While any counting signal isn't built, the level is capped at Practicing, and a level above Exploring is marked as an upper limit. Each team shows "assessed on N of 10 counting signals" and names the ones not yet checked
 - **v4 signal 6, changes arrive with tests**: the share of code-changing PRs that also add or change tests (Practicing 50%, Sharing 75%). Docs-only, config-only and test-only PRs aren't counted. Test files are found by built-in gitignore-style patterns plus `test_patterns` from the configuration, and the report lists every pattern it used

@@ -398,6 +398,7 @@ class AreaPeople:
     people: names, sorted; agents, bots and deleted accounts are never among them.
     complete: False when reviews couldn't be read on one of its PRs, so there may be more people.
     deleted: a deleted account authored or reviewed one of its PRs.
+    owners: who CODEOWNERS says looks after the area; empty when it names nobody.
     """
 
     area: str
@@ -405,6 +406,7 @@ class AreaPeople:
     complete: bool
     pr_numbers: tuple
     deleted: bool = False
+    owners: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -453,7 +455,7 @@ class TeamFinding:
 
 @dataclass
 class TeamGroup:
-    """The merged PRs owned by one team (or no declared owner) in the window."""
+    """One team's merged PRs in the window, and what was read from them."""
 
     name: str
     pr_numbers: list = field(default_factory=list)

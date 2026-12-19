@@ -10,7 +10,7 @@ import pytest
 from scanner.v4.assessment import assess
 from scanner.v4.record import build_records, can_overwrite, records_folder
 from scanner.v4.record_read import RecordError, read_records
-from tests.v4_helpers import NO_CODEOWNERS, NO_LISTS, WINDOW, codeowners, prs
+from tests.v4_helpers import NO_CODEOWNERS, NO_LISTS, WINDOW, assess_teams, prs
 from tests.v4_record_scenario import (
     LISTS,
     RAN_AT,
@@ -116,14 +116,8 @@ class TestMatching:
         assert [f for f, _ in recorded.unmatched_teams] == ["a.toml", "b.toml"]
 
     def test_matches_each_team_of_several(self, tmp_path):
-        pulls = prs(10, files=("api/a.py",)) + prs(10, start=20, files=("web/b.py",))
-        result = assess(
-            REPOSITORY,
-            WINDOW,
-            pulls,
-            codeowners("api/ @example-org/api\nweb/ @example-org/web\n"),
-            LISTS,
-        )
+        teams = {"@example-org/api": prs(10), "@example-org/web": prs(10, start=20)}
+        result = assess_teams(teams, LISTS, REPOSITORY)
         for name, text in build_records(result, RAN_AT):
             save(tmp_path, name, text)
         recorded = read(tmp_path, result)
