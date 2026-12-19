@@ -171,11 +171,11 @@ class TestChecks:
 
     @pytest.mark.parametrize("version", ["0", "99", "true", "1.0", '"2"'])
     def test_another_format_version(self, tmp_path, version):
-        text = real_record().replace("format_version = 2", f"format_version = {version}")
+        text = real_record().replace("format_version = 3", f"format_version = {version}")
         path = save(tmp_path, "r.toml", text)
         assert error(tmp_path) == (
             f"Can't use the record {path}: its format_version is {version}, and this version of "
-            "Aints reads format_version 1 or 2."
+            "Aints reads format_version 1, 2 or 3."
         )
 
     def test_another_repository(self, tmp_path):
@@ -200,7 +200,8 @@ class TestChecks:
             ("level.delegation", "outcome", '"revised"', "confirmed or changed"),
             ("level.engineering", "changed_to", '"expert"', "exploring, practicing or sharing"),
             ("comprehension", "level", '"high"', "exploring, practicing or sharing"),
-            ("intent", "more_than_one_person", '"maybe"', "yes or no"),
+            ("intent", "director_or_approver_understands", '"maybe"', "yes or no"),
+            ("intent", "people_who_understand", '"maybe"', "none, one or more than one"),
             ("behavior", "covered_in_review", '"partly"', "yes or no"),
         ],
     )
@@ -216,8 +217,8 @@ class TestChecks:
         assert 'outcome of finding "signal-6" is "maybe"' in error(tmp_path)
         save(tmp_path, "r.toml", set_field(real_record(), "review_depth", "outcome", '"x"'))
         assert 'comprehension.review_depth.outcome is "x"' in error(tmp_path)
-        save(tmp_path, "r.toml", set_field(real_record(), "intent", "more_than_one_person", '"x"'))
-        assert 'comprehension.intent.more_than_one_person is "x"' in error(tmp_path)
+        save(tmp_path, "r.toml", set_field(real_record(), "intent", "people_who_understand", '"x"'))
+        assert 'comprehension.intent.people_who_understand is "x"' in error(tmp_path)
 
     def test_a_value_that_isnt_text(self, tmp_path):
         save(tmp_path, "r.toml", set_field(real_record(), "signal-6", "outcome", "true"))
@@ -237,22 +238,6 @@ class TestChecks:
         assert 'meets_sharing of finding "delegation-unknown" is "sometimes"' in error(
             tmp_path, result
         )
-
-    @pytest.mark.parametrize(
-        "value",
-        ['"people"', '"agents, written artifacts"', '"People, Agents"', '"people,agents"', '""'],
-    )
-    def test_understood_by_takes_any_of_its_values(self, tmp_path, value):
-        save(tmp_path, "r.toml", set_field(real_record(), "intent", "understood_by", value))
-        read(tmp_path)
-
-    @pytest.mark.parametrize("value", ['"people, robots"', '"people,"', '"everyone"'])
-    def test_understood_by_rejects_anything_else(self, tmp_path, value):
-        save(tmp_path, "r.toml", set_field(real_record(), "intent", "understood_by", value))
-        assert (
-            f"comprehension.intent.understood_by is {value}; it can be any of people, agents or "
-            "written artifacts, separated by commas, or blank."
-        ) in error(tmp_path)
 
     def test_outcomes_ignore_case_and_spaces(self, tmp_path):
         save(tmp_path, "r.toml", fill(blank_record(), "signal-6", " Revised ", "Why."))
@@ -370,7 +355,7 @@ class TestLessCommonRecords:
             tmp_path,
             "r.toml",
             "\n".join(lines[:start]).replace(
-                "format_version = 2", 'format_version = 2\nfinding = "none"'
+                "format_version = 3", 'format_version = 3\nfinding = "none"'
             ),
         )
         assert (

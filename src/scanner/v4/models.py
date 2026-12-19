@@ -593,6 +593,24 @@ class RecordedLevel:
 
 
 @dataclass(frozen=True)
+class RecordedLayer:
+    """What a conversation record says about one Comprehension layer; "" for what the coach left
+    blank. Only people's understanding counts (decision 34). Records before format 3 asked who
+    understood the layer, agents and written artifacts included, and didn't ask about whoever
+    directed or approved the change: those answers are kept apart, and nothing is assumed from
+    them.
+    """
+
+    layer: str  # Intent, Behavior or Implementation
+    covered_in_review: str  # yes or no
+    director_or_approver: str = ""  # yes or no: whether whoever directed or approved it does
+    people: str = ""  # none, one or more than one, of the people on the team
+    before_format_3: bool = False
+    understood_by: tuple = ()  # before format 3: any of people, agents, written artifacts
+    more_than_one_person: str = ""  # before format 3: yes or no
+
+
+@dataclass(frozen=True)
 class RecordedTeam:
     """A record matched to a team this scan found."""
 
@@ -602,6 +620,7 @@ class RecordedTeam:
     outcomes: dict = field(default_factory=dict)  # report key to RecordedOutcome
     levels: tuple = ()  # RecordedLevel, for each level outcome the coach recorded
     comprehension_level: str = ""  # as the coach set it, or "" if the conversation didn't
+    layers: tuple = ()  # RecordedLayer, for each Comprehension layer with an answer
 
 
 @dataclass(frozen=True)

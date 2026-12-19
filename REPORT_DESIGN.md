@@ -318,6 +318,24 @@ Comprehension's recorded level ends the Comprehension section:
 > **Recorded in conversation (December 15, 2026):** Comprehension is Practicing. This version shows
 > what was recorded, but doesn't use it to set the level.
 
+What was recorded for each layer follows, leaving out anything left blank:
+
+> **Layers recorded in conversation (December 15, 2026):**
+>
+> - **Intent:** whoever directed or approved the change understands it; more than one person on the
+>   team understands it; the team's review covered it.
+> - **Implementation:** whoever directed or approved the change doesn't understand it; nobody on the
+>   team understands it; the team's review didn't cover it.
+
+A record from before the layers asked only about people is shown as it was recorded, with a note:
+
+> - **Implementation:** recorded as understood by agents; no more than one person understands it;
+>   the team's review didn't cover it.
+>
+> Recorded before the record asked about whoever directed or approved the change, so whether they
+> understand it isn't known. Only people's understanding counts toward Comprehension, not that of
+> agents or written artifacts.
+
 A record from before each dimension had its own level holds one outcome for the whole team, shown as
 it was recorded
 ([decision 40](DECISIONS.md#40-a-level-outcome-for-each-dimension-and-how-older-records-are-read)):
