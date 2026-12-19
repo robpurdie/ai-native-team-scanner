@@ -390,8 +390,10 @@ explanation) or **disproved**. For each Comprehension layer, the record asks who
 review covered it. Only people's understanding counts toward Comprehension's level (decision 34):
 what an agent understands, or what's written down, belongs to how the team delegates and verifies
 its work. The coach sets the level from the layers, as
-[MATURITY_MODEL.md](MATURITY_MODEL.md#comprehension) describes. The coach also records Comprehension's level, answers to unknowns, and the
-level as confirmed or changed. The record holds what the team explained, never who said it, so it
+[MATURITY_MODEL.md](MATURITY_MODEL.md#comprehension) describes. The coach also records answers to
+unknowns and, for each of AI Delegation & Governance and Engineering Practices, whether its level
+is **confirmed** or **changed**. A change needs the new level and a short explanation; an
+explanation is optional when the level is confirmed. The record holds what the team explained, never who said it, so it
 has no field for names. Comprehension can be left blank, and it then stays unknown. Writing a
 record should take minutes, not hours. The format is a starting point, to be revised once coaches
 have used it.
@@ -417,10 +419,19 @@ that's how a provisional Sharing becomes confirmed.
 per team in a folder named after the report (`results/v4-records/` for `results/v4.md`). The
 scan won't overwrite a record that's been filled in, or that holds anything it didn't write,
 such as a coach's own comments or notes. Give the next scan `--record <folder>` to show what
-each conversation recorded beside its finding; records don't change levels or set
+each conversation recorded beside its finding. Each dimension's recorded level is shown once,
+after the Comprehension section, with the explanation and what the scan reads now if that differs;
+Comprehension's recorded level is shown in its own section. Records don't change levels or set
 Comprehension yet. Give it your copy from the private repository, not the folder the new
 report's records go to: the scan stops if the two are the same, and it stops on any record it
 can't use, naming the file and the problem.
+
+**Records from earlier versions.** The record's fields have changed since the first version, and its
+`format_version` says which it uses. The scan reads an earlier record as it was written, without
+converting it or changing the file
+([decision 40](DECISIONS.md#40-a-level-outcome-for-each-dimension-and-how-older-records-are-read)).
+Format 1 held one outcome for the team's level as a whole. The report shows it as recorded and
+doesn't apply it to either dimension, because the record doesn't say which one it was about.
 
 ### Calibrating the model
 

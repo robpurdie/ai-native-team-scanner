@@ -45,7 +45,7 @@ class TestScoring:
         assert result.engineering is P
         assert result.engineering_held_back is True
         assert result.delegation_held_back is False
-        assert result.held_back is False
+        assert result.delegation is P
 
     def test_delegation_held_back_when_its_checked_signals_meet_sharing(self):
         levels = {k: v for k, v in ALL_SHARING.items() if k != "3"}
@@ -53,31 +53,31 @@ class TestScoring:
         assert (result.delegation, result.delegation_held_back) == (P, True)
         assert result.engineering_held_back is False
 
-    def test_overall_held_back_when_every_known_dimension_would_be_sharing(self):
+    def test_both_held_back_when_both_would_be_sharing(self):
         levels = {k: v for k, v in ALL_SHARING.items() if k not in ("3", "7")}
         result = level_of(levels, unbuilt=("3", "7"))
-        assert result.level is P
-        assert result.held_back is True
+        assert (result.delegation, result.engineering) == (P, P)
+        assert (result.delegation_held_back, result.engineering_held_back) == (True, True)
 
-    def test_overall_held_back_when_it_rests_on_engineering_alone(self):
+    def test_engineering_held_back_when_delegation_is_unknown(self):
         levels = {k: S for k in ("5a", "6")}
         unbuilt = [k for k in KEYS if k not in levels]
         result = level_of(levels, unbuilt=unbuilt, agents=0)
         assert result.delegation is None
-        assert (result.engineering_held_back, result.held_back) == (True, True)
+        assert (result.delegation_held_back, result.engineering_held_back) == (False, True)
 
     def test_not_held_back_when_a_checked_signal_is_below_sharing(self):
         levels = {k: v for k, v in ALL_SHARING.items() if k != "7"}
         levels["6"] = P
         result = level_of(levels, unbuilt=("7",))
         assert result.engineering is P
-        assert (result.engineering_held_back, result.held_back) == (False, False)
+        assert (result.delegation_held_back, result.engineering_held_back) == (False, False)
 
     def test_not_held_back_once_everything_is_built(self):
         result = level_of(ALL_SHARING)
-        assert result.level is S
-        assert not (result.delegation_held_back or result.engineering_held_back)
-        assert result.held_back is False
+        assert (result.delegation, result.engineering) == (S, S)
+        assert result.delegation_held_back is False
+        assert result.engineering_held_back is False
 
     def test_a_dimension_with_nothing_checked_is_not_held_back(self):
         levels = {k: S for k in ("1", "2", "4")}
@@ -88,15 +88,13 @@ class TestScoring:
 
     def test_by_default_nothing_is_held_back(self):
         level = TeamLevel(
-            level=P,
-            upper_limit=True,
             delegation=P,
             engineering=P,
             assessed=(),
             unknown=(),
             not_built=(),
         )
-        assert not (level.held_back or level.delegation_held_back or level.engineering_held_back)
+        assert not (level.delegation_held_back or level.engineering_held_back)
 
 
 # ---------------------------------------------------------------------------- the report
@@ -131,8 +129,6 @@ def report_with(level: TeamLevel):
 
 def team_level_set(**held):
     return TeamLevel(
-        level=P,
-        upper_limit=True,
         delegation=P,
         engineering=P,
         assessed=("2", "4", "5a", "6"),
@@ -149,9 +145,7 @@ class TestReport:
         assert row[1:3] == ["Practicing (provisional)", "Practicing 🚧 (provisional)"]
 
     def test_both_dimensions_are_marked_when_held_back(self):
-        text = report_with(
-            team_level_set(held_back=True, delegation_held_back=True, engineering_held_back=True)
-        )
+        text = report_with(team_level_set(delegation_held_back=True, engineering_held_back=True))
         row = glance_row(text)
         assert row[1:3] == ["Practicing 🚧 (provisional)", "Practicing 🚧 (provisional)"]
 

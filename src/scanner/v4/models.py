@@ -392,18 +392,13 @@ class SignalResult:
 @dataclass(frozen=True)
 class TeamLevel:
     """A team's level on each dimension and how it was reached. Always provisional: there is no
-    confirmed state. level, held_back and upper_limit describe the overall level, which the report
-    no longer shows (decision 36) and only the conversation record still uses, until #74.
+    confirmed state, and there is no overall level (decision 36).
 
-    upper_limit: the level is above Exploring while some counting signals aren't built yet, so
-    they could still lower it.
-    held_back, delegation_held_back, engineering_held_back: the overall level, or the dimension's,
-    is Practicing only because some counting signals aren't built yet: every signal checked meets
-    Sharing.
+    delegation_held_back, engineering_held_back: the dimension's level is Practicing only because
+    some of its counting signals aren't built yet: every signal checked meets Sharing.
+    no_level_reason: why the team has no level on any dimension, or none on Engineering Practices.
     """
 
-    level: Level | None
-    upper_limit: bool
     delegation: Level | None
     engineering: Level | None
     assessed: tuple
@@ -411,7 +406,6 @@ class TeamLevel:
     not_built: tuple
     delegation_unknown_reason: str = ""
     no_level_reason: str = ""
-    held_back: bool = False
     delegation_held_back: bool = False
     engineering_held_back: bool = False
 
@@ -581,12 +575,33 @@ class RecordedOutcome:
 
 
 @dataclass(frozen=True)
+class RecordedLevel:
+    """A level outcome a conversation record holds (decision 40). reported and now are what the
+    scan reported when the record was written and what it reports now: a level, "unknown" or
+    "none", in lower case. dimension is "" for an outcome recorded for the team as a whole, before
+    each dimension had its own (format 1): it belongs to neither dimension, so it has no now, and
+    any part of it can be blank.
+    """
+
+    dimension: str
+    outcome: str  # confirmed or changed
+    reported: str
+    changed_to: str  # a level, or "" unless the outcome is changed
+    explanation: str  # as the coach typed it
+    recorded_on: date  # the record's ran_at
+    now: str = ""
+
+
+@dataclass(frozen=True)
 class RecordedTeam:
     """A record matched to a team this scan found."""
 
     file: str  # the record's file name
     team: str  # the team's name, as the report shows it
+    recorded_on: date  # the record's ran_at
     outcomes: dict = field(default_factory=dict)  # report key to RecordedOutcome
+    levels: tuple = ()  # RecordedLevel, for each level outcome the coach recorded
+    comprehension_level: str = ""  # as the coach set it, or "" if the conversation didn't
 
 
 @dataclass(frozen=True)

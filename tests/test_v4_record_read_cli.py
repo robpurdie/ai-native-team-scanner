@@ -96,11 +96,14 @@ class TestReadsRecords:
 class TestStopsOnABadRecord:
     def test_names_the_file_and_the_problem_and_writes_nothing(self, earlier, tmp_path, capsys):
         bad = earlier / "whole-repository.toml"
-        bad.write_text(set_field(bad.read_text("utf-8"), "level", "outcome", '"maybe"'), "utf-8")
+        text = set_field(bad.read_text("utf-8"), "level.delegation", "outcome", '"maybe"')
+        bad.write_text(text, "utf-8")
         report = tmp_path / "second" / "v4.md"
         assert run("--report", str(report), "--record", str(earlier)) == 2
         captured = capsys.readouterr()
-        assert captured.err.startswith(f'Can\'t use the record {bad}: level.outcome is "maybe"')
+        assert captured.err.startswith(
+            f'Can\'t use the record {bad}: level.delegation.outcome is "maybe"'
+        )
         assert captured.err.rstrip().endswith("Nothing was written.")
         assert not (tmp_path / "second").exists()
         assert captured.out == ""

@@ -427,6 +427,8 @@ thresholds (decision 21). The decision is unchanged, and its text below stands a
 **Rejected:** A separate "Sharing candidate" state. Every level is provisional until the conversation; Sharing can't be confirmed without the comprehension gate.
 
 ### 33. The conversation record
+*The record's level fields are revised by decision 40.*
+
 **Decision:** Alongside each report, the scanner writes a pre-filled TOML record for each team. It holds what was observed, each finding's hypothesis, and the Comprehension questions anchored on a recent agent-involved PR. The coach fills in:
 - each finding's outcome (confirmed, revised or disproved), with the team's explanation;
 - for each Comprehension layer, who understands it (people, agents, written artifacts), whether more than one person does, and whether the team's review of the anchored PR covered it;
@@ -439,6 +441,19 @@ A `recorded_by` field, always "coach" for now, leaves room for a later decision 
 **Why:** Decision 23 needs a record that the next scan can read and that takes minutes to write. With a pre-filled file, the coach adds only what the conversation found. Recording which layers a review covered is what lets signal 12 test decision 32's assumption, and GitHub can't see it. A blank Comprehension lets a coach who ran out of time record what was learned without setting a level nobody tested. This is a starting format, to be revised once coaches have used it.
 
 **Rejected:** A free-form markdown record, which the next scan can't read reliably. GitHub issues, which would split one conversation across many items. Calibrating across teams in the first version, which needs records from many teams first; decision 23's calibration stays the aim.
+
+### 40. A level outcome for each dimension, and how older records are read
+*Refines decision 33, following decision 36.*
+
+**Decision:**
+- **A level outcome for each dimension.** The record holds what the scan reported on AI Delegation & Governance and on Engineering Practices, and for each, whether the conversation confirmed or changed it. A change needs the new level and a short explanation; an explanation is optional when the level is confirmed. Comprehension keeps its single level, because the scan never reports one to confirm or change.
+- **Older records are read as they were written.** Each change to the record's fields gets a new `format_version`, and Aints reads every earlier one. It never converts a record or changes the file. What an older record says that has no place in the new fields is shown as it was recorded, and never applied to something it didn't say. So an outcome recorded for the team's level as a whole is shown once, and isn't applied to either dimension.
+
+**Why:** Decision 36 removed the overall level, so an outcome for it no longer says anything the report shows. A changed level without a reason can't teach the next coach, or calibrate the model, anything. Older records hold what teams said in real conversations, which can't be had again from the repository, so none of it may be lost or misread when the format changes.
+
+**What it costs:** Aints keeps code to read every format it has written.
+
+**Rejected:** Converting older records, because one outcome for the whole team would have to be guessed onto a dimension or dropped. Refusing them with a clear message, which would stop every coach's records working at each change of format until someone edited them by hand. An optional explanation for a changed level.
 
 ### 24. System findings and team findings
 **Decision:** Patterns common across teams are system findings, for whoever can change the system. Differences between teams under the same constraints are team findings, for the coach.

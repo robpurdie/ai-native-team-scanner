@@ -5,7 +5,7 @@ question is quoted from thresholds.py, which quotes the docs.
 
 import re
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import PurePath
 
 from scanner.v4.areas import ROOT_AREA
@@ -29,7 +29,9 @@ from scanner.v4.models import (
     Level,
     LevelThreshold,
     PrReviewDepth,
+    RecordedLevel,
     RecordedOutcome,
+    RecordedTeam,
     RecordsRead,
     SignalResult,
     SignalStatus,
@@ -174,9 +176,13 @@ class _Report:
         self.recorded = recorded
         self._teams = {team.team: team for team in recorded.teams} if recorded else {}
 
+    def recorded_team(self, group: TeamGroup) -> RecordedTeam | None:
+        """The team's conversation record, if one was read."""
+        return self._teams.get(team_name(self.result, group))
+
     def recorded_text(self, group: TeamGroup, key: str) -> str:
         """What the team's conversation record says about one finding, or "" if nothing."""
-        team = self._teams.get(team_name(self.result, group))
+        team = self.recorded_team(group)
         found = team.outcomes.get(key) if team else None
         return recorded_line(found) if found else ""
 
@@ -628,7 +634,7 @@ def _comprehension(group: TeamGroup, report: _Report, h: str) -> list:
     out += ["", "**What each level needs:**"]
     out += [f"- {level}: {_lower_first(text)}." for level, text in COMPREHENSION_LEVELS.items()]
     out.append("")
-    return out
+    return out + _recorded_comprehension(report.recorded_team(group))
 
 
 # The lead-ins of signals 8 and 10's paragraphs in What we saw, so a reader can tell them apart.
@@ -687,6 +693,7 @@ def _team_sections(group: TeamGroup, report: _Report) -> list:
     explore, working = _blocks(group, report)
     out += _where_to_start(group, explore, working, report, h)
     out += _comprehension(group, report, h)
+    out += _recorded_levels(report.recorded_team(group))
     out += _explore(group, explore, h, report)
     if group.enough_data:
         out += _working(group, working, h, report)
@@ -1287,13 +1294,79 @@ def _what_changed(found: RecordedOutcome) -> str:
     return "Recorded when this didn't raise its question; it now does."
 
 
+def _day(day: date) -> str:
+    return f"{day:%B} {day.day}, {day.year}"
+
+
+def _recorded_comprehension(team: RecordedTeam | None) -> list:
+    """Comprehension's level as the coach recorded it, if they set one."""
+    if team is None or not team.comprehension_level:
+        return []
+    return [
+        f"**Recorded in conversation ({_day(team.recorded_on)}):** Comprehension is "
+        f"{team.comprehension_level.title()}. This version shows what was recorded, but doesn't "
+        "use it to set the level.",
+        "",
+    ]
+
+
+def _reported(value: str) -> str:
+    """A level the scan reported, as the recorded levels name it."""
+    return "no level" if value == "none" else plain(value.title())
+
+
+def _whole_team_outcome(found: RecordedLevel) -> str:
+    """Format 1's outcome for the team as a whole, with whatever the coach left blank."""
+    outcome = found.outcome or "no outcome"
+    if found.outcome and found.reported:
+        outcome += f" {'as' if found.outcome == 'confirmed' else 'from'} "
+        outcome += _reported(found.reported)
+    if found.outcome == "changed":
+        new = f" to {found.changed_to.title()}" if found.changed_to else ""
+        return outcome + (new or ", without saying to which level")
+    if found.changed_to:
+        outcome += f", with {found.changed_to.title()} as its new level"
+    return outcome
+
+
+def _dimension_outcome(found: RecordedLevel) -> str:
+    """One dimension's outcome, why, and, only if it differs, what the scan reports now."""
+    if found.outcome == "changed":
+        text = f"changed from {_reported(found.reported)} to {found.changed_to.title()}."
+    else:
+        text = f"confirmed as {_reported(found.reported)}."
+    if found.explanation.strip():
+        text += f" {plain(found.explanation)}"
+    if found.now != found.reported:
+        now = {"unknown": "can't assess it", "none": "gives it no level"}
+        text += f" The scan now {now.get(found.now, f'reads it as {_reported(found.now)}')}."
+    return text
+
+
+def _recorded_levels(team: RecordedTeam | None) -> list:
+    """Each level outcome the conversation recorded, once per dimension. An outcome recorded for
+    the team as a whole is shown as it was, and never applied to a dimension (decision 40).
+    """
+    if team is None or not team.levels:
+        return []
+    out = [f"**Levels recorded in conversation ({_day(team.recorded_on)}):**", ""]
+    for found in team.levels:
+        if found.dimension:
+            out.append(f"- **{found.dimension}:** {_dimension_outcome(found)}")
+        else:
+            out.append(
+                f"- **The team's level as a whole:** {_whole_team_outcome(found)}. Recorded "
+                "before each dimension had its own level, so it isn't applied to either one."
+            )
+    return out + [""]
+
+
 def recorded_line(found: RecordedOutcome) -> str:
     """What the conversation record says about one finding, and, only when what the scan
     concludes has changed since, what it concluded then and concludes now. Counts alone never
     show it: the finding already gives the current counts.
     """
-    day = found.recorded_on
-    text = f"**Recorded in conversation ({day:%B} {day.day}, {day.year}):** {found.outcome}."
+    text = f"**Recorded in conversation ({_day(found.recorded_on)}):** {found.outcome}."
     if found.explanation.strip():
         text += f" {plain(found.explanation)}"
     if found.changed:

@@ -1,0 +1,147 @@
+# Aints conversation record, written by the scan before the conversation.
+# Fill in the fields marked "For the coach" after talking with the team. "" means not filled in yet.
+# A record holds what the team explained, never who said it: it has no field for names.
+# Only `repository` and `team` can name an account, because they say which team the record is for.
+# Keep records in your organization's private repository, never in Aints' own.
+# Give this folder to the next scan with --record.
+
+format_version = 1
+recorded_by = "coach"
+repository = "robpurdie/ai-native-team-scanner"
+team = "Whole repository"
+window_start = 2026-09-13
+window_end = 2026-12-12
+ran_at = 2026-12-15T09:30:00-05:00
+
+[level]
+# What the scan reported. Leave as is.
+overall = "practicing"
+delegation = "practicing"
+engineering = "practicing"
+# For the coach:
+outcome = ""     # confirmed or changed
+changed_to = ""  # exploring, practicing or sharing; only when outcome is changed
+
+[comprehension]
+anchor_pr = 10
+anchor_agent_involved = true
+# For the coach:
+level = ""  # exploring, practicing or sharing; leave blank if the conversation didn't set it
+
+[comprehension.intent]
+# Why was the change made?
+understood_by = ""         # any of: people, agents, written artifacts (separate with commas)
+more_than_one_person = ""  # yes or no
+covered_in_review = ""     # yes or no: did the team's review of #10 cover this layer?
+
+[comprehension.behavior]
+# What does it do, when does it fail, and what do its tests prove?
+understood_by = ""         # any of: people, agents, written artifacts (separate with commas)
+more_than_one_person = ""  # yes or no
+covered_in_review = ""     # yes or no: did the team's review of #10 cover this layer?
+
+[comprehension.implementation]
+# How does the code do it?
+understood_by = ""         # any of: people, agents, written artifacts (separate with commas)
+more_than_one_person = ""  # yes or no
+covered_in_review = ""     # yes or no: did the team's review of #10 cover this layer?
+
+[comprehension.ownership_spread]  # signal 8
+# What the scan observed. Leave as is.
+status = "assessed"
+areas_with_two_or_more_people = 0
+areas = 3
+raises_question = true
+hypothesis = "An area that only one person has worked on depends on that person; if they leave, nobody understands it."
+would_prove_wrong = "Others understand the area through work GitHub doesn't record, such as pairing, walkthroughs or shared design sessions."
+question = "If the one person who's worked on this area in the 90 days were away, who would pick it up?"
+# For the coach:
+outcome = ""      # confirmed, revised or disproved
+# the team's explanation, never who said it. Write it to make sense on its own: the report shows it beside its finding
+explanation = ""
+
+[comprehension.review_depth]  # signal 10
+# What the scan observed. Leave as is.
+status = "assessed"
+quick_approvals = 4
+reviewed_prs = 10
+quick = [2, 3, 4, 5]
+raises_question = true
+hypothesis = "A large change approved within minutes, without comment, may not have been read closely."
+would_prove_wrong = "The change was reviewed another way. Teams that pair or mob (work on a change together, live) can leave no review comments at all, because the review happened while the code was written."
+question = "Many of your large changes were approved within minutes of their last change, without comment. How were they reviewed?"
+# For the coach:
+outcome = ""      # confirmed, revised or disproved
+# the team's explanation, never who said it. Write it to make sense on its own: the report shows it beside its finding
+explanation = ""
+
+[[finding]]
+id = "signal-4"
+section = "explore"
+title = "Agent instructions kept up to date (signal 4)"
+hypothesis = "Instructions the team keeps changing, together, are part of how it works. Kept by one person, they reflect one person's view of how the team works."
+would_prove_wrong = "Others shape the instructions in ways GitHub doesn't record, such as agreeing changes before one person makes them."
+question = "When did your agent instructions last change, and who decides what goes in them?"
+# What the scan observed. Leave as is.
+status = "assessed"
+level = "practicing"
+prs = [1]
+people = 1
+# For the coach:
+outcome = ""      # confirmed, revised or disproved
+# the team's explanation, never who said it. Write it to make sense on its own: the report shows it beside its finding
+explanation = ""
+
+[[finding]]
+id = "signal-6"
+section = "explore"
+title = "Changes arrive with tests (signal 6)"
+hypothesis = "A team whose changes arrive with tests is checking that new or changed behavior works."
+would_prove_wrong = "Changes that legitimately need no new tests, such as restructuring code without changing what it does, while existing tests already cover it. Or test changes that don't actually test the change."
+question = "Here are changes that arrived without tests. How did you know they worked?"
+# What the scan observed. Leave as is.
+status = "assessed"
+level = "practicing"
+met = 6
+total = 10
+not_met = [7, 8, 9, 10]
+# For the coach:
+outcome = ""      # confirmed, revised or disproved
+# the team's explanation, never who said it. Write it to make sense on its own: the report shows it beside its finding
+explanation = ""
+
+[[finding]]
+id = "signal-2"
+section = "working"
+title = "Agent changes pass their checks (signal 2)"
+hypothesis = "Agent output is verified before it's merged."
+would_prove_wrong = "Checks that pass without testing what matters."
+question = "How does this practice help your team, and what advice would you give a team just starting out with it?"
+# What the scan observed. Leave as is.
+status = "assessed"
+level = "sharing"
+met = 10
+total = 10
+not_met = []
+# For the coach:
+outcome = ""      # confirmed, revised or disproved
+# the team's explanation, never who said it. Write it to make sense on its own: the report shows it beside its finding
+explanation = ""
+
+[[finding]]
+id = "signal-5a"
+section = "working"
+title = "Checks run on every change (signal 5a)"
+hypothesis = "The team's rules are enforced by tooling, not left to memory."
+would_prove_wrong = "Checks that run but aren't required, so a change could merge without them."
+question = "How does this practice help your team, and what advice would you give a team just starting out with it?"
+# What the scan observed. Leave as is.
+status = "assessed"
+level = "sharing"
+met = 10
+total = 10
+not_met = []
+# For the coach:
+outcome = ""      # confirmed, revised or disproved
+# the team's explanation, never who said it. Write it to make sense on its own: the report shows it beside its finding
+explanation = ""

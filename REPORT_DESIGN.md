@@ -302,6 +302,31 @@ give the scan an earlier scan's records folder with --record.
 
 ---
 
+**Not part of the sample: when a conversation recorded levels.** With `--record`, each dimension's
+recorded level is shown once, after the Comprehension section and before the findings. A changed
+level always comes with the explanation recorded for it. What the scan reads now is added only when
+it differs from what it read when the record was written:
+
+> **Levels recorded in conversation (December 15, 2026):**
+>
+> - **AI Delegation & Governance:** changed from Practicing to Exploring. Agent changes are merged
+>   before anyone on the team reviews them.
+> - **Engineering Practices:** confirmed as Practicing. The scan now reads it as Exploring.
+
+Comprehension's recorded level ends the Comprehension section:
+
+> **Recorded in conversation (December 15, 2026):** Comprehension is Practicing. This version shows
+> what was recorded, but doesn't use it to set the level.
+
+A record from before each dimension had its own level holds one outcome for the whole team, shown as
+it was recorded
+([decision 40](DECISIONS.md#40-a-level-outcome-for-each-dimension-and-how-older-records-are-read)):
+
+> - **The team's level as a whole:** confirmed as Practicing. Recorded before each dimension had its
+>   own level, so it isn't applied to either one.
+
+---
+
 **Not part of the sample: when a roster is provided.** The report then covers each of the roster's
 teams that has merged pull requests
 ([decision 39](DECISIONS.md#39-how-a-roster-attributes-pull-requests-to-teams)). The opening line

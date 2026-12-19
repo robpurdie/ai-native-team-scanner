@@ -146,7 +146,7 @@ class TestSignal6Levels:
     def test_no_code_changing_prs_is_unknown(self):
         result = run(prs(10, files=("README.md",)))
         assert signal6(result).status is SignalStatus.UNKNOWN
-        assert team(result).level.level is None
+        assert team(result).level.engineering is None
 
     def test_configured_patterns_change_the_reading(self):
         pulls = prs(10, files=("src/Foo.scala", "src/FooCheck.scala"))
@@ -171,17 +171,17 @@ class TestTeamLevelInThisVersion:
 
     def test_all_changes_with_tests_is_capped_at_practicing(self):
         level = team(run(mix(10, 10))).level
-        assert level.level is Level.PRACTICING
-        assert level.upper_limit is True
+        assert level.engineering is Level.PRACTICING
+        assert level.engineering_held_back is True
         assert level.delegation is None
 
     def test_no_changes_with_tests_is_exploring(self):
         level = team(run(mix(0, 10))).level
-        assert level.level is Level.EXPLORING
-        assert level.upper_limit is False
+        assert level.engineering is Level.EXPLORING
+        assert level.engineering_held_back is False
 
     def test_not_enough_data_gives_no_level(self):
-        assert team(run(mix(9, 9))).level.level is None
+        assert team(run(mix(9, 9))).level.no_level_reason == "not enough data"
 
 
 class TestSignal6Finding:
