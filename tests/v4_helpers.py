@@ -3,11 +3,12 @@
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from github import GithubException, UnknownObjectException
 
 from scanner.models import ObservationWindow
+from scanner.v4.assessment import assess
 from scanner.v4.models import AccountLists, CodeownersSource, PullRequest, Review
 
 FIXTURES = Path(__file__).parent / "fixtures" / "v4"
@@ -104,6 +105,22 @@ def prs(count: int, start: int = 1, **kwargs) -> list:
 def codeowners(text: str, path: str = ".github/CODEOWNERS") -> CodeownersSource:
     """A CODEOWNERS file that was found and read."""
     return CodeownersSource(status="found", path=path, text=text)
+
+
+def assess_teams(
+    teams: dict,
+    lists: AccountLists = NO_LISTS,
+    repository: str = "example-org/example-repo",
+    source: CodeownersSource = NO_CODEOWNERS,
+    **kwargs,
+):
+    """An assessment of several teams, given each team's PRs by name; a PR can be in more than one.
+    Nothing the scan reads names teams yet (a roster is #86, GitHub teams #89), so this stands in
+    for them, to keep every part that handles several teams tested.
+    """
+    pulls = {pull.number: pull for team in teams.values() for pull in team}
+    with patch("scanner.v4.assessment._teams", return_value=teams):
+        return assess(repository, WINDOW, list(pulls.values()), source, lists, **kwargs)
 
 
 def load_recorded() -> dict:

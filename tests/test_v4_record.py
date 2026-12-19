@@ -14,7 +14,16 @@ from scanner.v4.models import AccountLists, AgentConfigSource, CiResult
 from scanner.v4.record import build_records, file_names, is_blank, records_folder, toml_string
 from scanner.v4.reporter import render, team_findings
 from scanner.v4.thresholds import REVIEW_DEPTH
-from tests.v4_helpers import MERGED_AT, NO_CODEOWNERS, WINDOW, codeowners, pr, prs, review
+from tests.v4_helpers import (
+    MERGED_AT,
+    NO_CODEOWNERS,
+    WINDOW,
+    assess_teams,
+    codeowners,
+    pr,
+    prs,
+    review,
+)
 
 EST = timezone(timedelta(hours=-5))
 RAN_AT = datetime(2026, 12, 14, 16, 31, 7, 123456, tzinfo=EST)
@@ -100,11 +109,17 @@ class TestReadsBack:
             tomllib.loads(text)
 
     def test_one_record_per_team(self):
+        teams = {"@org/a": prs(10), "@org/b": prs(10, start=100)}
+        built = records(assess_teams(teams, LISTS))
+        assert [name for name, _ in built] == ["org-a.toml", "org-b.toml"]
+        assert [tomllib.loads(text)["team"] for _, text in built] == ["@org/a", "@org/b"]
+
+    def test_owners_in_codeowners_dont_get_records_of_their_own(self):
         source = codeowners("/a/ @org/a\n/b/ @org/b\n")
         pulls = prs(10, files=("a/x.py",)) + prs(10, start=100, files=("b/x.py",))
         built = records(assess("o/r", WINDOW, pulls, source, LISTS))
-        assert [name for name, _ in built] == ["org-a.toml", "org-b.toml"]
-        assert [tomllib.loads(text)["team"] for _, text in built] == ["@org/a", "@org/b"]
+        assert [name for name, _ in built] == ["whole-repository.toml"]
+        assert tomllib.loads(built[0][1])["team"] == "Whole repository"
 
 
 # ---------------------------------------------------------------------------- header
@@ -116,7 +131,7 @@ class TestHeader:
         assert record["format_version"] == 1
         assert record["recorded_by"] == "coach"
         assert record["repository"] == "example-org/example-repo"
-        assert record["team"] == "Whole repository (no owners named)"
+        assert record["team"] == "Whole repository"
         assert record["window_start"] == WINDOW.start_date.date()
         assert record["window_end"] == WINDOW.end_date.date()
         assert isinstance(record["window_start"], date)

@@ -13,10 +13,10 @@ from scanner.v4.assessment import (
     MAX_LISTED_PRS,
     NO_APPROVAL,
     NO_APPROVAL_AFTER,
-    NO_DECLARED_OWNER,
     NOT_BUILT_COUNTING,
     NOT_YET_CHECKED_GROUPS,
     SHARED_READING,
+    WHOLE_REPOSITORY,
     area_label,
     area_people,
     path_list,
@@ -62,8 +62,11 @@ from scanner.v4.thresholds import (
 )
 
 TO_BE_CONFIRMED = "To be confirmed in conversation"
-WHOLE_REPOSITORY = "Whole repository (no owners named)"
-NO_NAMED_OWNER = "Code with no named owner"
+# Why the whole repository is reported as one team.
+NO_TEAM_SOURCE = "no team roster was provided, and GitHub team membership wasn't read"
+WHOLE_REPOSITORY_NOTE = (
+    "This covers the whole repository, so it may include several teams' work: " f"{NO_TEAM_SOURCE}."
+)
 SPOTLIGHT_HEADING = "✨ What's working"
 
 _THRESHOLDS = {
@@ -186,9 +189,7 @@ class _Report:
 
 def team_name(result: SkeletonAssessment, group: TeamGroup) -> str:
     """A team's name as the report shows it."""
-    if group.name != NO_DECLARED_OWNER:
-        return group.name
-    return WHOLE_REPOSITORY if result.codeowners.status == "missing" else NO_NAMED_OWNER
+    return group.name
 
 
 # ---------------------------------------------------------------------------- signal findings
@@ -771,6 +772,11 @@ def _counts(report: _Report) -> str:
     return text + "."
 
 
+def _covers_whole_repository(result: SkeletonAssessment) -> bool:
+    """Whether the scan fell back to reporting the repository as one team (decision 38)."""
+    return [group.name for group in result.groups] == [WHOLE_REPOSITORY]
+
+
 def _at_a_glance(report: _Report) -> list:
     out = [
         "## At a glance",
@@ -785,6 +791,8 @@ def _at_a_glance(report: _Report) -> list:
         out.append(f"| {report.team_name(group)} | {' | '.join(levels)} | {TO_BE_CONFIRMED} |")
     if marked:
         out += ["", HELD_BACK_NOTE]
+    if _covers_whole_repository(report.result):
+        out += ["", WHOLE_REPOSITORY_NOTE]
     out += [
         "",
         "Delegation is AI Delegation & Governance, and Engineering is Engineering Practices. "
@@ -871,31 +879,44 @@ def _teams_found(report: _Report) -> list:
     result = report.result
     source = result.codeowners
     body = [
-        "Teams come from the repository's CODEOWNERS file, which names who owns each part of "
-        "the code."
+        "Aints takes teams from a roster the organization provides, then from GitHub team "
+        "membership, and otherwise reads the whole repository as one team."
     ]
+    if _covers_whole_repository(result):
+        body[0] += f" This scan read the whole repository: {NO_TEAM_SOURCE}."
+    owners = "CODEOWNERS shows who looks after which code, not who is on a team."
     findings = _findings(result, "ownership")
     if source.status == "missing":
-        body[0] += (
-            ' This repository has none, so all its work is read as one group: "Whole '
-            'repository".'
-        )
-        body += ["", *[f"💬 {f.question}" for f in findings]]
+        owners += " This repository has no CODEOWNERS file, so no owners are named."
+        body += ["", owners, "", *[f"💬 {f.question}" for f in findings]]
     elif source.status == "unreadable":
-        body[0] += (
-            f" It couldn't be read ({source.error}), so who owns which code is unknown, and all "
-            "the work is read as one group."
-        )
+        owners += f" It couldn't be read ({source.error}), so who owns which code is unknown."
+        body += ["", owners]
     else:
-        body[0] += f" This repository's is `{source.path}`."
+        body += ["", f"{owners} This repository's is `{source.path}`."]
         for finding in findings:
             body += ["", f"**{finding.title}.** {finding.observation} 💬 {finding.question}"]
     return _details("How teams were found", body)
 
 
-def _area_lines(group: TeamGroup) -> list:
+def _areas_by_owner(group: TeamGroup) -> list:
+    """A team's areas under who looks after them, those with no named owner last. With no owner
+    named anywhere, just the areas.
+    """
+    if not any(area.owners for area in group.areas):
+        return _area_lines(group.areas) + [""]
+    lines = []
+    for owners in sorted({a.owners for a in group.areas}, key=lambda o: (not o, o)):
+        # In the order CODEOWNERS gives them.
+        named = ", ".join(f"`{owner}`" for owner in owners)
+        lines += [f"Looked after by {named}:" if owners else "No named owner:", ""]
+        lines += _area_lines([a for a in group.areas if a.owners == owners]) + [""]
+    return lines
+
+
+def _area_lines(areas: list) -> list:
     """Areas that share the same people share a line; the root area comes last."""
-    areas = sorted(group.areas, key=lambda a: (a.area == ROOT_AREA, a.area))
+    areas = sorted(areas, key=lambda a: (a.area == ROOT_AREA, a.area))
     by_people: dict = {}
     for area in areas:
         by_people.setdefault(area_people(area), []).append(area)
@@ -927,7 +948,7 @@ def _people_per_area(report: _Report) -> list:
     for group in groups:
         if report.several:
             body += [f"**{report.team_name(group)}:**", ""]
-        body += _area_lines(group) + [""]
+        body += _areas_by_owner(group)
     return _details("People per area (signal 8)", body[:-1] if body[-1] == "" else body)
 
 

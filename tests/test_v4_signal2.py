@@ -11,7 +11,7 @@ from datetime import timedelta
 
 import pytest
 
-from scanner.v4.assessment import NO_DECLARED_OWNER, NOT_YET_CHECKED, assess
+from scanner.v4.assessment import NOT_YET_CHECKED, WHOLE_REPOSITORY, assess
 from scanner.v4.detectors import checks_passed
 from scanner.v4.github_source import fetch_merged_prs
 from scanner.v4.levels import team_level, unknown_signal
@@ -79,7 +79,7 @@ def run(pulls):
 
 
 def team(result):
-    return next(g for g in result.groups if g.name == NO_DECLARED_OWNER)
+    return next(g for g in result.groups if g.name == WHOLE_REPOSITORY)
 
 
 def signal2(result):
@@ -279,7 +279,7 @@ class TestDelegationBecomesAssessable:
 class TestFinding:
     def test_has_all_four_parts_and_lists_prs_that_did_not_pass(self):
         finding = finding2(run(mix(8, 10)))
-        assert finding.title == f"Verification of agent work: {NO_DECLARED_OWNER}"
+        assert finding.title == f"Verification of agent work: {WHOLE_REPOSITORY}"
         assert "8 of 10 agent-involved PRs" in finding.observation
         assert "80%" in finding.observation
         assert "#9" in finding.observation and "#10" in finding.observation
@@ -298,7 +298,7 @@ class TestFinding:
     def test_unknown_finding_says_unknown_not_low(self):
         result = run(agent_prs(10, results=(), unread=(CHECK_RUNS, STATUSES)))
         finding = finding2(result)
-        assert finding.title == f"Verification of agent work, unknown: {NO_DECLARED_OWNER}"
+        assert finding.title == f"Verification of agent work, unknown: {WHOLE_REPOSITORY}"
         assert "unknown, not low" in finding.observation
         assert "permission to read checks" in finding.observation
         assert finding.question == VERIFICATION.question

@@ -2,7 +2,7 @@
 
 import pytest
 
-from scanner.v4.assessment import NO_DECLARED_OWNER, assess
+from scanner.v4.assessment import WHOLE_REPOSITORY, assess
 from scanner.v4.config import BUILTIN_TEST_PATTERNS, load_test_patterns
 from scanner.v4.detectors import arrives_with_tests, changes_code, classify_file
 from scanner.v4.models import FileKind, Level, SignalStatus, TestFilePatterns
@@ -17,12 +17,12 @@ def run(pulls, patterns=PATTERNS):
     return assess("example-org/example-repo", WINDOW, pulls, NO_CODEOWNERS, NO_LISTS, patterns)
 
 
-def signal6(result, name=NO_DECLARED_OWNER):
+def signal6(result, name=WHOLE_REPOSITORY):
     group = next(g for g in result.groups if g.name == name)
     return next(s for s in group.signals if s.key == "6")
 
 
-def team(result, name=NO_DECLARED_OWNER):
+def team(result, name=WHOLE_REPOSITORY):
     return next(g for g in result.groups if g.name == name)
 
 

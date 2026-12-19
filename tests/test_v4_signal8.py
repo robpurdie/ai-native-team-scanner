@@ -8,7 +8,7 @@ from github import GithubException
 
 from scanner.models import ObservationWindow
 from scanner.v4.areas import ROOT_AREA, area_of
-from scanner.v4.assessment import NO_DECLARED_OWNER, NOT_YET_CHECKED, assess
+from scanner.v4.assessment import NOT_YET_CHECKED, WHOLE_REPOSITORY, assess
 from scanner.v4.codeowners import parse_codeowners, rule_for
 from scanner.v4.detectors import is_deleted_account, pr_people
 from scanner.v4.github_source import fetch_merged_prs
@@ -35,11 +35,11 @@ def window_of(days):
     )
 
 
-def team(result, name=NO_DECLARED_OWNER):
+def team(result, name=WHOLE_REPOSITORY):
     return next(g for g in result.groups if g.name == name)
 
 
-def signal8(result, name=NO_DECLARED_OWNER):
+def signal8(result, name=WHOLE_REPOSITORY):
     return next(s for s in team(result, name).signals if s.key == "8")
 
 
@@ -47,7 +47,7 @@ def spread_finding(result):
     return next(f for f in result.findings if f.title.startswith("Ownership spread"))
 
 
-def areas(result, name=NO_DECLARED_OWNER):
+def areas(result, name=WHOLE_REPOSITORY):
     return {a.area: a for a in team(result, name).areas}
 
 
@@ -157,24 +157,41 @@ class TestAreasInTheAssessment:
         found = areas(run([pr(1, "agent-robpurdie", files=("src/a.py",), reviews=())]))
         assert found["src/"].people == ()
 
-    def test_codeowners_areas_are_rule_patterns_and_each_team_gets_its_own(self):
+    def test_codeowners_areas_are_rule_patterns_and_each_keeps_its_owners(self):
         pulls = [pr(1, "alice", files=("payments/x.py", "src/a.py"), reviews=())]
         result = run(pulls, codeowners(OWNERS))
-        assert set(areas(result, "@org/payments")) == {"/payments/"}
-        assert set(areas(result, "@org/platform")) == {"*"}
+        assert [g.name for g in result.groups] == [WHOLE_REPOSITORY]
+        assert {name: a.owners for name, a in areas(result).items()} == {
+            "/payments/": ("@org/payments",),
+            "*": ("@org/platform",),
+        }
 
     def test_files_no_rule_matches_fall_back_to_top_level_folders(self):
         pulls = [pr(1, files=("payments/x.py", "src/a.py"), reviews=())]
         result = run(pulls, codeowners("/payments/ @org/payments\n"))
-        assert set(areas(result, NO_DECLARED_OWNER)) == {"src/"}
+        assert set(areas(result)) == {"/payments/", "src/"}
+        assert areas(result)["src/"].owners == ()
+
+    def test_an_owned_path_and_an_unowned_folder_of_the_same_name_stay_apart(self):
+        # The second rule names no owners, so payments/vendor/ has none, and its area is its
+        # top-level folder: payments/, the same text as the first rule's path.
+        source = codeowners("payments/ @org/payments\npayments/vendor/\n")
+        pulls = [
+            pr(1, "alice", files=("payments/x.py",), reviews=()),
+            pr(2, "bob", files=("payments/vendor/y.py",), reviews=()),
+        ]
+        found = [(a.area, a.owners, a.people) for a in team(run(pulls, source)).areas]
+        assert found == [
+            ("payments/", (), ("bob",)),
+            ("payments/", ("@org/payments",), ("alice",)),
+        ]
 
     def test_unreadable_codeowners_falls_back_to_top_level_folders(self):
-        from scanner.v4.assessment import OWNERSHIP_UNKNOWN
         from scanner.v4.models import CodeownersSource
 
         source = CodeownersSource(status="unreadable", path="CODEOWNERS", error="403")
         result = run([pr(1, files=("src/a.py",), reviews=())], source)
-        assert set(areas(result, OWNERSHIP_UNKNOWN)) == {"src/"}
+        assert set(areas(result)) == {"src/"}
 
     def test_bot_prs_and_their_reviewers_are_left_out(self):
         pulls = [
@@ -282,7 +299,7 @@ class TestUnreadableReviews:
     def test_unknown_finding(self):
         result = run([pr(1, "alice", files=("src/a.py",))])
         finding = next(f for f in result.findings if f.title.startswith("Ownership spread"))
-        assert finding.title == f"Ownership spread, unknown: {NO_DECLARED_OWNER}"
+        assert finding.title == f"Ownership spread, unknown: {WHOLE_REPOSITORY}"
         assert "unknown, not one person" in finding.observation
 
     def test_unknown_finding_asks_with_the_windows_length(self):
@@ -351,7 +368,7 @@ class TestFindingAndReport:
         ]
         result = run(pulls)
         finding = next(f for f in result.findings if f.title.startswith("Ownership spread"))
-        assert finding.title == f"Ownership spread: {NO_DECLARED_OWNER}"
+        assert finding.title == f"Ownership spread: {WHOLE_REPOSITORY}"
         assert "1 of 2 areas" in finding.observation and "50%" in finding.observation
         assert "`docs/` (`carol`)" in finding.observation
         assert "`src/`" not in finding.observation
@@ -371,6 +388,24 @@ class TestFindingAndReport:
         assert "- `docs/`: `carol`" in text
         for name in ("alice", "bob", "carol"):
             assert not re.search(rf"{name}`?\W*\(?\d", text)
+
+    def test_report_says_who_looks_after_each_area(self):
+        source = codeowners("/payments/ @org/payments @org/risk\n/web/ @org/web\n")
+        pulls = [
+            pr(1, "alice", files=("payments/x.py", "src/a.py"), reviews=()),
+            pr(2, "bob", files=("web/y.py",), reviews=()),
+        ]
+        text = section(render(run(pulls, source)), AREAS)
+        assert (
+            "Looked after by `@org/payments`, `@org/risk`:\n\n- `/payments/`: `alice`\n\n"
+            "Looked after by `@org/web`:\n\n- `/web/`: `bob`\n\n"
+            "No named owner:\n\n- `src/`: `alice`"
+        ) in text
+
+    def test_report_has_no_owner_headings_when_no_owner_is_named(self):
+        text = section(render(run([pr(1, files=("src/a.py",), reviews=())])), AREAS)
+        assert "Looked after by" not in text
+        assert "No named owner" not in text
 
     def test_report_marks_areas_where_reviews_couldnt_be_read(self):
         text = section(render(run([pr(1, "alice", files=("src/a.py",))])), AREAS)

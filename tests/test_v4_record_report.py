@@ -159,22 +159,20 @@ class TestConversationRecordsSection:
         section = records_section(report(tmp_path))
         assert "Read from the records folder records." in section
         assert str(tmp_path) not in section
-        assert "- whole-repository.toml: Whole repository (no owners named)" in section
+        assert "- whole-repository.toml: Whole repository" in section
         assert "Not matched" not in section
 
     def test_lists_what_didnt_match(self, tmp_path):
         result = this_repo()
         folder = tmp_path / "records"
         save(folder, "r.toml", real_record().replace('id = "signal-2"', 'id = "signal-11"'))
-        gone = blank_record().replace(
-            'team = "Whole repository (no owners named)"', 'team = "@example-org/gone"'
-        )
+        gone = blank_record().replace('team = "Whole repository"', 'team = "@example-org/gone"')
         save(folder, "gone.toml", gone)
         section = records_section(render(result, recorded=read_records(folder, result)))
         assert "Not matched:" in section
         assert "- gone.toml: the team @example-org/gone, which this scan didn't find" in section
         assert (
-            "- r.toml: the finding signal-11 for Whole repository (no owners named), which this "
+            "- r.toml: the finding signal-11 for Whole repository, which this "
             "scan didn't produce"
         ) in section
 
