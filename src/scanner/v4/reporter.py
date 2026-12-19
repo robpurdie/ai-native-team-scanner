@@ -71,6 +71,12 @@ TEAM_SOURCES = {
         "repository is reported as one team"
     ),
 }
+# The same, when there is a roster but the teams didn't come from it: attributing pull requests to
+# its teams is #87.
+ROSTER_NOT_USED = (
+    "a team roster was provided but this version doesn't use it yet, and GitHub team membership "
+    "wasn't read, so the whole repository is reported as one team"
+)
 # How to read the whole repository's row. Why it's one row is in the opening lines.
 WHOLE_REPOSITORY_NOTE = (
     "The whole repository may include several teams' work, so its levels may not describe any one "
@@ -786,6 +792,12 @@ def _covers_whole_repository(result: SkeletonAssessment) -> bool:
     return result.team_source is TeamSource.WHOLE_REPOSITORY
 
 
+def _team_source(result: SkeletonAssessment) -> str:
+    if result.roster_provided and _covers_whole_repository(result):
+        return ROSTER_NOT_USED
+    return TEAM_SOURCES[result.team_source]
+
+
 def _at_a_glance(report: _Report) -> list:
     out = [
         "## At a glance",
@@ -1309,7 +1321,7 @@ def render(
         f"({_window(report)}): merged pull requests, their reviews, comments and automated "
         "checks, and the repository's ownership and agent instruction files.",
         "",
-        f"**Where the teams came from:** {TEAM_SOURCES[result.team_source]}.",
+        f"**Where the teams came from:** {_team_source(result)}.",
         "",
         callout + ".",
         "",

@@ -73,6 +73,20 @@ class AccountLists:
     configured_agent_accounts: frozenset = frozenset()
 
 
+@dataclass(frozen=True)
+class Roster:
+    """The teams an organization's configuration lists (DECISIONS.md, decision 38). Used only to
+    work out which team did the work: never shown in a report.
+
+    teams: every team's name, in the order listed.
+    team_of: each person's login, in lower case, and the one team their work counts toward: their
+        primary team when they're on several.
+    """
+
+    teams: tuple
+    team_of: dict
+
+
 # The two places CI reports to GitHub, for signals 2 and 5a.
 CI_SOURCES = ("check runs", "commit statuses")
 
@@ -510,6 +524,7 @@ class SkeletonAssessment:
     pr_titles: dict = field(default_factory=dict)  # every counted PR's title, by number
     merged_pr_count: int = 0  # counted PRs, each once, whichever teams own it
     agent_involved_pr_count: int = 0  # of those, the ones with declared AI involvement
+    roster_provided: bool = False  # the configuration has a team roster, used or not
 
 
 # ---------------------------------------------------------------------------- conversation records

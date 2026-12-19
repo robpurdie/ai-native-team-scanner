@@ -87,6 +87,50 @@ commit, before the engagement starts, to act on or respond to what is found.
 - **A 90-day window,** recomputed every month (decision 20;
   [time and trend](MATURITY_MODEL.md#time-and-trend)).
 
+### The team roster
+
+The roster is the most direct way to tell Aints who is on which team. The organization provides
+it, and it goes in the TOML configuration file given to the scan with `--config`:
+
+```toml
+# Settings for the whole scan go above the teams.
+agent_accounts = ["agent-example"]
+
+[[teams]]
+name = "Payments"
+members = ["octo-ana", "octo-ben"]
+
+[[teams]]
+name = "Search"
+members = ["octo-ben", "octo-cy"]
+
+# Anyone on two or more teams: the one team their work counts toward.
+[primary_teams]
+octo-ben = "Payments"
+```
+
+Members are GitHub logins, without the @. Anyone on two or more teams needs a primary team, and the
+scan uses only that one, so each person's work counts toward one team.
+
+The scan checks the roster before it reads anything from GitHub. It stops, says what to fix and
+writes nothing if:
+
+- a team has no members
+- two teams share a name
+- someone is on two or more teams with no primary team named
+- a primary team is one the person isn't on
+- the roster lists an agent or machine account: teams are people
+- the roster isn't written as above, for example when a setting for the whole scan is below the
+  teams, where it would be read as part of one
+
+**The preview checks the roster but doesn't use it yet**
+([#87](https://github.com/robpurdie/ai-native-team-scanner/issues/87)): it still reports the
+whole repository as one team, and the report says so.
+
+A roster is the organization's data about people. Keep the configuration file that holds it in the
+organization's private repository, with the [conversation records](#where-records-live), and never
+in Aints' own repository.
+
 ## From signals to a level
 
 A level is a set of conditions a team meets. There is no score, and no strength in one signal

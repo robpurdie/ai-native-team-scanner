@@ -1,5 +1,5 @@
-"""Reads the v4 configuration: which accounts are agents or other automation, test files, and
-agent configuration paths.
+"""Reads the v4 configuration: which accounts are agents or other automation, the team roster,
+test files, and agent configuration paths.
 """
 
 import tomllib
@@ -8,6 +8,7 @@ from pathlib import Path
 from scanner.v4.models import (
     AccountLists,
     AgentConfigPatterns,
+    Roster,
     SizeExcludedPatterns,
     TestFilePatterns,
 )
@@ -159,6 +160,109 @@ def load_account_lists(path: str | Path | None) -> AccountLists:
         machine_accounts=_names(config, "machine_accounts"),
         configured_agent_accounts=configured,
     )
+
+
+def _members(entry: dict, name: str) -> list:
+    """One team's logins, in lower case, each once."""
+    members = entry.get("members", [])
+    if not isinstance(members, list) or not all(
+        isinstance(login, str) and login.strip() and not login.strip().startswith("@")
+        for login in members
+    ):
+        raise ValueError(
+            f"the members of team {name} must be a list of GitHub logins, written without the @"
+        )
+    if not members:
+        raise ValueError(f"team {name} has no members. List their GitHub logins, or remove it.")
+    return list(dict.fromkeys(login.strip().lower() for login in members))
+
+
+def _roster_teams(config: dict) -> dict:
+    """Each team's name and its members' logins, in the order listed."""
+    entries = config.get("teams", [])
+    if not isinstance(entries, list) or not all(isinstance(entry, dict) for entry in entries):
+        raise ValueError("teams must be written as [[teams]], each with a name and members")
+    teams: dict = {}
+    for entry in entries:
+        name = entry.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("every team under [[teams]] needs a name")
+        name = name.strip()
+        unknown = sorted(set(entry) - {"name", "members"})
+        if unknown:
+            raise ValueError(
+                f"team {name} has settings that don't belong to a team: {', '.join(unknown)}. "
+                "Settings for the whole scan go above the first [[teams]]."
+            )
+        if name.lower() in {known.lower() for known in teams}:
+            raise ValueError(f"two teams are named {name}. Give each team its own name.")
+        teams[name] = _members(entry, name)
+    return teams
+
+
+def _primary_teams(config: dict) -> dict:
+    """Each login under [primary_teams], in lower case, and the team named for it."""
+    table = config.get("primary_teams", {})
+    if not isinstance(table, dict):
+        raise ValueError("primary_teams must be a table of GitHub logins, each with a team's name")
+    primary: dict = {}
+    for key, named in table.items():
+        if not isinstance(named, str):
+            raise ValueError(
+                f"{key} under [primary_teams] must be a GitHub login with one team's name. "
+                "Settings for the whole scan go above the first [[teams]]."
+            )
+        login = key.strip().lower()
+        if login in primary:
+            raise ValueError(f"{login} is listed more than once under [primary_teams]")
+        primary[login] = named.strip()
+    return primary
+
+
+def load_roster(path: str | Path | None, lists: AccountLists) -> Roster | None:
+    """The team roster from a TOML file, checked, or None when it lists no teams. lists are the
+    accounts that aren't people, so can't be on a team.
+    """
+    if path is None:
+        return None
+    config = _read(path)
+    teams = _roster_teams(config)
+    primary = _primary_teams(config)
+    teams_of: dict = {}
+    for name, members in teams.items():
+        for login in members:
+            teams_of.setdefault(login, []).append(name)
+
+    automated = [
+        f"{login} ({', '.join(names)})"
+        for login, names in teams_of.items()
+        if login in lists.agent_accounts | lists.machine_accounts or login.endswith("[bot]")
+    ]
+    if automated:
+        raise ValueError(
+            "a team's members must be people, and each of these is an agent or machine account: "
+            f"{', '.join(automated)}. Remove them from the teams."
+        )
+    team_of = {login: names[0] for login, names in teams_of.items()}
+    for login, named in primary.items():
+        own = next((t for t in teams_of.get(login, []) if t.lower() == named.lower()), None)
+        if own is None:
+            raise ValueError(
+                f"{login}'s primary team is {named}, but {login} is not on a team with that name. "
+                "Name a team they're on, or add them to its members."
+            )
+        team_of[login] = own
+    undecided = [
+        f"{login} ({', '.join(names)})"
+        for login, names in teams_of.items()
+        if len(names) > 1 and login not in primary
+    ]
+    if undecided:
+        raise ValueError(
+            "anyone on two or more teams needs a primary team, so their work counts toward one. "
+            f"Add these to [primary_teams]: {', '.join(undecided)}."
+        )
+    return Roster(teams=tuple(teams), team_of=team_of) if teams else None
 
 
 def _patterns(path: str | Path | None, key: str) -> tuple:
