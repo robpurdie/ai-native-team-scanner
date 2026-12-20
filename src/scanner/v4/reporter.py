@@ -1410,12 +1410,27 @@ def _recorded_levels(team: RecordedTeam | None) -> list:
     return out + [""]
 
 
+# The coach's answer about something the scan couldn't assess (meets_sharing), as what the team
+# said: it never changes a level.
+_MEETS_SHARING = {
+    "yes": "the team says it meets the bar for Sharing here.",
+    "no": "the team says it doesn't meet the bar for Sharing here.",
+}
+
+
 def recorded_line(found: RecordedOutcome) -> str:
-    """What the conversation record says about one finding, and, only when what the scan
-    concludes has changed since, what it concluded then and concludes now. Counts alone never
+    """What the conversation record says about one finding: its outcome, the answer about what the
+    scan couldn't assess, and the explanation, leaving out any left blank. Then, only when what the
+    scan concludes has changed since, what it concluded then and concludes now. Counts alone never
     show it: the finding already gives the current counts.
     """
-    text = f"**Recorded in conversation ({_day(found.recorded_on)}):** {found.outcome}."
+    text = f"**Recorded in conversation ({_day(found.recorded_on)}):**"
+    answer = _MEETS_SHARING.get(found.meets_sharing, "")
+    if found.outcome:
+        text += f" {found.outcome}."
+        answer = _upper_first(answer)
+    if answer:
+        text += f" {answer}"
     if found.explanation.strip():
         text += f" {plain(found.explanation)}"
     if found.changed:

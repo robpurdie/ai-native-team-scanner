@@ -221,7 +221,9 @@ def _layers(record: dict, version: int) -> tuple:
 
 
 def _signal_tables(record: dict) -> dict:
-    """Signals 8 and 10's outcomes: report key to (outcome, explanation, table)."""
+    """Signals 8 and 10's outcomes: report key to (outcome, explanation, table, ""). Their tables
+    never ask meets_sharing.
+    """
     comprehension = record["comprehension"]
     out = {}
     for key, name in SIGNAL_TABLES.items():
@@ -232,12 +234,12 @@ def _signal_tables(record: dict) -> dict:
         if _has_coach_fields(table) or "outcome" in table:
             outcome = _choice(table, "outcome", f"{full}.outcome", FINDING_OUTCOMES)
             explanation = _explanation(table, f"{full}.explanation")
-            out[key] = (outcome, explanation, table)
+            out[key] = (outcome, explanation, table, "")
     return out
 
 
 def _findings(record: dict) -> dict:
-    """Each finding's outcome: finding id to (outcome, explanation, table)."""
+    """Each finding's outcome: finding id to (outcome, explanation, table, meets_sharing)."""
     findings = record.get("finding", [])
     if not isinstance(findings, list):
         raise _Problem("its findings aren't [[finding]] tables")
@@ -250,9 +252,10 @@ def _findings(record: dict) -> dict:
             raise _Problem(f'it has two findings with the id "{finding["id"]}"')
         outcome = _choice(finding, "outcome", f"outcome of {name}", FINDING_OUTCOMES)
         explanation = _explanation(finding, f"explanation of {name}")
+        meets_sharing = ""
         if "meets_sharing" in finding or finding.get("status") == "unknown":
-            _choice(finding, "meets_sharing", f"meets_sharing of {name}", YES_NO)
-        out[finding["id"]] = (outcome, explanation, finding)
+            meets_sharing = _choice(finding, "meets_sharing", f"meets_sharing of {name}", YES_NO)
+        out[finding["id"]] = (outcome, explanation, finding, meets_sharing)
     return out
 
 
@@ -334,7 +337,7 @@ def _key(finding_id: str) -> str:
 
 
 def _outcome(key: str, recorded_on: date, found: tuple, now: dict) -> RecordedOutcome:
-    outcome, explanation, table = found
+    outcome, explanation, table, meets_sharing = found
     then_values, now_values = _observed(key, table), _observed(key, now)
     return RecordedOutcome(
         key=key,
@@ -344,11 +347,14 @@ def _outcome(key: str, recorded_on: date, found: tuple, now: dict) -> RecordedOu
         then=then_values,
         now=now_values,
         changed=_changed(key, then_values, now_values),
+        meets_sharing=meets_sharing,
     )
 
 
 def _match(record: _Record, fresh: dict) -> tuple:
-    """(outcomes by report key, finding ids this scan doesn't produce)."""
+    """(outcomes by report key, finding ids this scan doesn't produce). A finding is kept if the
+    coach filled in its outcome or meets_sharing.
+    """
     outcomes = {}
     tables = fresh["comprehension"]
     for key, found in record.signals.items():
@@ -357,9 +363,10 @@ def _match(record: _Record, fresh: dict) -> tuple:
     now = {f["id"]: f for f in fresh.get("finding", [])}
     unmatched = []
     for finding_id, found in record.findings.items():
+        outcome, _, _, meets_sharing = found
         if finding_id not in now:
             unmatched.append(finding_id)
-        elif found[0]:
+        elif outcome or meets_sharing:
             outcomes[_key(finding_id)] = _outcome(
                 _key(finding_id), record.recorded_on, found, now[finding_id]
             )

@@ -562,16 +562,19 @@ class RecordedOutcome:
     """What a conversation record says about one finding, or signal 8 or 10 (decision 33), and
     what the scan concluded when the record was written (then) and now. Then and now hold only
     what's compared, never counts: a finding's status and level, or signal 8 or 10's status and
-    raises_question. changed is true only when one of those differs.
+    raises_question. changed is true only when one of those differs. A finding the scan couldn't
+    assess also holds whether the team says it meets the bar for Sharing: at least one of outcome
+    and meets_sharing is filled in.
     """
 
     key: str  # the report's key: "2", "4", "5a", "6", "8", "10", "delegation" or "enough-data"
-    outcome: str  # confirmed, revised or disproved
+    outcome: str  # confirmed, revised or disproved, or "" when only meets_sharing is filled in
     explanation: str  # as the coach typed it
     recorded_on: date  # the record's ran_at
     then: dict = field(default_factory=dict)
     now: dict = field(default_factory=dict)
     changed: bool = False  # what the scan concludes has changed
+    meets_sharing: str = ""  # yes or no, or "" if blank or not asked; never changes a level
 
 
 @dataclass(frozen=True)
