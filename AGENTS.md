@@ -84,10 +84,10 @@ A proposal that reopens a rejected option in DECISIONS.md must bring new evidenc
   `gh pr view N --json author,commits`; don't infer it from local settings.
 - Start agent sessions with `scripts/agent.sh`, so the work goes up under the agent's account
 - For Claude Code, `.claude/settings.json` enforces some of these rules: it must ask before
-  editing tests, CI, scripts, `pyproject.toml`, `.env.agent`, `.claude/` or
-  `.pre-commit-config.yaml`, it can't read `.env`, and it can't run the 1Password CLI. It
-  covers file tools, not shell commands, so never write those paths from the shell. Other
-  agents follow them as written
+  editing tests, CI, scripts, `pyproject.toml`, `.env.agent`, `.claude/`,
+  `.pre-commit-config.yaml`, or its own instructions (`AGENTS.md`, `CLAUDE.md`), it can't
+  read `.env`, and it can't run the 1Password CLI. It covers file tools, not shell commands,
+  so never write those paths from the shell. Other agents follow them as written
 - Before an edit that triggers an approval prompt, say in plain language what the change does,
   why, and which part of the approved plan it carries out. If it changes or removes an existing
   test, say what that test protected and what protects it now. The owner approves against the
