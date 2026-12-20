@@ -419,7 +419,8 @@ that's how a provisional Sharing becomes confirmed.
 per team in a folder named after the report (`results/v4-records/` for `results/v4.md`). The
 scan won't overwrite a record that's been filled in, or that holds anything it didn't write,
 such as a coach's own comments or notes. Give the next scan `--record <folder>` to show what
-each conversation recorded beside its finding. Each dimension's recorded level is shown once,
+each conversation recorded beside its finding, including the team's answer about anything the scan
+couldn't assess. Each dimension's recorded level is shown once,
 after the Comprehension section, with the explanation and what the scan reads now if that differs;
 Comprehension's recorded level and layers are shown in its own section. Records don't change levels or set
 Comprehension yet. Give it your copy from the private repository, not the folder the new

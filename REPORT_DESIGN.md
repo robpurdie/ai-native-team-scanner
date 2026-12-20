@@ -345,6 +345,25 @@ it was recorded
 
 ---
 
+**Not part of the sample: when a conversation answered an unknown.** For anything the scan couldn't
+assess, the record asks whether the team meets the bar for Sharing (`meets_sharing`). With
+`--record`, the answer is shown after the finding's question, as what the team said. It doesn't
+change a level:
+
+> **Recorded in conversation (December 15, 2026):** the team says it meets the bar for Sharing here.
+
+> **Recorded in conversation (December 15, 2026):** the team says it doesn't meet the bar for Sharing
+> here.
+
+The finding's outcome comes first and the explanation after, if they were filled in. If the scan can
+now assess what it couldn't, the line ends by saying so. A blank answer shows nothing:
+
+> **Recorded in conversation (December 15, 2026):** confirmed. The team says it meets the bar for
+> Sharing here. Every change runs the full test suite. Recorded when the scan couldn't assess this;
+> it now reads it as Practicing.
+
+---
+
 **Not part of the sample: when a roster is provided.** The report then covers each of the roster's
 teams that has merged pull requests
 ([decision 39](DECISIONS.md#39-how-a-roster-attributes-pull-requests-to-teams)). The opening line
