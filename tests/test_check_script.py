@@ -15,6 +15,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from tests.git_env import without_git_repo_vars
+
 REPO = Path(__file__).resolve().parent.parent
 CHECK = REPO / "scripts" / "check.sh"
 STUB_EXIT = 3
@@ -37,7 +39,7 @@ def run_check(tmp_path, **env_overrides):
         "GITHUB_EVENT_PATH",
         "GITHUB_REPOSITORY",
     )
-    env = {k: v for k, v in os.environ.items() if k not in dropped}
+    env = without_git_repo_vars({k: v for k, v in os.environ.items() if k not in dropped})
     env["PATH"] = f"{stub_dir}{os.pathsep}{env['PATH']}"
     env.update(env_overrides)
     return subprocess.run(
@@ -89,7 +91,14 @@ GIT = ("git", *(arg for setting in GIT_CONFIG for arg in ("-c", setting)))
 
 
 def _git(repo, *args):
-    subprocess.run([*GIT, *args], cwd=repo, check=True, capture_output=True, text=True)
+    subprocess.run(
+        [*GIT, *args],
+        cwd=repo,
+        env=without_git_repo_vars(dict(os.environ)),
+        check=True,
+        capture_output=True,
+        text=True,
+    )
 
 
 def weakened_repo(tmp_path):
@@ -135,7 +144,7 @@ def run_check_in(repo, tmp_path, *args, failing=None, **env_overrides):
         "GITHUB_EVENT_PATH",
         "GITHUB_REPOSITORY",
     )
-    env = {k: v for k, v in os.environ.items() if k not in dropped}
+    env = without_git_repo_vars({k: v for k, v in os.environ.items() if k not in dropped})
     env["PATH"] = f"{stub_dir}{os.pathsep}{env['PATH']}"
     env["BASE_REF"] = "base"
     env.update(env_overrides)
@@ -201,6 +210,33 @@ def test_local_flag_still_fails_on_a_check_after_integrity(tmp_path):
     result = run_check_in(repo, tmp_path, "--local", failing="pytest", VIRTUAL_ENV="venv")
     assert "CI will block" in result.stdout
     assert result.returncode == STUB_EXIT
+
+
+def _git_dir_contents(git_dir):
+    return {p.relative_to(git_dir): p.read_bytes() for p in git_dir.rglob("*") if p.is_file()}
+
+
+def test_git_variables_pointing_at_another_repository_cannot_change_it(tmp_path, monkeypatch):
+    # The pre-push hook, run from a worktree, exports GIT_DIR pointing into the real repository
+    # (#100). A decoy repository with a worktree stands in for it here.
+    decoy = tmp_path / "decoy"
+    decoy.mkdir()
+    (decoy / "README").write_text("decoy\n")
+    _git(decoy, "init", "-q")
+    _git(decoy, "add", ".")
+    _git(decoy, "commit", "-q", "-m", "decoy")
+    _git(decoy, "worktree", "add", "-q", str(tmp_path / "decoy-wt"))
+    before = _git_dir_contents(decoy / ".git")
+    monkeypatch.setenv("GIT_DIR", str(decoy / ".git" / "worktrees" / "decoy-wt"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(tmp_path / "decoy-wt"))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(decoy / ".git" / "worktrees" / "decoy-wt" / "index"))
+
+    repo = weakened_repo(tmp_path)
+    result = run_check_in(repo, tmp_path, "--local", VIRTUAL_ENV="venv")
+
+    assert _git_dir_contents(decoy / ".git") == before
+    assert "test removed: test_old" in result.stdout, result.stdout + result.stderr
+    assert (repo / ".git" / "refs" / "tags" / "base").is_file()
 
 
 def test_unknown_argument_fails_before_any_check(tmp_path):
