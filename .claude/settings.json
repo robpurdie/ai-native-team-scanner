@@ -15,7 +15,9 @@
       "Edit(/pyproject.toml)",
       "Edit(/.env.agent)",
       "Edit(/.claude/**)",
-      "Edit(/.pre-commit-config.yaml)"
+      "Edit(/.pre-commit-config.yaml)",
+      "Edit(/AGENTS.md)",
+      "Edit(/CLAUDE.md)"
     ],
     "deny": [
       "Read(/.env)",

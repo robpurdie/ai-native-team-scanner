@@ -386,8 +386,9 @@ Warn mode can't reach CI. `scripts/check.sh` blocks unless it's given `--local`,
   close it.
 
 **Claude Code settings:** `.claude/settings.json` makes Claude Code ask before editing `tests/`,
-the CI workflow, `scripts/`, `pyproject.toml`, `.env.agent`, `.claude/` or
-`.pre-commit-config.yaml`, keeps it from reading `.env`, and denies it the 1Password CLI (`op`).
+the CI workflow, `scripts/`, `pyproject.toml`, `.env.agent`, `.claude/`,
+`.pre-commit-config.yaml`, or the agent instructions (`AGENTS.md`, `CLAUDE.md`), keeps it
+from reading `.env`, and denies it the 1Password CLI (`op`).
 The ask rule is tested and holds in default and Auto modes, and `tests/test_agent_settings.py`
 fails if the rules are removed. It doesn't bind other agents.
 

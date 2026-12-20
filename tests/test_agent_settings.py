@@ -20,6 +20,8 @@ PROTECTED_EDIT_RULES = [
     "Edit(/.env.agent)",
     "Edit(/.claude/**)",
     "Edit(/.pre-commit-config.yaml)",
+    "Edit(/AGENTS.md)",
+    "Edit(/CLAUDE.md)",
 ]
 
 DENIED_PASSWORD_MANAGER_RULES = ["Bash(op)", "Bash(op *)"]
