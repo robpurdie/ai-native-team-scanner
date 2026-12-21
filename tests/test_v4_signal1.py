@@ -429,6 +429,13 @@ class TestReportBelow:
         )
         assert "**This team:** 3 of 10. Practicing needs 50%, Sharing needs 90%." in section(text)
 
+    def test_none_approved_names_them_without_calling_them_exceptions(self):
+        text = render(run(mix(0, 10)))
+        assert saw(text) == (
+            "a person approved none of the 10 pull requests from agent accounts before they were "
+            "merged. They are #1, #2, #3, #4, #5, #6, #7, #8, #9, #10."
+        )
+
 
 class TestReportChangedAfterApproval:
     def pulls(self, changed=0, cant_tell=0, total=10, approved_count=10):

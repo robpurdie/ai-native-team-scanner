@@ -447,6 +447,9 @@ def _review_block(
                         " The exceptions, with no approval from a person, are "
                         f"{report.pr_list(signal.without)}."
                     )
+        elif signal.met == 0:
+            # None was approved, so these aren't exceptions: they're all of them.
+            saw += f" They are {report.pr_list(signal.without)}."
         else:
             saw += report.exceptions(signal.without)
         summary = _upper_first(headline)
