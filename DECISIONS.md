@@ -324,6 +324,8 @@ back part of the veto decision 36 removed).
 **Why:** Directing many agents can build a great deal; ownership with a bus factor of one is fragile. Measured through the number of distinct humans who have changed or reviewed each area of the code.
 
 ### 13. Discipline is becoming infrastructure
+*Signal 5b, checks required before merging, is settled in decision 41.*
+
 *Claims marked in the other docs (#68): that well-intentioned teams drift from their own working
 agreements, and that agents often ignore them, is marked as the owner's experience. "Generated in
 one command" now cites an example, a tool's documented init command (SIGNALS.md, signal 4). The
@@ -332,6 +334,35 @@ decision is unchanged, and its text below stands as written.*
 **Decision:** Aints looks for discipline enforced by tooling (hooks, required checks, branch protection, CI on agent PRs), not just written in instruction files.
 **Why:** Instruction files are soft constraints. Even well-intentioned teams drift from their own working agreements; enforcement is how a team keeps its promises to itself.
 **Rejected:** Config file presence as a signal (v3; files are now generated in one command). Calling unenforced config "theater" (it describes drift, not pretense).
+
+### 41. Checks required before merging (signal 5b)
+*Applies decision 13 to signal 5b, settled with the owner on December 21, 2026 (#110).*
+
+**Decision:**
+- **What counts as required.** The default branch requires checks if GitHub's settings make at least one pass before merging: status checks or workflows a ruleset requires, or status checks branch protection requires. One source showing a required check is enough, even if the other can't be read.
+- **Any required check counts,** including one that doesn't test the code, such as a contributor license agreement check. The report names each check, and says Aints can't tell what it tests.
+- **Not required reads as Practicing.** METHODOLOGY.md gives 5b no Practicing condition, so a branch that requires no check is Practicing on 5b, never Exploring. It can stop a team's Engineering Practices reaching Sharing, but never pull it lower.
+- **"Not required" means GitHub's settings require nothing,** and the report says it that way: a check enforced by another tool, such as a separate merge bot, wouldn't show.
+- **Unknown, never "not required", when Aints can't be sure.** "Not required" needs both rulesets and branch protection to be read, with neither requiring a check. If either can't be read, the reading is unknown. It's also unknown when nothing counts but a ruleset has a rule that could block a merge on an automated result and isn't counted: `code_scanning`, `required_deployments`, `license_compliance_scanning`, `code_quality`, or any rule type Aints doesn't recognize. Whether `code_scanning`, `required_deployments` and `license_compliance_scanning` should count is **still open** (#120). `code_quality` has no effect unless Code Quality is switched on, which wasn't checked. Rules that don't count and don't make the reading unknown: `code_coverage`, which by GitHub's description doesn't wait for coverage results, so no check has to pass; `merge_queue`, which runs the required checks but sets none; `copilot_code_review`, which requests a review without blocking; `pull_request`, a person's approval (signals 3 and 5c); and rules about pushes, names, signatures and files.
+- **Bypassing doesn't stop it counting.** Where branch protection exempts administrators, the report says so. A ruleset's list of who may bypass it isn't visible with read access, so the report says only that Aints can't see whether anyone is allowed to merge without the checks. It doesn't suggest that anyone is, and it says the same whoever's token runs the scan.
+- **The repository's setting, on the day of the scan.** Every team in the repository gets the same reading, as with signal 4, and the report says so, and that it's the setting when the scan ran, not over the 90 days. Like any counting signal, it can be a team's starting point in the conversation; when a report has more than one team, that line says it's the repository's setting, shared by every team in it.
+
+**Why:** SIGNALS.md assumed branch protection details need admin access, so 5b would often be unknown. In our observation on December 21, 2026, read access shows what 5b needs on public repositories (GET requests only, without signing in and with a token without admin access):
+- `GET /repos/{owner}/{repo}/rules/branches/{branch}` returned the branch's rules from every ruleset, with rulesets set for an organization or an enterprise marked as such.
+- `GET /repos/{owner}/{repo}/branches/{branch}` returned the checks branch protection requires, and whether administrators are exempt (`enforcement_level`).
+- Both sources are needed. This repository's default branch showed `protected: true` with branch protection's checks off, and required its one check through a ruleset. Other repositories required theirs through branch protection only.
+- The admin endpoint, `/branches/{branch}/protection`, answered 401 without signing in and 404 with a token without admin access, even where the branch had no branch protection, so it can't tell "none" from "can't read".
+- A ruleset's bypass list read as `null`.
+- GitHub's own marking of required checks on a recent merged pull request (GraphQL `isRequired`) matched these readings for this repository and four public ones, and listed one more check for a fifth, whose pull request may have been merged into another branch. That case is checked again when the signal is built.
+- Private repositories weren't tested: the token available could read none.
+
+The rule types and their descriptions are from GitHub's REST API description ([github/rest-api-description](https://github.com/github/rest-api-description), a vendor source), read the same day. METHODOLOGY.md's table already gave 5b no Practicing condition. Judging checks by their names would be guessing. SIGNALS.md already names "admins routinely bypass" as what would prove the healthy reading wrong, so bypass is a question for the conversation, not a reason to discount the setting. Reporting "not required" where a rule Aints doesn't read might require a check would count against a team what Aints can't see (decision 10).
+
+**What it costs:** a repository that requires only a license agreement check reads as Sharing on 5b, and only the check's name shows the coach. Repositories that rely on the three open rule types read as unknown until #120 is settled.
+
+**What would prove it wrong:** conversations that keep finding required checks that test little, or that are routinely bypassed, would mean the setting says little about whether changes pass their checks.
+
+**Rejected:** Not required as Exploring, which contradicts METHODOLOGY.md's table and would lower teams for a setting they may not control. 5b as a question only, which would leave nothing on Engineering Practices that needs enforcement for Sharing. Leaving out checks by name, such as license checks, which guesses what a check does from its name. Counting only checks seen running on merged pull requests, which mixes a setting on one day with 90 days of work. Not counting branch protection that exempts administrators, which would judge the same practice differently depending on which GitHub feature set it. Keeping repository-wide settings out of where to start, since signal 4 is already eligible and the shared sentence says whose setting it is.
 
 ### 14. Agents can't weaken the checks on their own work
 **Decision:** Deleting or skipping tests, loosening assertions or lowering coverage thresholds needs explicit human approval, enforced by tooling: code owners on tests and CI configuration, a coverage ratchet, CI checks for removed or skipped tests, and agent permissions that stop edits to tests without asking. Tests sometimes need to change; agents never get to decide that alone. Aints looks for these controls as part of AI Delegation & Governance.

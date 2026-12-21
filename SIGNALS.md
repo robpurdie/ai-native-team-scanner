@@ -338,7 +338,11 @@ questions only.
   - c: Changes arrive through pull requests
 - **What Aints observes:** three things:
   - **a.** whether CI ran on each merged PR
-  - **b.** whether the default branch requires checks to pass before merging
+  - **b.** whether GitHub's settings require checks to pass before a change is merged into the
+    default branch: status checks or workflows a ruleset requires, or the checks branch protection
+    requires. Any required check counts; Aints shows each one's name but can't tell what it tests
+    (decision 41). This is the repository's setting, shared by every team in it, as it stands on
+    the day of the scan
   - **c.** whether changes reach the default branch through PRs, rather than being pushed
     directly
 - **Hypothesis:** a team whose rules are enforced by tooling keeps them; a team whose rules live
@@ -360,11 +364,17 @@ questions only.
   - c: Pull requests opened and merged at once, with nobody else looking.
 - **Starting threshold:**
   - a: Practicing **80%** / Sharing **95%** of merged PRs had CI run.
-  - b: required for Sharing.
+  - b: Practicing: no condition, so a branch that requires no check is Practicing on 5b, never
+    Exploring. Sharing: at least **one** check required (decision 41).
   - c: for Sharing, at least **95%** of changes on the default branch arrived through a merged PR.
-- **Can read access see it?** a: *Yes*, with permission to read checks. b: *Partly*: whether
-  the branch is protected, and any rulesets, are visible; branch protection details need admin
-  access, so otherwise unknown. c: *Yes*. Committed hook configuration (checks that run on a
+- **Can read access see it?** a: *Yes*, with permission to read checks. b: *Partly*. In
+  our observation on December 21, 2026, on public repositories, read access shows every ruleset's
+  rules for the branch, including rulesets set for a whole organization or enterprise, and the
+  checks branch protection requires, with whether it exempts administrators. It doesn't show who
+  may merge without a ruleset's checks, or checks enforced by tools outside GitHub's settings.
+  Private repositories weren't tested. Anything the scan can't read is unknown, and so is a
+  ruleset rule that could block a merge on an automated result but isn't counted yet, such as code
+  scanning (decision 41). c: *Yes*. Committed hook configuration (checks that run on a
   developer's machine before a change is saved or shared) is visible; whether those hooks are
   installed on people's machines is unknown.
 
@@ -677,7 +687,9 @@ Anything here is reported as **unknown**, never as absent (decision 10).
 |------|------------------------|---------|
 | Agent work done under a person's own account, with no trailer | Nothing in the repository declares it | Declared AI involvement; signal 1 |
 | Whether a person reviewed agent work done under their own account | GitHub can't tell the agent's work from the person's approval | Signal 1 |
-| Branch protection settings | Need admin access (rulesets are visible) | Signals 3, 5b; S3 |
+| Branch protection settings other than its required checks, such as required approvals | Need admin access. Rulesets, and the checks branch protection requires, are visible with read access (observed December 21, 2026, on public repositories) | Signal 3; S3 |
+| Who may merge without the checks a ruleset requires | A ruleset's bypass list isn't shown with read access | Signal 5b |
+| Checks enforced outside GitHub's settings, such as by a separate merge bot | Aints reads only GitHub's rulesets and branch protection | Signal 5b |
 | Check results, without permission to read checks | Separate permission | Signals 2, 5a |
 | Hooks installed only on people's machines | Not in the repository | Signal 5 |
 | Agent settings that aren't committed | Not in the repository | Signals 3, 4 |
