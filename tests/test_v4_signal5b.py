@@ -8,14 +8,57 @@ block a merge on an automated result but isn't counted yet; otherwise the readin
 counts neither way. It's the repository's setting, shared by every team, on the day of the scan.
 """
 
-from unittest.mock import Mock
+from datetime import timedelta
+from unittest.mock import Mock, patch
 
 import pytest
 from github import GithubException
 
+from scanner.v4 import cli
+from scanner.v4.assessment import NOT_BUILT_COUNTING, NOT_YET_CHECKED, WHOLE_REPOSITORY, assess
 from scanner.v4.detectors import required_checks
 from scanner.v4.github_source import RULES_PAGE, fetch_required_checks
-from scanner.v4.models import BranchRule, RequiredCheck, RequiredChecksSource
+from scanner.v4.models import (
+    BranchRule,
+    CiResult,
+    Level,
+    RequiredCheck,
+    RequiredChecksSource,
+    SignalStatus,
+)
+from scanner.v4.record import FORMAT_VERSION, build_records, can_overwrite
+from scanner.v4.record_read import read_records
+from scanner.v4.reporter import render
+from scanner.v4.thresholds import CHECKS_REQUIRED
+from tests.v4_helpers import (
+    MERGED_AT,
+    NO_CODEOWNERS,
+    NO_LISTS,
+    WINDOW,
+    WINDOW_END,
+    assess_teams,
+    load_recorded,
+    mock_repo,
+    prs,
+)
+from tests.v4_old_records import filled_old_record
+from tests.v4_record_scenario import REPOSITORY, fill, save
+
+SHARED = (
+    "This is the repository's setting, so every team working in it shares this reading: it "
+    "isn't each team's own practice. It's the setting on the day of the scan, not over the 90 "
+    "days."
+)
+TEAM_LINE = (
+    "Practicing has no condition here; Sharing needs at least one check required before merging."
+)
+UNKNOWN_QUESTION = (
+    "Does anything stop a change being merged into `main` when its checks fail or haven't run?"
+)
+SHARED_START = "This is the repository's setting, shared by every team in it."
+CHECKED = MERGED_AT - timedelta(minutes=30)
+WITH_TESTS = ("src/app.py", "tests/test_app.py")
+PASSED = (CiResult("check runs", "tests", CHECKED, CHECKED, "success"),)
 
 # Every rule type in GitHub's REST API description on December 21, 2026, by how 5b reads it.
 COUNTED = ("required_status_checks", "workflows")
@@ -332,3 +375,411 @@ class TestCombining:
 
     def test_nothing_read(self):
         assert required_checks(RequiredChecksSource()).status == "unknown"
+
+
+# ---------------------------------------------------------------------------- the assessment
+
+
+def healthy_prs(count=10, start=1, **kwargs):
+    """PRs whose checks ran and passed, each arriving with tests: 5a and 6 meet Sharing."""
+    kwargs.setdefault("files", WITH_TESTS)
+    return prs(count, start=start, ci_times=(CHECKED,), ci_unread=(), ci_results=PASSED, **kwargs)
+
+
+def run(checks=None, pulls=None, repository="example-org/example-repo"):
+    return assess(
+        repository,
+        WINDOW,
+        pulls if pulls is not None else healthy_prs(),
+        NO_CODEOWNERS,
+        NO_LISTS,
+        required_checks=checks,
+    )
+
+
+def signal5b(result, name=WHOLE_REPOSITORY):
+    group = next(g for g in result.groups if g.name == name)
+    return next(s for s in group.signals if s.key == "5b")
+
+
+def flat(text):
+    return " ".join(text.split())
+
+
+def block(text):
+    part = text.split("### Checks required before merging (signal 5b)")[1]
+    return flat(part.split("\n### ")[0].split("\n## ")[0])
+
+
+def part(text, label):
+    return block(text).split(f"**{label}:** ")[1].split(" **")[0].split(" 💬")[0]
+
+
+def saw(text):
+    return part(text, "What we saw")
+
+
+def where_to_start(text):
+    return flat(text.split("Where to start the conversation")[1].split("\n## ")[0])
+
+
+class TestLevels:
+    def test_required_is_sharing(self):
+        signal = signal5b(run(REQUIRED))
+        assert (signal.status, signal.level) == (SignalStatus.ASSESSED, Level.SHARING)
+
+    def test_not_required_is_practicing_never_exploring(self):
+        signal = signal5b(run(NOT_REQUIRED))
+        assert (signal.status, signal.level) == (SignalStatus.ASSESSED, Level.PRACTICING)
+
+    def test_unknown_counts_neither_way(self):
+        signal = signal5b(run(source(rules_status="unreadable")))
+        assert signal.status is SignalStatus.UNKNOWN
+        assert signal.reason
+
+    def test_without_a_source_it_is_unknown_never_not_required(self):
+        signal = signal5b(run(None))
+        assert signal.status is SignalStatus.UNKNOWN
+        assert "weren't read" in signal.reason
+
+    def test_thresholds(self):
+        assert (CHECKS_REQUIRED.practicing, CHECKS_REQUIRED.sharing) == (0, 1)
+
+    def test_no_teams_level_goes_down(self):
+        for checks in (REQUIRED, NOT_REQUIRED, source(rules_status="unreadable"), None):
+            assert run(checks).groups[0].level.engineering is Level.PRACTICING
+
+    def test_held_back_only_while_5b_isnt_what_holds_it(self):
+        assert run(REQUIRED).groups[0].level.engineering_held_back is True
+        assert run(NOT_REQUIRED).groups[0].level.engineering_held_back is False
+
+    def test_every_team_gets_the_same_reading(self):
+        result = assess_teams(
+            {"Search": healthy_prs(10), "Payments": healthy_prs(10, start=100)},
+            required_checks=REQUIRED,
+        )
+        assert signal5b(result, "Search") == signal5b(result, "Payments")
+
+    def test_no_longer_listed_as_not_yet_checked(self):
+        assert "5b" not in NOT_BUILT_COUNTING
+        assert not any(item.startswith("Signal 5b") for item in NOT_YET_CHECKED)
+        section = render(run(REQUIRED)).split("## 🚧 Not yet checked by this version")[1]
+        assert "(signal 5b)" not in section.split("\n## ")[0]
+
+
+# ---------------------------------------------------------------------------- the report
+
+
+class TestRequired:
+    def test_one_check_from_a_ruleset(self):
+        text = render(run(REQUIRED))
+        assert "## ✨ What's working" in text.split("### Checks required before merging")[0]
+        assert saw(text) == (
+            "before a change can be merged into the main line of code (`main`), one automated "
+            "check must pass: `test (3.11)`. A ruleset requires it. Aints can't see whether "
+            "anyone is allowed to merge without it. Aints shows the check's name but can't tell "
+            f"what it tests. {SHARED}"
+        )
+        assert part(text, "This team") == f"required. {TEAM_LINE}"
+        assert part(text, "What it might mean") == (
+            "no change reaches the main line of code without passing its checks."
+        )
+        assert part(text, "What would prove it wrong") == (
+            "required checks that test little, or that admins routinely bypass."
+        )
+        assert "How does this practice help your team" in block(text)
+
+    def test_several_from_branch_protection(self):
+        text = render(run(source(protection=["a", "b", "c"])))
+        assert saw(text) == (
+            "before a change can be merged into the main line of code (`main`), 3 automated "
+            "checks must pass: `a`, `b` and `c`. Branch protection requires them. Aints shows the "
+            f"checks' names but can't tell what each one tests. {SHARED}"
+        )
+
+    def test_administrators_exempt_by_branch_protection_alone(self):
+        text = render(run(source(protection=["a", "b"], admins_exempt=True)))
+        assert (
+            "Branch protection requires them. Branch protection lets administrators merge "
+            "without them. Aints shows" in saw(text)
+        )
+
+    def test_administrators_exempt_and_a_ruleset_too(self):
+        text = render(run(source(rules=[checks_rule("b")], protection=["a"], admins_exempt=True)))
+        assert (
+            "2 automated checks must pass: `a` and `b`. Branch protection and a ruleset require "
+            "them. Branch protection exempts administrators. Aints can't see whether anyone is "
+            "allowed to merge without the ruleset's checks. Aints shows" in saw(text)
+        )
+        assert "lets administrators" not in text
+        assert "administrators merge" not in text
+
+    def test_both_sources_with_nobody_exempt(self):
+        text = render(run(source(rules=[checks_rule("b")], protection=["a"])))
+        assert (
+            "Branch protection and a ruleset require them. Aints can't see whether anyone is "
+            "allowed to merge without them. Aints shows" in saw(text)
+        )
+
+    def test_one_check_from_both_sources(self):
+        text = render(run(source(rules=[checks_rule("a")], protection=["a"])))
+        assert (
+            "one automated check must pass: `a`. Branch protection and a ruleset require it. "
+            "Aints can't see whether anyone is allowed to merge without it." in saw(text)
+        )
+
+    def test_two_rulesets(self):
+        text = render(run(source(rules=[checks_rule("a"), checks_rule("b", ruleset=2)])))
+        assert "2 rulesets require them." in saw(text)
+
+    def test_the_bypass_sentence_never_depends_on_whose_token(self):
+        text = render(run(REQUIRED))
+        assert "can bypass" not in text and "your token" not in text
+
+    def test_workflows_are_named_by_path(self):
+        rules = [
+            checks_rule("lint"),
+            BranchRule(
+                "workflows",
+                2,
+                (
+                    check(".github/workflows/ci.yml", workflow=True),
+                    check(".github/workflows/security.yml", workflow=True, other_repository=True),
+                ),
+            ),
+        ]
+        text = render(run(source(rules=rules)))
+        assert (
+            "3 automated checks must pass: `lint`, the workflow `.github/workflows/ci.yml` and "
+            "the workflow `.github/workflows/security.yml` (kept in another repository)."
+            in saw(text)
+        )
+
+    def test_lists_ten_then_says_how_many_more(self):
+        names = [f"c{n}" for n in range(1, 13)]
+        text = render(run(source(protection=names)))
+        listed = ", ".join(f"`c{n}`" for n in range(1, 11))
+        assert f"12 automated checks must pass: {listed} and 2 more." in saw(text)
+
+
+class TestNotRequired:
+    def test_nothing_protected(self):
+        text = render(run(NOT_REQUIRED))
+        assert "## 🔍 Questions to explore" in text.split("### Checks required before merging")[0]
+        assert saw(text) == (
+            "nothing in GitHub's settings requires an automated check to pass before a change is "
+            "merged into the main line of code (`main`): neither a ruleset nor branch protection "
+            "does. A check enforced by another tool, such as a separate merge bot, wouldn't show "
+            "here. Checks may still run on each change (signal 5a), but GitHub would let a change "
+            f"be merged when they fail or haven't finished. {SHARED}"
+        )
+        assert part(text, "This team") == f"not required. {TEAM_LINE}"
+        assert part(text, "What it might mean") == (
+            "a team whose rules are enforced by tooling keeps them; a team whose rules live only "
+            "in documents drifts from them, however good its intentions."
+        )
+        assert (
+            "Which of your team's rules would stop a change, and which rely on people "
+            "remembering?" in block(text)
+        )
+
+    def test_protected_without_a_check(self):
+        text = render(run(source(protected=True)))
+        assert saw(text).startswith(
+            "`main` has protection rules in GitHub's settings, but nothing in them requires an "
+            "automated check to pass before merging. A check enforced by another tool, such as a "
+            "separate merge bot, wouldn't show here. Checks may still run"
+        )
+
+
+class TestUnknown:
+    def test_neither_source_read(self):
+        checks = source(
+            rules_status="unreadable",
+            protection_status="unreadable",
+            rules_error="403 Forbidden",
+            protection_error="404 Not Found",
+        )
+        text = render(run(checks))
+        assert saw(text) == (
+            "whether GitHub's settings require a check to pass before a change is merged into "
+            "`main` is unknown, not absent: neither its rulesets nor its branch protection could "
+            f"be read with this scan's access (403 Forbidden; 404 Not Found). {SHARED}"
+        )
+        assert part(text, "This team") == (
+            f"unknown, so it counts neither for nor against the team. {TEAM_LINE}"
+        )
+        assert UNKNOWN_QUESTION in block(text)
+
+    def test_branch_protection_unread_and_rulesets_none(self):
+        checks = source(protection_status="unreadable", protection_error="404 Not Found")
+        assert saw(render(run(checks))) == (
+            "its rulesets require no check, but its branch protection couldn't be read with this "
+            "scan's access (404 Not Found), so a check may be required there. That's unknown, not "
+            f"absent. {SHARED}"
+        )
+
+    def test_rulesets_unread_and_branch_protection_none(self):
+        checks = source(rules_status="unreadable", rules_error="403 Forbidden")
+        assert saw(render(run(checks))) == (
+            "its branch protection requires no check, but its rulesets couldn't be read with this "
+            "scan's access (403 Forbidden), so a check may be required there. That's unknown, not "
+            f"absent. {SHARED}"
+        )
+
+    def test_a_rule_not_counted_yet(self):
+        checks = source(rules=[rule("code_scanning"), rule("code_quality")])
+        assert saw(render(run(checks))) == (
+            "a ruleset on `main` has a rule this version can't yet read as a required check "
+            "(`code_quality` and `code_scanning`), so whether a check has to pass before merging "
+            f"is unknown, not absent. {SHARED}"
+        )
+
+    def test_a_list_cut_short(self):
+        assert saw(render(run(source(complete=False)))).startswith(
+            "GitHub listed more ruleset rules on `main` than this scan reads at once, so whether "
+            "a check has to pass before merging is unknown, not absent."
+        )
+
+    def test_causes_together(self):
+        checks = source(
+            rules=[rule("code_scanning")],
+            protection_status="unreadable",
+            protection_error="404 Not Found",
+        )
+        assert saw(render(run(checks))).startswith(
+            "its branch protection couldn't be read with this scan's access (404 Not Found), and "
+            "a ruleset on `main` has a rule this version can't yet read as a required check "
+            "(`code_scanning`), so whether a check has to pass before merging is unknown, not "
+            "absent."
+        )
+
+    def test_not_read(self):
+        assert saw(render(run(None))).startswith(
+            "the repository's settings weren't read, so whether a check has to pass before "
+            "merging is unknown, not absent."
+        )
+
+    def test_listed_under_what_the_scan_cant_see(self):
+        checks = source(rules_status="unreadable", rules_error="403 Forbidden")
+        cant_see = " ".join(run(checks).cant_see)
+        assert "(for signal 5b)" in cant_see
+        assert "403 Forbidden" in cant_see
+
+    def test_not_listed_when_it_could_be_read(self):
+        assert "(for signal 5b)" not in " ".join(run(NOT_REQUIRED).cant_see)
+
+
+class TestWhereToStart:
+    def test_required_as_whats_working(self):
+        # No CI read on these PRs, so 5a is unknown, and 5b is the first practice that's working.
+        result = run(REQUIRED, pulls=prs(10))
+        assert (
+            "✨ **What's working.** One automated check must pass before any change is merged "
+            "into `main`. 💬 How does this practice help" in where_to_start(render(result))
+        )
+
+    def test_not_required_as_the_one_to_explore(self):
+        assert (
+            "**Checks required before merging.** Nothing in GitHub's settings requires an "
+            "automated check to pass before a change is merged into `main`. 💬 Which of your "
+            "team's rules" in where_to_start(render(run(NOT_REQUIRED)))
+        )
+
+    def test_several_teams_are_told_its_the_repositorys_setting(self):
+        result = assess_teams(
+            {"Search": healthy_prs(10), "Payments": healthy_prs(10, start=100)},
+            required_checks=NOT_REQUIRED,
+        )
+        text = where_to_start(render(result))
+        assert (
+            "Nothing in GitHub's settings requires an automated check to pass before a change is "
+            f"merged into `main`. {SHARED_START} 💬" in text
+        )
+
+    def test_one_team_isnt(self):
+        assert SHARED_START not in render(run(NOT_REQUIRED))
+        assert SHARED_START not in render(run(REQUIRED, pulls=prs(10)))
+
+
+# ---------------------------------------------------------------------------- the record
+
+
+def record_block(result):
+    text = build_records(result, MERGED_AT)[0][1]
+    return text, text.split('id = "signal-5b"')[1].split("[[finding]]")[0]
+
+
+class TestRecord:
+    def test_writes_status_and_level_only(self):
+        text, found = record_block(run(REQUIRED))
+        assert 'status = "assessed"' in found
+        assert 'level = "sharing"' in found
+        assert "met = " not in found and "total = " not in found and "not_met" not in found
+        assert f"format_version = {FORMAT_VERSION}" in text
+        assert FORMAT_VERSION == 3
+
+    def test_a_fresh_record_can_be_replaced(self):
+        text, _ = record_block(run(REQUIRED))
+        assert can_overwrite(text, text)
+
+    def test_unknown_asks_whether_it_meets_sharing(self):
+        _, found = record_block(run(source(rules_status="unreadable")))
+        assert 'status = "unknown"' in found
+        assert 'meets_sharing = ""' in found
+
+    def test_a_rescan_shows_a_changed_setting(self, tmp_path):
+        before = run(NOT_REQUIRED)
+        text = fill(build_records(before, MERGED_AT)[0][1], "signal-5b", "confirmed", "")
+        save(tmp_path / "records", "whole-repository.toml", text)
+        recorded = read_records(tmp_path / "records", run(REQUIRED))
+        outcome = recorded.teams[0].outcomes["5b"]
+        assert outcome.then == {"status": "assessed", "level": "practicing"}
+        assert outcome.now == {"status": "assessed", "level": "sharing"}
+        assert outcome.changed is True
+
+    @pytest.mark.parametrize("version", [1, 2])
+    def test_older_records_still_read(self, tmp_path, version):
+        result = run(REQUIRED, pulls=prs(10), repository=REPOSITORY)
+        save(tmp_path / "records", "whole-repository.toml", filled_old_record(version))
+        recorded = read_records(tmp_path / "records", result)
+        assert "5b" not in recorded.teams[0].outcomes
+        assert not any(found == "signal-5b" for _, _, found in recorded.unmatched_findings)
+
+
+# ---------------------------------------------------------------------------- the command
+
+
+def command_settings(tmp_path, monkeypatch, settings=None):
+    """What the command passed to the assessment as signal 5b's settings, against a fake GitHub
+    serving recorded data and, if given, settings; and the report's text.
+    """
+    monkeypatch.setenv("GH_TOKEN", "agent-token")
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    recorded = load_recorded()
+    if settings is not None:
+        recorded["required_checks"] = settings
+    client = Mock()
+    client.get_repo.return_value = mock_repo(recorded)
+    out = tmp_path / "report.md"
+    with patch("scanner.v4.cli.assess", wraps=assess) as assessed:
+        code = cli.main(
+            ["example-org/example-repo", "--report", str(out)],
+            client_factory=Mock(return_value=client),
+            now=WINDOW_END,
+        )
+    assert code == 0
+    return assessed.call_args.kwargs["required_checks"], out.read_text()
+
+
+class TestCommand:
+    def test_the_settings_reach_the_assessment(self, tmp_path, monkeypatch):
+        settings = {"rules": [status_rule("test (3.11)")], "branch": classic()}
+        passed, _ = command_settings(tmp_path, monkeypatch, settings)
+        assert passed.rules == (BranchRule("required_status_checks", 7, (check("test (3.11)"),)),)
+        assert (passed.rules_status, passed.protection_status) == ("read", "read")
+
+    def test_settings_github_wont_show_are_unknown(self, tmp_path, monkeypatch):
+        passed, text = command_settings(tmp_path, monkeypatch)
+        assert (passed.rules_status, passed.protection_status) == ("unreadable", "unreadable")
+        assert "(for signal 5b)" in text.split("What this scan can't see")[1]

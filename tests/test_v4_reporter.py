@@ -178,7 +178,7 @@ class TestLevelsAreOnlyEverProvisional:
     def test_callout_says_no_level_can_be_sharing_while_signals_are_unbuilt(self):
         text = report(prs(10, files=WITH_TESTS))
         assert (
-            "This version checks 5 of the 9 signals that count toward a level, so no level can "
+            "This version checks 6 of the 9 signals that count toward a level, so no level can "
             "be Sharing yet. As more are built, a level may go down, or rise from Practicing to "
             "Sharing." in text
         )
@@ -196,15 +196,16 @@ class TestLevelsAreOnlyEverProvisional:
 class TestCountingSignalsInTheReport:
     def test_says_it_checks_4_of_9_and_names_the_rest(self):
         text = report(prs(10, files=WITH_TESTS))
-        assert "This version checks 5 of the 9 signals that count toward a level" in text
+        assert "This version checks 6 of the 9 signals that count toward a level" in text
         section = text.split("## 🚧 Not yet checked by this version")[1].split("\n## ")[0]
         for name in (
             "Controls that stop agents weakening checks (signal 3)",
-            "Checks required before merging (signal 5b)",
             "Changes arrive through pull requests (signal 5c)",
             "Tests weakened alongside code (signal 7)",
         ):
             assert name in section
+        assert "Checks required before merging (signal 5b)" not in section
+        assert "### Checks required before merging (signal 5b)" in text
         explore = text.split("## 🔍 Questions to explore")[1].split("\n## ")[0]
         for name in (
             "### Agent instructions kept up to date (signal 4)",

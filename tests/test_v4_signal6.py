@@ -159,7 +159,7 @@ class TestTeamLevelInThisVersion:
     def test_every_other_counting_signal_is_not_built(self):
         group = team(run(mix(10, 10)))
         not_built = [s.key for s in group.signals if s.status is SignalStatus.NOT_BUILT]
-        assert not_built == ["3", "5b", "5c", "7"]
+        assert not_built == ["3", "5c", "7"]
         config = next(s for s in group.signals if s.key == "4")
         assert config.status is SignalStatus.UNKNOWN  # these PRs carry no config data
         spread = next(s for s in group.signals if s.key == "8")

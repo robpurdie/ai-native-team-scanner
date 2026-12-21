@@ -24,7 +24,12 @@ from scanner.v4.config import (
     load_size_excluded_patterns,
     load_test_patterns,
 )
-from scanner.v4.github_source import fetch_agent_config, fetch_codeowners, fetch_merged_prs
+from scanner.v4.github_source import (
+    fetch_agent_config,
+    fetch_codeowners,
+    fetch_merged_prs,
+    fetch_required_checks,
+)
 from scanner.v4.record import build_records, can_overwrite, records_folder
 from scanner.v4.record_read import RecordError, read_records
 from scanner.v4.reporter import render
@@ -109,6 +114,7 @@ def main(
         pulls = fetch_merged_prs(repo, window)
         source = fetch_codeowners(repo)
         agent_config = fetch_agent_config(repo, config_patterns)
+        required_checks = fetch_required_checks(repo)
     except Exception as error:  # report any GitHub failure plainly, then stop
         print(f"Error reading {args.repo} from GitHub: {error}", file=sys.stderr)
         return 1
@@ -124,6 +130,7 @@ def main(
         agent_config=agent_config,
         size_patterns=size_patterns,
         roster=roster,
+        required_checks=required_checks,
     )
     version = commit_reader()
     commit, local_changes = version if version else (None, False)

@@ -1,7 +1,7 @@
 # Signals: What Aints Looks For, and Why
 
 > **Status:** This is the v4 design. The v4 preview (`python -m scanner.v4`) builds "Before any
-> signal" and signals 1, 2, 4, 5a, 6, 8 and 10, with signals 8 and 10 raising Comprehension
+> signal" and signals 1, 2, 4, 5a, 5b, 6, 8 and 10, with signals 8 and 10 raising Comprehension
 > questions only; the other signals aren't built yet, and the main scanner still runs the v3
 > signals. The reasoning behind each choice is in [DECISIONS.md](DECISIONS.md), cited below by
 > number (for example, "decision 9").

@@ -97,6 +97,29 @@ CI_RAN = LevelThreshold(
     ),
 )
 
+CHECKS_REQUIRED = LevelThreshold(
+    practicing=0,  # no condition: a branch that requires no check is Practicing (decision 41)
+    sharing=1,  # checks GitHub's settings require before merging into the default branch
+    name="Checks required before merging",
+    source="SIGNALS.md, 5. Discipline built into tooling (b)",
+    hypothesis=CI_RAN.hypothesis,
+    would_prove_wrong=CI_RAN.would_prove_wrong,
+    question=CI_RAN.question,
+    sharing_reading="No change reaches the main line of code without passing its checks.",
+    healthy_would_prove_wrong=(
+        "Required checks that test little, or that admins routinely bypass."
+    ),
+)
+
+# Signal 5b's question when GitHub's settings couldn't be read whole: {branch} is the default
+# branch, as the report names it.
+CHECKS_REQUIRED_UNKNOWN_QUESTION = (
+    "Does anything stop a change being merged into {branch} when its checks fail or haven't run?"
+)
+
+# How many required checks a finding names before saying how many more there are.
+MAX_LISTED_CHECKS = 10
+
 HUMAN_REVIEW = LevelThreshold(
     practicing=0.50,
     sharing=0.90,

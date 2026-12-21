@@ -157,8 +157,9 @@ class TestAssessment:
 
 class TestNotYetChecked:
     def test_5b_and_5c_are_still_listed_and_5a_is_not(self):
+        """Signal 5b is built now (#110), so only 5c is still listed; 5a and 5b aren't."""
         joined = " ".join(NOT_YET_CHECKED)
-        assert "Signal 5b: Checks required before merging" in joined
+        assert "Signal 5b: Checks required before merging" not in joined
         assert "Signal 5c: Changes arrive through PRs" in joined
         assert "Signal 5a" not in joined
         assert "Signal 5:" not in joined
