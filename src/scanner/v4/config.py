@@ -16,11 +16,19 @@ from scanner.v4.models import (
 # Known agent accounts, recognized without configuration. Logins are compared ignoring case.
 # Kept short on purpose: an account missing from here shows up in the report's list of people,
 # where a coach can spot it and add it to the config.
+#
+# GitHub Copilot coding agent, as observed on December 21, 2026 (#36): since late October 2026,
+# most of its PRs are authored by the person who asked, and count as agent-involved only through
+# its co-author trailer. Older PRs, and a few since, keep Copilot as their author. SIGNALS.md,
+# "People and bots", has more.
 BUILTIN_AGENT_ACCOUNTS = frozenset(
     {
-        # GitHub Copilot coding agent: its commits are authored as copilot-swe-agent[bot].
+        # The agent's bot login: the reviews endpoint names it as the author of the comment-only
+        # reviews it leaves on its PRs, while most other endpoints show "Copilot". It's also the
+        # git author name on its older commits and the name in its co-author trailer.
         "copilot-swe-agent[bot]",
-        # GitHub Copilot coding agent, as the REST API names the author of the PRs it opens.
+        # The login the REST API gives the agent as the author of its older PRs, and of its
+        # commits, assignments and comments. The Copilot CLI's app has the same login.
         "copilot",
     }
 )

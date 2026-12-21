@@ -129,6 +129,14 @@ Exploring on it.
   and not agent work. Aints also recognizes a short built-in list of known agent accounts, such as
   GitHub's Copilot coding agent. An agent account missing from both lists is counted as a person,
   so every report lists who it counted as people, by name.
+- **Copilot's PRs, observed December 21, 2026:** in public repositories, most Copilot coding agent
+  PRs created since late October 2026 are authored by the person who asked, not by Copilot. On
+  these PRs, the co-author trailer is the only sign of Copilot that Aints currently counts: it
+  makes them agent-involved, and their author counts as a person. A PR Copilot opened whose
+  commits carry no trailer is missed for now
+  ([#107](https://github.com/robpurdie/ai-native-team-scanner/issues/107)). Older PRs keep
+  Copilot as their author, an agent account. The evidence is in
+  [#36](https://github.com/robpurdie/ai-native-team-scanner/issues/36#issuecomment-7913528564).
 
 ### Enough data
 
