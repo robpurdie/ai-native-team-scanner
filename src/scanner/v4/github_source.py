@@ -1,6 +1,7 @@
 """The only v4 module that talks to GitHub: turns API objects into v4 model objects."""
 
 from typing import Any
+from urllib.parse import quote
 
 from github import GithubException, UnknownObjectException
 
@@ -9,10 +10,13 @@ from scanner.v4.detectors import DELETED_ACCOUNT
 from scanner.v4.models import (
     AgentConfigPatterns,
     AgentConfigSource,
+    BranchRule,
     CiResult,
     CodeownersSource,
     Comment,
     PullRequest,
+    RequiredCheck,
+    RequiredChecksSource,
     Review,
 )
 from scanner.v4.paths import path_matches
@@ -26,6 +30,12 @@ NO_FILES = (404, 409)
 
 # GitHub lists at most this many files of a PR. A list this long may have been cut short.
 FILE_LIST_LIMIT = 3000
+
+# What GitHub returns when a token can't read a setting: not signed in, not allowed, or not shown.
+CANT_READ = (401, 403, 404)
+
+# How many of a branch's rules one request asks for. A list this long may have been cut short.
+RULES_PAGE = 100
 
 # Where GitHub looks for CODEOWNERS, in the order it looks.
 CODEOWNERS_PATHS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
@@ -229,3 +239,88 @@ def fetch_agent_config(repo: Any, patterns: AgentConfigPatterns) -> AgentConfigS
             status="unreadable", error="the file list was too large to read whole"
         )
     return AgentConfigSource(status="missing")
+
+
+def fetch_required_checks(repo: Any) -> RequiredChecksSource:
+    """GitHub's settings for the default branch now, for signal 5b: the rules every ruleset sets on
+    it, organization and enterprise rulesets included, and the checks branch protection requires.
+    Two calls, both open to read access; never the admin-only branch protection endpoint.
+    """
+    branch = repo.default_branch
+    rules: tuple = ()
+    rules_status, rules_error, complete = "read", "", True
+    try:
+        _, data = repo.requester.requestJsonAndCheck(
+            "GET",
+            f"{repo.url}/rules/branches/{quote(branch, safe='')}",
+            parameters={"per_page": RULES_PAGE},
+        )
+        rules = tuple(_branch_rule(item, repo.id) for item in data)
+        complete = len(data) < RULES_PAGE
+    except GithubException as error:
+        if error.status not in CANT_READ:
+            raise
+        rules_status, rules_error = "unreadable", str(error)
+    protection = _protection(repo, branch)
+    return RequiredChecksSource(
+        branch=branch,
+        rules=rules,
+        rules_status=rules_status,
+        rules_complete=complete,
+        rules_error=rules_error,
+        **protection,
+    )
+
+
+def _branch_rule(item: dict, repo_id: Any) -> BranchRule:
+    """One rule as GitHub returned it, with the checks it names: status checks by name, workflows
+    by their file's path.
+    """
+    kind = item.get("type", "")
+    parameters = item.get("parameters") or {}
+    checks: tuple = ()
+    if kind == "required_status_checks":
+        checks = tuple(
+            RequiredCheck(entry["context"])
+            for entry in parameters.get("required_status_checks", [])
+        )
+    elif kind == "workflows":
+        checks = tuple(
+            RequiredCheck(
+                entry["path"],
+                workflow=True,
+                other_repository=entry.get("repository_id", repo_id) != repo_id,
+            )
+            for entry in parameters.get("workflows", [])
+        )
+    return BranchRule(kind, item.get("ruleset_id"), checks)
+
+
+def _protection(repo: Any, branch: str) -> dict:
+    """What the branch's own page says of branch protection. Without a protection part, it's
+    unreadable, not none. Its checks count only when it's on and enforced for someone.
+    """
+    try:
+        data = repo.get_branch(branch).raw_data
+    except GithubException as error:
+        if error.status not in CANT_READ:
+            raise
+        return {"protection_status": "unreadable", "protection_error": str(error)}
+    protection = data.get("protection")
+    if protection is None:
+        return {
+            "protection_status": "unreadable",
+            "protection_error": "GitHub didn't show branch protection for this branch",
+            "protected": bool(data.get("protected")),
+        }
+    status = protection.get("required_status_checks") or {}
+    level = status.get("enforcement_level", "off")
+    names = list(status.get("contexts") or [])
+    names += [c["context"] for c in status.get("checks") or [] if c["context"] not in names]
+    enforced = bool(protection.get("enabled")) and level != "off" and bool(names)
+    return {
+        "protection_status": "read",
+        "protection_checks": tuple(RequiredCheck(n) for n in names) if enforced else (),
+        "admins_exempt": enforced and level == "non_admins",
+        "protected": bool(data.get("protected")),
+    }

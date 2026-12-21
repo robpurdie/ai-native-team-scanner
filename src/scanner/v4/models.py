@@ -394,6 +394,69 @@ class AgentConfigReading:
 
 
 @dataclass(frozen=True)
+class RequiredCheck:
+    """A check GitHub's settings require before merging (signal 5b): a status check by name, or a
+    workflow by its file's path, kept in this repository or in another.
+    """
+
+    name: str
+    workflow: bool = False
+    other_repository: bool = False
+
+
+@dataclass(frozen=True)
+class BranchRule:
+    """One rule a ruleset sets on the default branch: GitHub's type for it, the ruleset it's from
+    (None if GitHub didn't say), and the checks it names (status checks or workflows only).
+    """
+
+    kind: str
+    ruleset: int | None = None
+    checks: tuple = ()
+
+
+@dataclass(frozen=True)
+class RequiredChecksSource:
+    """GitHub's settings for the default branch on the day of the scan, for signal 5b.
+
+    rules_status, protection_status: "read", "unreadable" or "not read".
+    rules: BranchRule for each rule from rulesets.
+    rules_complete: False if the list of rules may have been cut short.
+    protection_checks: the checks branch protection requires, when it's on and enforced.
+    admins_exempt: branch protection doesn't apply its checks to administrators.
+    protected: GitHub marks the branch protected, by a ruleset or by branch protection.
+    """
+
+    branch: str = ""
+    rules: tuple = ()
+    rules_status: str = "not read"
+    rules_complete: bool = True
+    rules_error: str = ""
+    protection_status: str = "not read"
+    protection_checks: tuple = ()
+    admins_exempt: bool = False
+    protected: bool = False
+    protection_error: str = ""
+
+
+@dataclass(frozen=True)
+class RequiredChecksReading:
+    """Signal 5b, read once for the repository and shared by every team in it (decision 41).
+
+    status: "required", "not required" or "unknown". checks: every required check, branch
+    protection's first, each once. rulesets: how many rulesets require one. by_protection: branch
+    protection requires one. uncounted: rule types that could block a merge but aren't counted.
+    """
+
+    source: RequiredChecksSource
+    status: str
+    checks: tuple = ()
+    rulesets: int = 0
+    by_protection: bool = False
+    uncounted: tuple = ()
+
+
+@dataclass(frozen=True)
 class SignalResult:
     """One signal for one team. `without` lists the PRs that didn't meet it. `detail` describes an
     assessed signal that isn't read as a share of PRs. `raises_question` is set only on a
