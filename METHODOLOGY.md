@@ -203,7 +203,7 @@ and which agents a team can use can be decided for it.
 | Situation | What happens |
 |---|---|
 | **AI Delegation & Governance is unknown:** fewer than 5 agent-involved PRs in the window, or neither signal 1 nor signal 2 can be seen | The profile shows AI Delegation & Governance as unknown; Engineering Practices' level stands on its own, marked provisional. The gap is raised in conversation: how does the team review and verify agent work? Signals 3 and 4 are still reported, but don't set a level. |
-| **One signal is unknown,** for example signal 1 when agents work under people's own accounts, signal 5b without admin access, or signals 2 and 5a without permission to read checks | The signal counts neither for nor against the team. The dimension's level comes from the signals Aints can see, is marked provisional, and every unknown signal is listed as a question for the conversation. |
+| **One signal is unknown,** for example signal 1 when agents work under people's own accounts, signal 5b when the scan's token can't read the repository's rulesets or branch protection, or signals 2 and 5a without permission to read checks | The signal counts neither for nor against the team. The dimension's level comes from the signals Aints can see, is marked provisional, and every unknown signal is listed as a question for the conversation. |
 | **Engineering Practices is unknown,** because none of its signals can be seen | No level on Engineering Practices. Reported as "not enough data", with what's missing. |
 | **Both AI Delegation & Governance and Engineering Practices are unknown** | No level on either. |
 | **Comprehension is unknown,** as it is in every scan | It counts neither for nor against the team. The report shows it as "to be confirmed in conversation", with the questions its signals raised, and it's the first thing the conversation asks about. |
@@ -343,8 +343,8 @@ repository?" The team may use agents heavily in their editors; the
 report doesn't assume either way.
 
 **A team with provisional Sharing on two dimensions.** A team meets every Sharing condition Aints
-can see on AI Delegation & Governance and Engineering Practices. Aints can't read the team's branch
-protection settings, so signal 5b is **unknown**. The profile shows both dimensions as **Sharing,
+can see on AI Delegation & Governance and Engineering Practices. Aints can't read the repository's
+rulesets and branch protection with the access it has, so signal 5b is **unknown**. The profile shows both dimensions as **Sharing,
 provisional**, with one thing to answer before Engineering Practices can be confirmed: whether
 checks are required before merging. Comprehension is to be confirmed in conversation. The report also raises a question from signal 10: most large PRs were approved within
 minutes, without comments.
