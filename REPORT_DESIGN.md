@@ -17,7 +17,7 @@ read, so the whole repository is reported as one team.
 
 > ⏳ **Everything here is provisional.** Each level and finding is a hypothesis to test with
 > the team. The scan never confirms a level, and it never sets Comprehension: only the
-> conversation can. This version checks 4 of the 9 signals that count toward a level, so no
+> conversation can. This version checks 5 of the 9 signals that count toward a level, so no
 > level can be Sharing yet. As more are built, a level may go down, or rise from Practicing to
 > Sharing.
 
@@ -48,9 +48,9 @@ wrote or reviewed all of them, working with one agent account (`agent-robpurdie`
 2. **Agent instructions.** The files the agents take their instructions from changed in 13
    pull requests, always written or approved by the same person. 💬 Who decides what goes in
    them?
-3. ✨ **What's working.** Automated checks ran and passed before merging on 29 of the 30
-   changes agents helped write. 💬 How does this practice help your team, and what advice
-   would you give a team just starting out with it?
+3. ✨ **What's working.** A person approved all 11 pull requests from agent accounts before
+   they were merged. 💬 How does this practice help your team, and what advice would you give a
+   team just starting out with it?
 
 Chosen by a fixed rule: Comprehension always comes first, then the weakest area, then the
 strongest practice.
@@ -121,6 +121,24 @@ Where the bar for Sharing is met. Worth asking how each practice works. A practi
 forward for other teams to learn from only once Comprehension has been set in conversation and
 isn't Exploring.
 
+### Human review of agent work (signal 1)
+
+**What we saw:** a person approved all 11 pull requests from agent accounts before they were
+merged. People also opened 19 pull requests that declare an agent's help, through a co-author
+credit or a tool name. No one other than the author approved any of them before they were
+merged. None of the 19 count for or against the team here: the author may have checked the
+agent's work themselves, and GitHub can't show that.
+
+**This team:** all 11. Practicing needs 50%, Sharing needs 90%.
+
+**What it might mean:** agent work is read and approved by a person before it's merged.
+
+**What would prove it wrong:** approvals recorded without anyone reading the change, given to
+unblock a merge.
+
+💬 **Question:** How does this practice help your team, and what advice would you give a team
+just starting out with it?
+
 ### Agent changes pass their checks (signal 2)
 
 **What we saw:** automated checks ran and passed before merging on 29 of the 30 pull
@@ -180,7 +198,6 @@ Unknown here, which isn't the same as absent.
 Part of the design, but not built yet. Not unknown, just not looked at.
 
 Signals that count toward a level:
-- Human review of agent work (signal 1)
 - Controls that stop agents weakening checks (signal 3)
 - Checks required before merging (signal 5b)
 - Changes arrive through pull requests (signal 5c)

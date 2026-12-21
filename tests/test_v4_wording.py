@@ -17,6 +17,8 @@ from scanner.v4.thresholds import (
     COMPREHENSION_LAYERS,
     COMPREHENSION_LEVELS,
     COMPREHENSION_OPENING,
+    HUMAN_REVIEW,
+    HUMAN_REVIEW_UNKNOWN_QUESTION,
     MAX_UNOWNED_FILE_SHARE,
     NO_CODEOWNERS_QUESTION,
     OWNERSHIP_SPREAD,
@@ -69,7 +71,13 @@ class TestPlainNames:
         assert PLAIN_NAMES["5c"] == "Changes arrive through pull requests"
 
 
-BUILT = {"2": VERIFICATION, "4": AGENT_CONFIG_MAINTAINED, "5a": CI_RAN, "6": CHANGES_WITH_TESTS}
+BUILT = {
+    "1": HUMAN_REVIEW,
+    "2": VERIFICATION,
+    "4": AGENT_CONFIG_MAINTAINED,
+    "5a": CI_RAN,
+    "6": CHANGES_WITH_TESTS,
+}
 
 
 class TestGoodNews:
@@ -112,6 +120,18 @@ class TestGoodNews:
         )
         assert flat(METHODOLOGY).count(SPOTLIGHT_QUESTION) == 1
         assert SPOTLIGHT_QUESTION not in flat(SIGNALS)
+
+
+class TestSignal1Wording:
+    def test_hypothesis_disproof_and_question_are_quoted_from_signals(self):
+        section = flat(signal_section("1"))
+        assert f"**Hypothesis:** {HUMAN_REVIEW.hypothesis[0].lower()}" in section
+        assert HUMAN_REVIEW.hypothesis[1:] in section
+        assert HUMAN_REVIEW.would_prove_wrong[1:] in section
+        assert HUMAN_REVIEW.question in section
+
+    def test_the_unknown_question_is_quoted_from_signals(self):
+        assert HUMAN_REVIEW_UNKNOWN_QUESTION in flat(signal_section("1"))
 
 
 class TestSignal4KeptByOnePerson:

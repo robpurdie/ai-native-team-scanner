@@ -1,5 +1,6 @@
 """v4 detection only: who an account is, declared AI involvement, test files, agent
-configuration, and how closely a large change was reviewed. No scoring.
+configuration, whose approval stood at the merge, and how closely a large change was reviewed.
+No scoring.
 
 Only declarations count. Aints never infers AI use from writing style (DECISIONS.md, decision 8).
 """
@@ -349,3 +350,58 @@ def review_depth(
     if commented is None:
         return reading(ReviewDepthKind.UNKNOWN, "comments")
     return reading(ReviewDepthKind.NOT_QUICK if commented else ReviewDepthKind.QUICK)
+
+
+# ---------------------------------------------------------------------------- signal 1
+
+
+# The reviews that say where a person stands on a PR: an approval, or a request for changes,
+# which withdraws that person's earlier approval. A comment doesn't change where they stand.
+_STANDING_REVIEWS = frozenset({APPROVED_REVIEW, "CHANGES_REQUESTED"})
+
+
+def standing_human_approvals(pr: PullRequest, lists: AccountLists) -> tuple:
+    """The approvals by people that still stood at the merge: for each person, their latest
+    approval or request for changes submitted at or before the merge, when it's an approval.
+    Agents, bots and deleted accounts never count. Signal 1 only: signal 10 and attribution use
+    latest_human_approval.
+    """
+    latest: dict = {}
+    for r in pr.reviews:
+        if r.state not in _STANDING_REVIEWS or not _before_merge(pr, r.submitted_at):
+            continue
+        if not _is_person(r.reviewer, r.reviewer_is_bot, lists):
+            continue
+        key = r.reviewer.lower()
+        if key not in latest or r.submitted_at >= latest[key].submitted_at:
+            latest[key] = r
+    approvals = [r for r in latest.values() if r.state == APPROVED_REVIEW]
+    return tuple(sorted(approvals, key=lambda r: r.submitted_at))
+
+
+def changed_after_approval(pr: PullRequest, lists: AccountLists) -> bool | None:
+    """Whether the PR changed after its latest standing approval by a person. The commit the
+    approval was made on decides; when GitHub doesn't record it, the approval's time is compared
+    with the last change. None when neither can tell, or there's no standing approval.
+    """
+    approvals = standing_human_approvals(pr, lists)
+    if not approvals:
+        return None
+    approval = approvals[-1]
+    fresh = approved_final_commit(pr, approval)
+    if fresh is not None:
+        return not fresh
+    changed, _ = last_change(pr)
+    if changed is None:
+        return None
+    return bool(approval.submitted_at < changed)
+
+
+def approved_by_other_person(pr: PullRequest, lists: AccountLists) -> bool | None:
+    """Whether a person other than the PR's author had a standing approval at the merge. None
+    (unknown) when the reviews couldn't be read.
+    """
+    if pr.reviews_unread:
+        return None
+    author = pr.author.lower()
+    return any(r.reviewer.lower() != author for r in standing_human_approvals(pr, lists))

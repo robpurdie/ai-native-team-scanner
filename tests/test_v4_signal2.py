@@ -265,8 +265,9 @@ class TestDelegationBecomesAssessable:
     def test_unreadable_checks_leave_delegation_unknown_with_a_precise_reason(self):
         level = team(run(agent_prs(10, results=(), unread=(CHECK_RUNS,)))).level
         assert level.delegation is None
-        assert "signal 2 can't be seen" in level.delegation_unknown_reason
-        assert "signal 1 is not yet checked by this version" in level.delegation_unknown_reason
+        # Its PRs' reviews weren't read either, so signal 1 can't be seen.
+        assert level.delegation_unknown_reason == "neither signal 1 nor signal 2 can be seen"
+        assert "1" in level.unknown
 
     def test_reason_when_signal_2_unknown_and_signal_1_not_built(self):
         result = team_level([unknown_signal("2", "unreadable")], True, 10)
@@ -314,7 +315,7 @@ class TestFinding:
 class TestNotYetChecked:
     def test_signal_2_is_no_longer_listed(self):
         assert not any("Signal 2" in item for item in NOT_YET_CHECKED)
-        assert any("Signal 1: Human review" in item for item in NOT_YET_CHECKED)
+        assert any("Signal 3: Controls" in item for item in NOT_YET_CHECKED)
 
 
 class TestReport:

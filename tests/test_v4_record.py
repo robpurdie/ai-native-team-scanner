@@ -309,7 +309,7 @@ class TestFindings:
     def test_ids_match_the_reports_findings_in_order(self):
         result = sharing_team()
         ids = [f["id"] for f in parsed(result)["finding"]]
-        assert ids == ["signal-4", "signal-2", "signal-5a", "signal-6"]
+        assert ids == ["signal-1", "signal-4", "signal-2", "signal-5a", "signal-6"]
         assert len(ids) == len(set(ids))
 
     def test_delegation_unknown_and_unknown_signal_ids(self):
@@ -423,6 +423,7 @@ class TestFindings:
         result = sharing_team()
         findings = team_findings(result, result.groups[0])
         assert [(f.key, f.section) for f in findings] == [
+            ("1", "explore"),
             ("4", "explore"),
             ("2", "working"),
             ("5a", "working"),
