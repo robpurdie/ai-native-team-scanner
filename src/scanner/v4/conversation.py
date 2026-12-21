@@ -32,10 +32,10 @@ def delegation_unknown(group: TeamGroup) -> bool:
 
 
 def _covered_by_delegation(group: TeamGroup, result: SignalResult) -> bool:
-    """Signal 2 is unknown when there are too few agent-involved PRs: the question about the
-    unknown AI Delegation & Governance asks it instead.
+    """Signals 1 and 2 are unknown when there are too few agent-involved PRs: the question about
+    the unknown AI Delegation & Governance asks them instead.
     """
-    return delegation_unknown(group) and result.key == "2"
+    return delegation_unknown(group) and result.key in ("1", "2")
 
 
 def sort_signals(group: TeamGroup) -> tuple:

@@ -1,7 +1,7 @@
 # Signals: What Aints Looks For, and Why
 
 > **Status:** This is the v4 design. The v4 preview (`python -m scanner.v4`) builds "Before any
-> signal" and signals 2, 4, 5a, 6, 8 and 10, with signals 8 and 10 raising Comprehension
+> signal" and signals 1, 2, 4, 5a, 6, 8 and 10, with signals 8 and 10 raising Comprehension
 > questions only; the other signals aren't built yet, and the main scanner still runs the v3
 > signals. The reasoning behind each choice is in [DECISIONS.md](DECISIONS.md), cited below by
 > number (for example, "decision 9").
@@ -195,7 +195,19 @@ When this dimension is unknown, Aints still reports the controls and configurati
 
 - **Plain name:** Human review of agent work
 - **What Aints observes:** for PRs authored by an agent account, whether a person approved the
-  PR before it was merged.
+  PR before it was merged. In detail:
+  - **Whose approval counts:** a person's, never an agent's, a bot's or a deleted account's. It
+    counts only if it still stood at the merge: a person who later asked for changes before the
+    merge has withdrawn their approval, unless they approved again. A comment doesn't withdraw
+    it, and one person's request for changes doesn't withdraw another person's approval. A
+    dismissed approval doesn't count.
+  - **Changed after the approval:** an approval counts even if the PR changed after it. The
+    report says how many approved PRs changed after their last approval, and lists them. They
+    still count because a routine update from the main line of code looks the same as a new
+    change. This is a known limit, to revisit when the thresholds are calibrated with real teams.
+    It's decided as signal 10 decides it: by the commit GitHub records the approval was made on,
+    and only when GitHub doesn't record it, by the approval's time and the last change. When
+    neither is known, the report says Aints can't tell.
 - **Hypothesis:** agent output that a person approves before it's merged is being governed;
   agent output merged without a person's approval is not.
 - **Why we think it's worth testing:** *Reasoning.* Agents can't be accountable for what they ship;
@@ -203,7 +215,8 @@ When this dimension is unknown, Aints still reports the controls and configurati
 - **What would prove it wrong:** review happening in a way GitHub doesn't record, such as pairing
   on the change, or reviewing the agent's plan before it wrote any code.
 - **Question for the conversation:** "Here are agent PRs that merged without a recorded approval.
-  How did someone check them?"
+  How did someone check them?" When the signal is unknown, there are no PRs to show, so it asks
+  instead: "When an agent writes a change, what happens before it's merged?"
 - **When it meets Sharing:** Agent work is read and approved by a person before it's merged.
 - **What would prove it wrong, when it looks healthy:** Approvals recorded without anyone
   reading the change, given to unblock a merge.
@@ -213,10 +226,13 @@ When this dimension is unknown, Aints still reports the controls and configurati
     tool names), GitHub can't tell the agent's work from the person's approval. Those PRs are
     reported as **unknown, not low**. A person working with agents is a legitimate team
     (decision 18), and isn't marked down for it.
-  - With fewer than 5 agent-account PRs in the window, this signal is unknown. The dimension
-    rests on its other signals, is marked provisional, and the gap is raised in conversation.
+  - With fewer than 5 agent-account PRs in the window, or reviews that can't be read on any of
+    them, this signal is unknown. It counts PRs from agent accounts, not every agent-involved PR,
+    so it can be unknown while signal 2 is assessed. The dimension rests on its other signals, is
+    marked provisional, and the gap is raised in conversation.
   - Approvals by a second person on PRs opened under a person's account are reported as an
-    observation, but don't count toward the threshold.
+    observation, but don't count toward the threshold: the author may have checked the agent's
+    work themselves, and GitHub can't show that.
 - **Can read access see it?** *Yes* for PRs from agent accounts. *No* for agent work under a
   person's account: reported as unknown.
 

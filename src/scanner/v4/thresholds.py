@@ -97,6 +97,35 @@ CI_RAN = LevelThreshold(
     ),
 )
 
+HUMAN_REVIEW = LevelThreshold(
+    practicing=0.50,
+    sharing=0.90,
+    name="Human review of agent work",
+    source="SIGNALS.md, 1. Human review of agent work",
+    hypothesis=(
+        "Agent output that a person approves before it's merged is being governed; agent output "
+        "merged without a person's approval is not."
+    ),
+    would_prove_wrong=(
+        "Review happening in a way GitHub doesn't record, such as pairing on the change, or "
+        "reviewing the agent's plan before it wrote any code."
+    ),
+    question=(
+        "Here are agent PRs that merged without a recorded approval. How did someone check them?"
+    ),
+    sharing_reading="Agent work is read and approved by a person before it's merged.",
+    healthy_would_prove_wrong=(
+        "Approvals recorded without anyone reading the change, given to unblock a merge."
+    ),
+)
+
+# Signal 1 needs this many merged PRs from agent accounts in the window; fewer, and it's unknown.
+# It counts PRs from agent accounts, not every agent-involved PR (SIGNALS.md, signal 1).
+MIN_AGENT_ACCOUNT_PRS = 5
+
+# Signal 1's question when it's unknown: there are no PRs to show (SIGNALS.md, signal 1).
+HUMAN_REVIEW_UNKNOWN_QUESTION = "When an agent writes a change, what happens before it's merged?"
+
 VERIFICATION = LevelThreshold(
     practicing=0.70,
     sharing=0.95,

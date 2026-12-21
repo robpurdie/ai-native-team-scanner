@@ -336,6 +336,30 @@ class ReviewDepth:
 
 
 @dataclass(frozen=True)
+class AgentReview:
+    """Signal 1's readings for one team, kept for the report.
+
+    agent_prs: the team's merged PRs from agent accounts. approved and not_approved: those with
+    and without a standing approval by a person before the merge. changed_after: approved PRs that
+    changed after the last approval; cant_tell: approved PRs where that can't be told. unread:
+    agent-account PRs whose reviews couldn't be read.
+    person_prs: agent-involved PRs that people opened, which never count. second_person: how many
+    of them someone other than the author approved; person_unread: on how many the reviews
+    couldn't be read.
+    """
+
+    agent_prs: tuple = ()
+    approved: tuple = ()
+    not_approved: tuple = ()
+    changed_after: tuple = ()
+    cant_tell: tuple = ()
+    unread: tuple = ()
+    person_prs: tuple = ()
+    second_person: int = 0
+    person_unread: int = 0
+
+
+@dataclass(frozen=True)
 class AgentConfigSource:
     """Agent configuration on the default branch now.
 
@@ -488,6 +512,7 @@ class TeamGroup:
     anchor: PullRequest | None = None  # the PR the Comprehension questions are asked about
     anchor_agent: bool = False  # whether the anchor shows declared AI involvement
     review_depth: ReviewDepth | None = None  # signal 10's readings
+    agent_review: AgentReview | None = None  # signal 1's readings
 
     @property
     def pr_count(self) -> int:

@@ -26,6 +26,7 @@ from scanner.v4.levels import COUNTING_SIGNALS
 from scanner.v4.models import (
     DELEGATION,
     ENGINEERING,
+    AgentReview,
     Level,
     LevelThreshold,
     PrReviewDepth,
@@ -55,6 +56,9 @@ from scanner.v4.thresholds import (
     COMPREHENSION_LAYERS,
     COMPREHENSION_LEVELS,
     COMPREHENSION_OPENING,
+    HUMAN_REVIEW,
+    HUMAN_REVIEW_UNKNOWN_QUESTION,
+    MIN_AGENT_ACCOUNT_PRS,
     MIN_AGENT_INVOLVED_PRS,
     MIN_MERGED_PRS,
     NO_PERSON_QUESTION,
@@ -86,6 +90,7 @@ NO_TEAM_HAS_PRS = "No team on the roster has merged pull requests here"
 SPOTLIGHT_HEADING = "✨ What's working"
 
 _THRESHOLDS = {
+    "1": HUMAN_REVIEW,
     "2": VERIFICATION,
     "4": AGENT_CONFIG_MAINTAINED,
     "5a": CI_RAN,
@@ -286,11 +291,16 @@ def _rate_team(signal: SignalResult, threshold: LevelThreshold) -> str:
     return f"{_count_phrase(signal.met, signal.total, the=False)}. {starting}"
 
 
-def _signal_block(key: str, signal: SignalResult, report: _Report) -> _Block:
+def _signal_block(
+    key: str, signal: SignalResult, report: _Report, group: TeamGroup | None = None
+) -> _Block:
     title = f"{PLAIN_NAMES[key]} (signal {key})"
     threshold = _THRESHOLDS[key]
     if key == "4":
         return _config_block(signal, report, title)
+    if key == "1":
+        reading = group.agent_review if group is not None else None
+        return _review_block(signal, report, title, reading or AgentReview())
     assessed = signal.status is SignalStatus.ASSESSED
     if key == "2":
         if assessed:
@@ -337,6 +347,134 @@ def _signal_block(key: str, signal: SignalResult, report: _Report) -> _Block:
     block = _Block(title, saw, _texts(threshold), _rate_team(signal, threshold), summary)
     block.label = PLAIN_NAMES[key]
     return block
+
+
+def _changed_after(reading: AgentReview) -> tuple:
+    """(what follows the headline count in its sentence, the sentence after it) about approved PRs
+    that changed after the last approval, or that Aints can't tell about. Empty when neither.
+    """
+    approved, changed, unknown = (
+        len(reading.approved),
+        len(reading.changed_after),
+        len(reading.cant_tell),
+    )
+    if approved == 1:
+        if changed:
+            return "; it changed after the last approval", ""
+        if unknown:
+            return "", "Aints can't tell whether it changed after the last approval."
+        return "", ""
+    those = f"of those {with_commas(approved)}"
+    clause = f"; {with_commas(changed)} {those} changed after the last approval" if changed else ""
+    if not unknown:
+        return clause, ""
+    if changed:
+        others = _plural(unknown, "other", "others")
+        return clause, f"Aints can't tell whether {others} did."
+    return "", (
+        f"Aints can't tell whether {with_commas(unknown)} {those} changed after the last approval."
+    )
+
+
+def _second_person(reading: AgentReview) -> str:
+    """Approvals by someone other than the author on agent work people opened. Never counted."""
+    count = len(reading.person_prs)
+    if not count:
+        return ""
+    one = count == 1
+    opened = (
+        "People also opened 1 pull request that declares an agent's help"
+        if one
+        else f"People also opened {with_commas(count)} pull requests that declare an agent's help"
+    )
+    if reading.person_unread:
+        approvals = (
+            "Its reviews couldn't be read, so whether someone other than the author approved it "
+            "is unknown."
+            if one
+            else f"Reviews couldn't be read on {with_commas(reading.person_unread)} of them, so "
+            "how many someone other than the author approved is unknown."
+        )
+    elif not reading.second_person:
+        approvals = "No one other than the author approved " + (
+            "it before it was merged." if one else "any of them before they were merged."
+        )
+    else:
+        approvals = "Someone other than the author approved " + (
+            "it before it was merged."
+            if one
+            else f"{with_commas(reading.second_person)} of them before they were merged."
+        )
+    counts = {1: "It doesn't count", 2: "Neither of the 2 counts"}.get(
+        count, f"None of the {with_commas(count)} count"
+    )
+    return (
+        f"{opened}, through a co-author credit or a tool name. {approvals} {counts} for or against "
+        "the team here: the author may have checked the agent's work themselves, and GitHub "
+        "can't show that."
+    )
+
+
+def _review_block(
+    signal: SignalResult, report: _Report, title: str, reading: AgentReview
+) -> _Block:
+    """Signal 1: PRs from agent accounts that a person approved before the merge."""
+    texts = _texts(HUMAN_REVIEW)
+    if signal.status is SignalStatus.ASSESSED:
+        share = _count_phrase(signal.met, signal.total)
+        if signal.met == 0:
+            share = f"none of the {with_commas(signal.total)}"
+        clause, after = _changed_after(reading)
+        headline = (
+            f"a person approved {share} pull requests from agent accounts before they were "
+            f"merged{clause}."
+        )
+        saw = headline + (f" {after}" if after else "")
+        if reading.changed_after:
+            still = "It still counts" if len(reading.changed_after) == 1 else "They still count"
+            saw += (
+                f" Changed after the last approval: {report.pr_list(reading.changed_after)}. "
+                f"{still} as approved."
+            )
+            if signal.without:
+                if len(signal.without) == 1:
+                    saw += (
+                        f" The exception, with no approval from a person, is "
+                        f"{report.pr(signal.without[0])}."
+                    )
+                else:
+                    saw += (
+                        " The exceptions, with no approval from a person, are "
+                        f"{report.pr_list(signal.without)}."
+                    )
+        else:
+            saw += report.exceptions(signal.without)
+        summary = _upper_first(headline)
+    else:
+        texts = texts[:2] + (HUMAN_REVIEW_UNKNOWN_QUESTION,)
+        unknown = "whether a person approves agent work before it's merged is unknown, not low: "
+        count = len(reading.agent_prs)
+        if count < MIN_AGENT_ACCOUNT_PRS:
+            came = (
+                "1 pull request came from an agent account"
+                if count == 1
+                else f"{with_commas(count)} pull requests came from agent accounts"
+            )
+            saw = (
+                f"{unknown}{came} in the {report.days} days, fewer than the "
+                f"{MIN_AGENT_ACCOUNT_PRS} needed."
+            )
+        else:
+            saw = (
+                f"{unknown}reviews couldn't be read on {with_commas(len(reading.unread))} of the "
+                f"{with_commas(count)} pull requests from agent accounts. Reading them needs "
+                "permission to read pull requests."
+            )
+        summary = "Whether a person approves agent work before it's merged is unknown."
+    observation = _second_person(reading)
+    if observation:
+        saw += f" {observation}"
+    return _Block(title, saw, texts, _rate_team(signal, HUMAN_REVIEW), summary, PLAIN_NAMES["1"])
 
 
 def _config_block(signal: SignalResult, report: _Report, title: str) -> _Block:
@@ -461,11 +599,11 @@ def _blocks(group: TeamGroup, report: _Report) -> tuple:
     if delegation_unknown(group):
         explore["delegation"] = _delegation_block(group, report)
     for signal in explore_signals:
-        explore[signal.key] = _signal_block(signal.key, signal, report)
+        explore[signal.key] = _signal_block(signal.key, signal, report, group)
     working = {}
     for signal in working_signals:
         threshold = _THRESHOLDS[signal.key]
-        working[signal.key] = _signal_block(signal.key, signal, report).spotlight(
+        working[signal.key] = _signal_block(signal.key, signal, report, group).spotlight(
             threshold.sharing_reading, threshold.healthy_would_prove_wrong
         )
     return explore, working

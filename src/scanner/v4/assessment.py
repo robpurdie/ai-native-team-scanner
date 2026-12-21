@@ -1,4 +1,4 @@
-"""Builds the v4 assessment: teams, enough data, declared involvement, signals 2, 4, 5a and 6,
+"""Builds the v4 assessment: teams, enough data, declared involvement, signals 1, 2, 4, 5a and 6,
 signals 8 and 10 as Comprehension questions, findings, and each team's provisional level.
 Comprehension is never given a level here: it's set only in conversation (decision 32).
 Thresholds come from thresholds.py only.
@@ -17,7 +17,9 @@ from scanner.v4.config import (
 )
 from scanner.v4.detectors import (
     agent_involvement,
+    approved_by_other_person,
     arrives_with_tests,
+    changed_after_approval,
     changes_agent_config,
     changes_code,
     changes_only_agent_config,
@@ -27,6 +29,7 @@ from scanner.v4.detectors import (
     is_deleted_account,
     pr_people,
     review_depth,
+    standing_human_approvals,
 )
 from scanner.v4.levels import (
     COUNTING_SIGNALS,
@@ -44,6 +47,7 @@ from scanner.v4.models import (
     AgentConfigPatterns,
     AgentConfigReading,
     AgentConfigSource,
+    AgentReview,
     AreaPeople,
     Attribution,
     CodeownersSource,
@@ -71,7 +75,10 @@ from scanner.v4.thresholds import (
     CHANGES_WITH_TESTS,
     CI_RAN,
     COMPREHENSION,
+    HUMAN_REVIEW,
+    HUMAN_REVIEW_UNKNOWN_QUESTION,
     MAX_UNOWNED_FILE_SHARE,
+    MIN_AGENT_ACCOUNT_PRS,
     MIN_AGENT_INVOLVED_PRS,
     MIN_MERGED_PRS,
     MIN_PEOPLE_PER_AREA,
@@ -104,7 +111,6 @@ NOT_YET_CHECKED = [
     "Issues assigned to agents (declared AI involvement)",
     "GitHub team membership, and whether a named owning team worked on its code in the window "
     "(team grouping)",
-    "Signal 1: Human review of agent work",
     "Signal 3: Controls that stop agents weakening checks",
     "Signal 5b: Checks required before merging",
     "Signal 5c: Changes arrive through PRs",
@@ -119,7 +125,7 @@ NOT_YET_CHECKED = [
 ]
 
 # The counting signals this version doesn't check yet.
-NOT_BUILT_COUNTING = ("1", "3", "5b", "5c", "7")
+NOT_BUILT_COUNTING = ("3", "5b", "5c", "7")
 
 
 def _named(key: str) -> str:
@@ -413,6 +419,7 @@ def assess(
             for pr in group_prs[group.name]
         ]
         group.review_depth = _review_depth(readings)
+        group.agent_review = _agent_review(group_prs[group.name], kinds, lists)
         group.signals = _signals(
             group_prs[group.name],
             group_agent_prs.get(group.name, []),
@@ -420,6 +427,7 @@ def assess(
             group.areas,
             config_signal,
             _review_depth_signal(readings),
+            _human_review_signal(group.agent_review),
         )
         group.level = team_level(group.signals, group.enough_data, group.agent_involved_count)
         agent_anchor = _latest(group_agent_prs.get(group.name, []))
@@ -444,6 +452,17 @@ def assess(
             f"checks. "
             "Where nothing else showed that CI ran, or that a check failed, the reading is "
             "unknown, not absent."
+        )
+    agent_unread = sum(
+        len(group.agent_review.unread) for group in groups if group.agent_review is not None
+    )
+    if agent_unread:
+        unread_prs = _count(
+            agent_unread, "merged PR from an agent account", "merged PRs from agent accounts"
+        )
+        cant_see.append(
+            f"Reviews on pull requests from agent accounts (for signal 1): they couldn't be read "
+            f"on {unread_prs}, so whether a person approved them is unknown, not low."
         )
     reviews_unread = [pr for pr in counted if pr.reviews_unread]
     if reviews_unread:
@@ -518,14 +537,16 @@ def _signals(
     areas: list,
     config_signal: SignalResult,
     depth_signal: SignalResult,
+    review_signal: SignalResult,
 ) -> list:
-    """Every signal for one team: the counting signals (2, 4, 5a and 6 are read, the rest aren't
+    """Every signal for one team: the counting signals (1, 2, 4, 5a and 6 are read, the rest aren't
     built yet), then the question-only signals (8 and 10). Signal 4 is the repository's reading,
     the same for every team.
     """
     code = [pr for pr in pulls if changes_code(pr, patterns)]
     without = tuple(pr.number for pr in code if not arrives_with_tests(pr, patterns))
     built = {
+        "1": review_signal,
         "2": _verification_signal(agent_pulls),
         "4": config_signal,
         "5a": _ci_signal(pulls),
@@ -601,6 +622,54 @@ def _review_depth_signal(readings: list) -> SignalResult:
     if not depth.reviewed:
         return unknown_signal("10", NO_APPROVAL_AFTER if depth.before_last_change else NO_APPROVAL)
     return question_signal("10", len(depth.quick), depth.reviewed, REVIEW_DEPTH, raises_above=True)
+
+
+def _agent_review(pulls: list, kinds: dict, lists: AccountLists) -> AgentReview:
+    """Signal 1's readings for one team: its PRs from agent accounts, whose approval by a person
+    stood at the merge, and which changed after it. Agent work under a person's own account is
+    read only for the observation: a second person's approval on it never counts.
+    """
+    agent = [pr for pr in pulls if kinds[pr.author] is AccountKind.AGENT]
+    readable = [pr for pr in agent if not pr.reviews_unread]
+    approved = [pr for pr in readable if standing_human_approvals(pr, lists)]
+    changed = {pr.number: changed_after_approval(pr, lists) for pr in approved}
+    person = [
+        pr
+        for pr in pulls
+        if kinds[pr.author] is AccountKind.PERSON and agent_involvement(pr, kinds[pr.author])
+    ]
+    others = [approved_by_other_person(pr, lists) for pr in person]
+    return AgentReview(
+        agent_prs=tuple(pr.number for pr in agent),
+        approved=tuple(pr.number for pr in approved),
+        not_approved=tuple(pr.number for pr in readable if pr not in approved),
+        changed_after=tuple(n for n, was in changed.items() if was is True),
+        cant_tell=tuple(n for n, was in changed.items() if was is None),
+        unread=tuple(pr.number for pr in agent if pr.reviews_unread),
+        person_prs=tuple(pr.number for pr in person),
+        second_person=sum(1 for found in others if found is True),
+        person_unread=sum(1 for found in others if found is None),
+    )
+
+
+def _human_review_signal(reading: AgentReview) -> SignalResult:
+    """Signal 1, on PRs from agent accounts only. Below the minimum of such PRs, or if reviews
+    couldn't be read on any of them, the signal is unknown: never 0%.
+    """
+    count = len(reading.agent_prs)
+    if count < MIN_AGENT_ACCOUNT_PRS:
+        return unknown_signal(
+            "1",
+            f"{with_commas(count)} PRs from agent accounts, fewer than the "
+            f"{MIN_AGENT_ACCOUNT_PRS} needed",
+        )
+    if reading.unread:
+        return unknown_signal(
+            "1",
+            f"couldn't read reviews on {with_commas(len(reading.unread))} of "
+            f"{with_commas(count)} PRs from agent accounts",
+        )
+    return rate_signal("1", len(reading.approved), count, HUMAN_REVIEW, reading.not_approved)
 
 
 def _verification_signal(agent_pulls: list) -> SignalResult:
@@ -767,6 +836,7 @@ def _group_findings(group: TeamGroup, pulls: list, agent_pulls: list, days: int)
                 MIN_MERGED_PRS,
             )
         )
+    findings.extend(_human_review_findings(group))
     findings.extend(_verification_findings(group))
     findings.extend(_ci_findings(group))
     tests = next(s for s in group.signals if s.key == "6")
@@ -931,6 +1001,55 @@ def _comprehension_finding(group: TeamGroup, pulls: list, agent_pulls: list) -> 
     if anchor is not None:
         question = f"Take #{anchor.number}. {question}"
     return _finding(f"Comprehension: {group.name}", observation, COMPREHENSION, question)
+
+
+def _human_review_findings(group: TeamGroup) -> list:
+    """Signal 1's finding. None when AI Delegation & Governance itself is unknown: the delegation
+    finding covers that. Agent work under a person's own account is reported, never counted.
+    """
+    if group.delegation_unknown:
+        return []
+    signal = next(s for s in group.signals if s.key == "1")
+    reading = group.agent_review or AgentReview()
+    if signal.status is SignalStatus.ASSESSED:
+        observation = (
+            f"A person approved {with_commas(signal.met)} of {with_commas(signal.total)} PRs from "
+            f"agent accounts before the merge ({signal.met / signal.total:.0%}). The starting "
+            f"values are {HUMAN_REVIEW.practicing:.0%} for Practicing and "
+            f"{HUMAN_REVIEW.sharing:.0%} for Sharing."
+        )
+        if signal.without:
+            observation += f" Merged without a person's approval: {_pr_list(signal.without)}."
+        if reading.changed_after:
+            observation += (
+                " Changed after the last approval, still counted as approved: "
+                f"{_pr_list(reading.changed_after)}."
+            )
+        if reading.cant_tell:
+            observation += (
+                " Whether these changed after the last approval can't be told: "
+                f"{_pr_list(reading.cant_tell)}."
+            )
+        title, question = f"Human review of agent work: {group.name}", None
+    else:
+        observation = (
+            f"Whether a person approves agent work before it's merged is unknown, not low "
+            f"({signal.reason}). The signal counts neither for nor against the team."
+        )
+        title = f"Human review of agent work, unknown: {group.name}"
+        question = HUMAN_REVIEW_UNKNOWN_QUESTION
+    if reading.person_prs:
+        observation += (
+            f" Agent-involved PRs people opened, which never count: "
+            f"{with_commas(len(reading.person_prs))}; approved by someone other than the author: "
+            + (
+                "unknown, reviews couldn't be read on some"
+                if reading.person_unread
+                else with_commas(reading.second_person)
+            )
+            + "."
+        )
+    return [_finding(title, observation, HUMAN_REVIEW, question)]
 
 
 def _verification_findings(group: TeamGroup) -> list:
