@@ -1,5 +1,5 @@
-"""Builds the v4 assessment: teams, enough data, declared involvement, signals 1, 2, 4, 5a and 6,
-signals 8 and 10 as Comprehension questions, findings, and each team's provisional level.
+"""Builds the v4 assessment: teams, enough data, declared involvement, signals 1, 2, 4, 5a, 5b
+and 6, signals 8 and 10 as Comprehension questions, findings, and each team's provisional level.
 Comprehension is never given a level here: it's set only in conversation (decision 32).
 Thresholds come from thresholds.py only.
 """
@@ -28,9 +28,9 @@ from scanner.v4.detectors import (
     classify_account,
     is_deleted_account,
     pr_people,
-    review_depth,
-    standing_human_approvals,
 )
+from scanner.v4.detectors import required_checks as read_required_checks
+from scanner.v4.detectors import review_depth, standing_human_approvals
 from scanner.v4.levels import (
     COUNTING_SIGNALS,
     QUESTION_SIGNALS,
@@ -55,6 +55,8 @@ from scanner.v4.models import (
     Level,
     LevelThreshold,
     PullRequest,
+    RequiredChecksReading,
+    RequiredChecksSource,
     ReviewDepth,
     ReviewDepthKind,
     Roster,
@@ -112,7 +114,6 @@ NOT_YET_CHECKED = [
     "GitHub team membership, and whether a named owning team worked on its code in the window "
     "(team grouping)",
     "Signal 3: Controls that stop agents weakening checks",
-    "Signal 5b: Checks required before merging",
     "Signal 5c: Changes arrive through PRs",
     "Signal 7: Tests weakened alongside code",
     "Signal 9: Changes small enough to understand",
@@ -125,7 +126,7 @@ NOT_YET_CHECKED = [
 ]
 
 # The counting signals this version doesn't check yet.
-NOT_BUILT_COUNTING = ("3", "5b", "5c", "7")
+NOT_BUILT_COUNTING = ("3", "5c", "7")
 
 
 def _named(key: str) -> str:
@@ -342,11 +343,13 @@ def assess(
     agent_config: AgentConfigSource | None = None,
     size_patterns: SizeExcludedPatterns | None = None,
     roster: Roster | None = None,
+    required_checks: RequiredChecksSource | None = None,
 ) -> SkeletonAssessment:
     """Assess one repository's merged PRs in the window, with each team's provisional level.
     agent_config is what the repository's files hold now; without it, signal 4 can only be read
     from PRs that changed agent configuration. size_patterns are the files left out of a PR's line
     count (signal 10). roster is the organization's teams; without it, the repository is one team.
+    required_checks is GitHub's settings for the default branch; without it, signal 5b is unknown.
     """
     patterns = test_patterns or TestFilePatterns(builtin=BUILTIN_TEST_PATTERNS)
     config_patterns = agent_config_patterns or AgentConfigPatterns(
@@ -409,6 +412,8 @@ def assess(
     reading = _agent_config_reading(counted, config_patterns, lists, agent_config or NOT_READ)
     config_signal = _config_signal(reading)
     findings.extend(_agent_config_findings(reading, config_signal))
+    checks = read_required_checks(required_checks or RequiredChecksSource())
+    checks_signal = _checks_signal(checks)
 
     for group in groups:
         group.enough_data = group.pr_count >= MIN_MERGED_PRS.value
@@ -426,6 +431,7 @@ def assess(
             patterns,
             group.areas,
             config_signal,
+            checks_signal,
             _review_depth_signal(readings),
             _human_review_signal(group.agent_review),
         )
@@ -498,6 +504,12 @@ def assess(
             f"({reading.source.error}), so whether the repository holds agent configuration is "
             "unknown."
         )
+    if checks_signal.status is SignalStatus.UNKNOWN and checks.source != RequiredChecksSource():
+        cant_see.append(
+            f"GitHub's settings for `{checks.source.branch}` (for signal 5b): "
+            f"{checks_signal.reason}, so whether checks must pass before merging is unknown, not "
+            "absent."
+        )
     if source.status == "unreadable":
         cant_see.append(
             f"CODEOWNERS: it couldn't be read ({source.error}), so who owns which code is unknown."
@@ -527,6 +539,7 @@ def assess(
         agent_involved_pr_count=sum(1 for pr in counted if agent_involvement(pr, kinds[pr.author])),
         not_on_roster=attribution.not_on_roster if attribution else None,
         quiet_teams=attribution.quiet_teams if attribution else (),
+        required_checks=checks,
     )
 
 
@@ -536,12 +549,13 @@ def _signals(
     patterns: TestFilePatterns,
     areas: list,
     config_signal: SignalResult,
+    checks_signal: SignalResult,
     depth_signal: SignalResult,
     review_signal: SignalResult,
 ) -> list:
-    """Every signal for one team: the counting signals (1, 2, 4, 5a and 6 are read, the rest aren't
-    built yet), then the question-only signals (8 and 10). Signal 4 is the repository's reading,
-    the same for every team.
+    """Every signal for one team: the counting signals (1, 2, 4, 5a, 5b and 6 are read, the rest
+    aren't built yet), then the question-only signals (8 and 10). Signals 4 and 5b are the
+    repository's readings, the same for every team.
     """
     code = [pr for pr in pulls if changes_code(pr, patterns)]
     without = tuple(pr.number for pr in code if not arrives_with_tests(pr, patterns))
@@ -550,12 +564,42 @@ def _signals(
         "2": _verification_signal(agent_pulls),
         "4": config_signal,
         "5a": _ci_signal(pulls),
+        "5b": checks_signal,
         "6": rate_signal("6", len(code) - len(without), len(code), CHANGES_WITH_TESTS, without),
         "8": _ownership_signal(pulls, areas),
         "10": depth_signal,
     }
     counting = [built.get(key) or not_built(key) for key, _, _ in COUNTING_SIGNALS]
     return counting + [built[key] for key, _, _ in QUESTION_SIGNALS]
+
+
+def _checks_signal(reading: RequiredChecksReading) -> SignalResult:
+    """Signal 5b (decision 41): required is Sharing; not required is Practicing, since Practicing
+    has no condition; anything the scan couldn't read, or doesn't count yet, is unknown.
+    """
+    if reading.status == "required":
+        return assessed_signal(
+            "5b", Level.SHARING, f"{_count(len(reading.checks), 'check')} required"
+        )
+    if reading.status == "not required":
+        return assessed_signal("5b", Level.PRACTICING, "no check required")
+    source = reading.source
+    if source.rules_status == source.protection_status == "not read":
+        return unknown_signal("5b", "the repository's settings weren't read")
+    causes = [
+        f"{what} couldn't be read" + (f" ({error})" if error else "")
+        for what, status, error in (
+            ("its rulesets", source.rules_status, source.rules_error),
+            ("its branch protection", source.protection_status, source.protection_error),
+        )
+        if status != "read"
+    ]
+    if not source.rules_complete:
+        causes.append("the list of its ruleset rules may be cut short")
+    if reading.uncounted:
+        kinds = " and ".join(f"`{kind}`" for kind in reading.uncounted)
+        causes.append(f"a ruleset has a rule not counted yet ({kinds})")
+    return unknown_signal("5b", "; ".join(causes))
 
 
 def _ci_signal(pulls: list) -> SignalResult:

@@ -384,7 +384,8 @@ class TestNotYetChecked:
         assert "Human review of agent work (signal 1)" not in grouped
 
     def test_the_report_says_5_of_9(self):
-        assert "This version checks 5 of the 9 signals" in render(run(mix(10, 10)))
+        """Six of the nine counting signals are checked now that signal 5b is built (#110)."""
+        assert "This version checks 6 of the 9 signals" in render(run(mix(10, 10)))
 
 
 # ---------------------------------------------------------------------------- the report

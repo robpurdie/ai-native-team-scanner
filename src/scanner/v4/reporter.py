@@ -35,6 +35,9 @@ from scanner.v4.models import (
     RecordedOutcome,
     RecordedTeam,
     RecordsRead,
+    RequiredCheck,
+    RequiredChecksReading,
+    RequiredChecksSource,
     SignalResult,
     SignalStatus,
     SkeletonAssessment,
@@ -50,6 +53,8 @@ from scanner.v4.thresholds import (
     AGENT_CONFIG_ONE_PERSON,
     AGENT_CONFIG_OUTSIDE,
     CHANGES_WITH_TESTS,
+    CHECKS_REQUIRED,
+    CHECKS_REQUIRED_UNKNOWN_QUESTION,
     CI_RAN,
     COMPREHENSION,
     COMPREHENSION_ANSWER_COLUMN,
@@ -58,6 +63,7 @@ from scanner.v4.thresholds import (
     COMPREHENSION_OPENING,
     HUMAN_REVIEW,
     HUMAN_REVIEW_UNKNOWN_QUESTION,
+    MAX_LISTED_CHECKS,
     MIN_AGENT_ACCOUNT_PRS,
     MIN_AGENT_INVOLVED_PRS,
     MIN_MERGED_PRS,
@@ -94,8 +100,20 @@ _THRESHOLDS = {
     "2": VERIFICATION,
     "4": AGENT_CONFIG_MAINTAINED,
     "5a": CI_RAN,
+    "5b": CHECKS_REQUIRED,
     "6": CHANGES_WITH_TESTS,
 }
+
+# Signal 5b is the repository's setting (decision 41): how its finding says so, and how its line in
+# Where to start says so when the report has several teams.
+SHARED_SETTING = (
+    "This is the repository's setting, so every team working in it shares this reading: it isn't "
+    "each team's own practice. It's the setting on the day of the scan, not over the {days} days."
+)
+SHARED_SETTING_START = "This is the repository's setting, shared by every team in it."
+CHECKS_TEAM = (
+    "Practicing has no condition here; Sharing needs at least one check required before merging."
+)
 
 # How each way of declaring AI involvement reads, for one PR and for several.
 _REASONS = {
@@ -298,6 +316,8 @@ def _signal_block(
     threshold = _THRESHOLDS[key]
     if key == "4":
         return _config_block(signal, report, title)
+    if key == "5b":
+        return _checks_block(report, title)
     if key == "1":
         reading = group.agent_review if group is not None else None
         return _review_block(signal, report, title, reading or AgentReview())
@@ -560,6 +580,147 @@ def _config_block(signal: SignalResult, report: _Report, title: str) -> _Block:
     return _Block(title, saw, texts, team, summary, PLAIN_NAMES["4"])
 
 
+def _check_name(found: RequiredCheck) -> str:
+    if not found.workflow:
+        return f"`{found.name}`"
+    where = " (kept in another repository)" if found.other_repository else ""
+    return f"the workflow `{found.name}`{where}"
+
+
+def _check_list(checks: tuple) -> str:
+    names = [_check_name(found) for found in checks[:MAX_LISTED_CHECKS]]
+    more = len(checks) - MAX_LISTED_CHECKS
+    return ", ".join(names) + f" and {with_commas(more)} more" if more > 0 else _and(names)
+
+
+def _who_requires(reading: RequiredChecksReading) -> str:
+    """Which settings require the checks, and what can't be seen about merging without them. It
+    never suggests anyone may skip a ruleset's checks, whoever's token ran the scan (decision 41).
+    """
+    it = "it" if len(reading.checks) == 1 else "them"
+    rulesets = {0: "", 1: "a ruleset"}.get(reading.rulesets, f"{reading.rulesets} rulesets")
+    by = _and([s for s in ("branch protection" * reading.by_protection, rulesets) if s])
+    several = reading.rulesets > 1 or (reading.rulesets and reading.by_protection)
+    out = f"{_upper_first(by)} {'require' if several else 'requires'} {it}."
+    if reading.rulesets and reading.by_protection and reading.source.admins_exempt:
+        theirs = "the ruleset's" if reading.rulesets == 1 else "the rulesets'"
+        out += (
+            " Branch protection exempts administrators. Aints can't see whether anyone is allowed "
+            f"to merge without {theirs} checks."
+        )
+    elif reading.rulesets:
+        out += f" Aints can't see whether anyone is allowed to merge without {it}."
+    elif reading.source.admins_exempt:
+        out += f" Branch protection lets administrators merge without {it}."
+    return out
+
+
+def _checks_unknown(reading: RequiredChecksReading, branch: str) -> str:
+    """Why signal 5b is unknown, as What we saw says it."""
+    source = reading.source
+    if source.rules_status == source.protection_status == "not read":
+        return (
+            "the repository's settings weren't read, so whether a check has to pass before "
+            "merging is unknown, not absent."
+        )
+    unread = [
+        (what, f" ({error})" if error else "", error)
+        for what, status, error in (
+            ("its rulesets", source.rules_status, source.rules_error),
+            ("its branch protection", source.protection_status, source.protection_error),
+        )
+        if status != "read"
+    ]
+    if len(unread) == 2:
+        errors = "; ".join(error for _, _, error in unread if error)
+        return (
+            f"whether GitHub's settings require a check to pass before a change is merged into "
+            f"{branch} is unknown, not absent: neither its rulesets nor its branch protection "
+            f"could be read with this scan's access" + (f" ({errors})." if errors else ".")
+        )
+    if unread and source.rules_complete and not reading.uncounted:
+        what, error, _ = unread[0]
+        other = (
+            "its branch protection requires" if what == "its rulesets" else "its rulesets require"
+        )
+        return (
+            f"{other} no check, but {what} couldn't be read with this scan's access{error}, so a "
+            "check may be required there. That's unknown, not absent."
+        )
+    causes = [
+        f"{what} couldn't be read with this scan's access{error}" for what, error, _ in unread
+    ]
+    if not source.rules_complete:
+        causes.append(f"GitHub listed more ruleset rules on {branch} than this scan reads at once")
+    if reading.uncounted:
+        causes.append(
+            f"a ruleset on {branch} has a rule this version can't yet read as a required check "
+            f"({_and_names(reading.uncounted)})"
+        )
+    return (
+        ", and ".join(causes)
+        + ", so whether a check has to pass before merging is unknown, not absent."
+    )
+
+
+def _checks_block(report: _Report, title: str) -> _Block:
+    """Signal 5b, the repository's setting on the day of the scan, in each team's words."""
+    reading = report.result.required_checks or RequiredChecksReading(
+        RequiredChecksSource(), "unknown"
+    )
+    name = reading.source.branch
+    branch = f"`{name}`" if name else "the default branch"
+    shared = SHARED_SETTING.format(days=report.days)
+    texts = _texts(CHECKS_REQUIRED)
+    if reading.status == "required":
+        one = len(reading.checks) == 1
+        count = (
+            "one automated check" if one else f"{with_commas(len(reading.checks))} automated checks"
+        )
+        names = (
+            "Aints shows the check's name but can't tell what it tests."
+            if one
+            else "Aints shows the checks' names but can't tell what each one tests."
+        )
+        saw = (
+            f"before a change can be merged into the main line of code ({branch}), {count} must "
+            f"pass: {_check_list(reading.checks)}. {_who_requires(reading)} {names} {shared}"
+        )
+        summary = f"{_upper_first(count)} must pass before any change is merged into {branch}."
+        team = "required"
+    elif reading.status == "not required":
+        if reading.source.protected:
+            lead = (
+                f"{branch} has protection rules in GitHub's settings, but nothing in them requires "
+                "an automated check to pass before merging."
+            )
+        else:
+            lead = (
+                "nothing in GitHub's settings requires an automated check to pass before a change "
+                f"is merged into the main line of code ({branch}): neither a ruleset nor branch "
+                "protection does."
+            )
+        saw = (
+            f"{lead} A check enforced by another tool, such as a separate merge bot, wouldn't "
+            "show here. Checks may still run on each change (signal 5a), but GitHub would let a "
+            f"change be merged when they fail or haven't finished. {shared}"
+        )
+        summary = (
+            "Nothing in GitHub's settings requires an automated check to pass before a change is "
+            f"merged into {branch}."
+        )
+        team = "not required"
+    else:
+        saw = f"{_checks_unknown(reading, branch)} {shared}"
+        summary = (
+            f"Whether GitHub's settings require checks to pass before merging into {branch} is "
+            "unknown."
+        )
+        team = "unknown, so it counts neither for nor against the team"
+        texts = texts[:2] + (CHECKS_REQUIRED_UNKNOWN_QUESTION.format(branch=branch),)
+    return _Block(title, saw, texts, f"{team}. {CHECKS_TEAM}", summary, PLAIN_NAMES["5b"])
+
+
 def _delegation_block(group: TeamGroup, report: _Report) -> _Block:
     involved = group.agent_involved_count
     saw = (
@@ -649,6 +810,15 @@ def _anchor(group: TeamGroup, report: _Report) -> tuple:
     )
 
 
+def _start_summary(block: _Block, key: str, report: _Report) -> str:
+    """A starting point's summary. Signal 5b's says it's the repository's setting when the report
+    has several teams (decision 41).
+    """
+    if key == "5b" and report.several:
+        return f"{block.summary} {SHARED_SETTING_START}"
+    return block.summary
+
+
 def _where_to_start(
     group: TeamGroup, explore: dict, working: dict, report: _Report, h: str
 ) -> list:
@@ -661,10 +831,12 @@ def _where_to_start(
             )
         elif point.kind == "working":
             block = working[point.key]
-            out.append(f"{number}. ✨ **What's working.** {block.summary} 💬 {block.question}")
+            summary = _start_summary(block, point.key, report)
+            out.append(f"{number}. ✨ **What's working.** {summary} 💬 {block.question}")
         else:
             block = explore[point.key if point.kind != "enough-data" else "enough-data"]
-            out.append(f"{number}. **{block.label}.** {block.summary} 💬 {block.question}")
+            summary = _start_summary(block, point.key, report)
+            out.append(f"{number}. **{block.label}.** {summary} 💬 {block.question}")
     out += [
         "",
         "Chosen by a fixed rule: Comprehension always comes first, then the weakest area, then "

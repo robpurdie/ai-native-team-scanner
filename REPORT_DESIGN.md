@@ -17,7 +17,7 @@ read, so the whole repository is reported as one team.
 
 > ⏳ **Everything here is provisional.** Each level and finding is a hypothesis to test with
 > the team. The scan never confirms a level, and it never sets Comprehension: only the
-> conversation can. This version checks 5 of the 9 signals that count toward a level, so no
+> conversation can. This version checks 6 of the 9 signals that count toward a level, so no
 > level can be Sharing yet. As more are built, a level may go down, or rise from Practicing to
 > Sharing.
 
@@ -169,6 +169,25 @@ without them.
 💬 **Question:** How does this practice help your team, and what advice would you give a team
 just starting out with it?
 
+### Checks required before merging (signal 5b)
+
+**What we saw:** before a change can be merged into the main line of code (`main`), one
+automated check must pass: `test (3.11)`. A ruleset requires it. Aints can't see whether anyone
+is allowed to merge without it. Aints shows the check's name but can't tell what it tests. This
+is the repository's setting, so every team working in it shares this reading: it isn't each
+team's own practice. It's the setting on the day of the scan, not over the 90 days.
+
+**This team:** required. Practicing has no condition here; Sharing needs at least one check
+required before merging.
+
+**What it might mean:** no change reaches the main line of code without passing its checks.
+
+**What would prove it wrong:** required checks that test little, or that admins routinely
+bypass.
+
+💬 **Question:** How does this practice help your team, and what advice would you give a team
+just starting out with it?
+
 ### Changes arrive with tests (signal 6)
 
 **What we saw:** all 13 merged pull requests that changed code also added or changed tests.
@@ -199,7 +218,6 @@ Part of the design, but not built yet. Not unknown, just not looked at.
 
 Signals that count toward a level:
 - Controls that stop agents weakening checks (signal 3)
-- Checks required before merging (signal 5b)
 - Changes arrive through pull requests (signal 5c)
 - Tests weakened alongside code (signal 7)
 

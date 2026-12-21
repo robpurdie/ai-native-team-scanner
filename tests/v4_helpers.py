@@ -261,6 +261,26 @@ def _mock_tree(recorded: dict, error: Exception | None) -> Mock:
     return Mock(return_value=tree)
 
 
+def _serve_required_checks(repo: Mock, recorded: dict) -> None:
+    """The two GETs signal 5b makes. Without recorded "required_checks" ({"rules": [...],
+    "branch": {...}}), both answer 404, as for a token that can't read them: 5b is then unknown,
+    never required by default.
+    """
+    settings = recorded.get("required_checks")
+    not_found = GithubException(404, {"message": "Not Found"}, None)
+
+    def request(verb, url, parameters=None):
+        if settings is None:
+            raise not_found
+        return {}, list(settings.get("rules", []))
+
+    repo.requester.requestJsonAndCheck.side_effect = request
+    if settings is None:
+        repo.get_branch.side_effect = not_found
+    else:
+        repo.get_branch.return_value.raw_data = settings.get("branch", {})
+
+
 def mock_repo(
     recorded: dict,
     codeowners_error: Exception | None = None,
@@ -269,6 +289,9 @@ def mock_repo(
     """A Mock shaped like PyGithub's Repository, serving recorded-shape data."""
     repo = Mock()
     repo.full_name = recorded["repository"]
+    repo.id = 1
+    repo.url = f"https://api.github.com/repos/{recorded['repository']}"
+    _serve_required_checks(repo, recorded)
     repo.default_branch = recorded.get("default_branch", "main")
     repo.get_git_tree = _mock_tree(recorded, tree_error)
     repo.get_pulls.return_value = [mock_pull(p) for p in recorded["pulls"]]

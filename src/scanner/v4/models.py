@@ -640,6 +640,7 @@ class SkeletonAssessment:
     agent_involved_pr_count: int = 0  # of those, the ones with declared AI involvement
     not_on_roster: NotOnRoster | None = None  # PRs in no team; None without a roster
     quiet_teams: tuple = ()  # the roster's teams with no merged PRs here, in its order
+    required_checks: RequiredChecksReading | None = None  # signal 5b, for the whole repository
 
 
 # ---------------------------------------------------------------------------- conversation records

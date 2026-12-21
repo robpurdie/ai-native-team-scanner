@@ -57,7 +57,7 @@ def details(text: str, summary: str) -> str:
 
 class TestFix0TheCallout:
     SENTENCE = (
-        "This version checks 5 of the 9 signals that count toward a level, so no level can be "
+        "This version checks 6 of the 9 signals that count toward a level, so no level can be "
         "Sharing yet. As more are built, a level may go down, or rise from Practicing to Sharing."
     )
 

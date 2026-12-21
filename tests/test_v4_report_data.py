@@ -138,7 +138,7 @@ class TestNotYetCheckedGroups:
     def test_counting_signals_not_built_are_known(self):
         keys = {key for key, _, _ in COUNTING_SIGNALS}
         assert set(NOT_BUILT_COUNTING) < keys
-        assert NOT_BUILT_COUNTING == ("3", "5b", "5c", "7")
+        assert NOT_BUILT_COUNTING == ("3", "5c", "7")
 
 
 class TestCantSee:
