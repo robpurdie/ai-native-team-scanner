@@ -1,6 +1,6 @@
 """v4 detection only: who an account is, declared AI involvement, test files, agent
-configuration, whose approval stood at the merge, and how closely a large change was reviewed.
-No scoring.
+configuration, whose approval stood at the merge, how closely a large change was reviewed, and
+which checks GitHub's settings require before merging. No scoring.
 
 Only declarations count. Aints never infers AI use from writing style (DECISIONS.md, decision 8).
 """
@@ -19,6 +19,8 @@ from scanner.v4.models import (
     Involvement,
     PrReviewDepth,
     PullRequest,
+    RequiredChecksReading,
+    RequiredChecksSource,
     Review,
     ReviewDepthKind,
     SizeExcludedPatterns,
@@ -405,3 +407,65 @@ def approved_by_other_person(pr: PullRequest, lists: AccountLists) -> bool | Non
         return None
     author = pr.author.lower()
     return any(r.reviewer.lower() != author for r in standing_human_approvals(pr, lists))
+
+
+# Ruleset rules that require checks to pass, and count toward signal 5b (decision 41).
+COUNTED_RULES = frozenset({"required_status_checks", "workflows"})
+
+# Ruleset rules that never require a check to pass, from GitHub's REST API description on
+# December 21, 2026 (decision 41). Any other rule could block a merge on an automated result and
+# isn't counted yet, such as code scanning (#120), so with nothing counted it makes 5b unknown.
+NOT_CHECK_RULES = frozenset(
+    {
+        "code_coverage",  # doesn't wait for coverage results, so no check has to pass
+        "merge_queue",  # runs the required checks, but sets none
+        "copilot_code_review",  # requests a review without blocking
+        "pull_request",  # a person's approval (signals 3 and 5c)
+        "creation",
+        "update",
+        "deletion",
+        "required_linear_history",
+        "required_signatures",
+        "non_fast_forward",
+        "commit_message_pattern",
+        "commit_author_email_pattern",
+        "committer_email_pattern",
+        "branch_name_pattern",
+        "tag_name_pattern",
+        "file_path_restriction",
+        "max_file_path_length",
+        "file_extension_restriction",
+        "max_file_size",
+    }
+)
+
+
+def required_checks(source: RequiredChecksSource) -> RequiredChecksReading:
+    """Signal 5b from GitHub's settings (decision 41). Required if either source requires a check,
+    even with the other unread; not required only if both were read whole, neither requires one,
+    and no rule that could block a merge is left uncounted; otherwise unknown.
+    """
+    counted = [r for r in source.rules if r.kind in COUNTED_RULES and r.checks]
+    checks: list = []
+    for found in list(source.protection_checks) + [c for r in counted for c in r.checks]:
+        if found not in checks:
+            checks.append(found)
+    uncounted = tuple(sorted({r.kind for r in source.rules} - COUNTED_RULES - NOT_CHECK_RULES))
+    if checks:
+        status = "required"
+    elif (
+        source.rules_status == source.protection_status == "read"
+        and source.rules_complete
+        and not uncounted
+    ):
+        status = "not required"
+    else:
+        status = "unknown"
+    return RequiredChecksReading(
+        source=source,
+        status=status,
+        checks=tuple(checks),
+        rulesets=len({r.ruleset for r in counted}),
+        by_protection=bool(source.protection_checks),
+        uncounted=uncounted,
+    )
