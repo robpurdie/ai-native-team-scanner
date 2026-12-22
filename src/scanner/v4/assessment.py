@@ -1,5 +1,5 @@
-"""Builds the v4 assessment: teams, enough data, declared involvement, signals 1, 2, 4, 5a, 5b
-and 6, signals 8 and 10 as Comprehension questions, findings, and each team's provisional level.
+"""Builds the v4 assessment: teams, enough data, declared involvement, signals 1, 2, 4, 5a, 5b,
+5c and 6, signals 8 and 10 as Comprehension questions, findings, and each team's provisional level.
 Comprehension is never given a level here: it's set only in conversation (decision 32).
 Thresholds come from thresholds.py only.
 """
@@ -23,6 +23,7 @@ from scanner.v4.detectors import (
     changes_agent_config,
     changes_code,
     changes_only_agent_config,
+    changes_through_prs,
     checks_passed,
     ci_ran,
     classify_account,
@@ -50,6 +51,8 @@ from scanner.v4.models import (
     AgentReview,
     AreaPeople,
     Attribution,
+    BranchActivityReading,
+    BranchActivitySource,
     CodeownersSource,
     Finding,
     Level,
@@ -74,6 +77,7 @@ from scanner.v4.thresholds import (
     AGENT_CONFIG_MAINTAINED,
     AGENT_CONFIG_OUTSIDE,
     BOT_PULL_REQUESTS,
+    CHANGES_THROUGH_PRS,
     CHANGES_WITH_TESTS,
     CI_RAN,
     COMPREHENSION,
@@ -114,7 +118,6 @@ NOT_YET_CHECKED = [
     "GitHub team membership, and whether a named owning team worked on its code in the window "
     "(team grouping)",
     "Signal 3: Controls that stop agents weakening checks",
-    "Signal 5c: Changes arrive through PRs",
     "Signal 7: Tests weakened alongside code",
     "Signal 9: Changes small enough to understand",
     "Signal 11: Context kept current",
@@ -126,7 +129,7 @@ NOT_YET_CHECKED = [
 ]
 
 # The counting signals this version doesn't check yet.
-NOT_BUILT_COUNTING = ("3", "5c", "7")
+NOT_BUILT_COUNTING = ("3", "7")
 
 
 def _named(key: str) -> str:
@@ -344,12 +347,15 @@ def assess(
     size_patterns: SizeExcludedPatterns | None = None,
     roster: Roster | None = None,
     required_checks: RequiredChecksSource | None = None,
+    branch_activity: BranchActivitySource | None = None,
 ) -> SkeletonAssessment:
     """Assess one repository's merged PRs in the window, with each team's provisional level.
     agent_config is what the repository's files hold now; without it, signal 4 can only be read
     from PRs that changed agent configuration. size_patterns are the files left out of a PR's line
     count (signal 10). roster is the organization's teams; without it, the repository is one team.
     required_checks is GitHub's settings for the default branch; without it, signal 5b is unknown.
+    branch_activity is GitHub's record of changes to the default branch; without it, signal 5c is
+    unknown.
     """
     patterns = test_patterns or TestFilePatterns(builtin=BUILTIN_TEST_PATTERNS)
     config_patterns = agent_config_patterns or AgentConfigPatterns(
@@ -414,6 +420,8 @@ def assess(
     findings.extend(_agent_config_findings(reading, config_signal))
     checks = read_required_checks(required_checks or RequiredChecksSource())
     checks_signal = _checks_signal(checks)
+    changes = changes_through_prs(branch_activity or BranchActivitySource(), pulls, lists, window)
+    changes_signal = _changes_signal(changes)
 
     for group in groups:
         group.enough_data = group.pr_count >= MIN_MERGED_PRS.value
@@ -432,6 +440,7 @@ def assess(
             group.areas,
             config_signal,
             checks_signal,
+            changes_signal,
             _review_depth_signal(readings),
             _human_review_signal(group.agent_review),
         )
@@ -510,6 +519,12 @@ def assess(
             f"{checks_signal.reason}, so whether checks must pass before merging is unknown, not "
             "absent."
         )
+    if changes.cause in ("unreadable", "starts late", "empty"):
+        cant_see.append(
+            f"GitHub's record of changes to `{changes.source.branch}` (for signal 5c): "
+            f"{changes_signal.reason}, so whether changes arrive through pull requests is unknown, "
+            "not absent."
+        )
     if source.status == "unreadable":
         cant_see.append(
             f"CODEOWNERS: it couldn't be read ({source.error}), so who owns which code is unknown."
@@ -540,6 +555,7 @@ def assess(
         not_on_roster=attribution.not_on_roster if attribution else None,
         quiet_teams=attribution.quiet_teams if attribution else (),
         required_checks=checks,
+        branch_activity=changes,
     )
 
 
@@ -550,12 +566,13 @@ def _signals(
     areas: list,
     config_signal: SignalResult,
     checks_signal: SignalResult,
+    changes_signal: SignalResult,
     depth_signal: SignalResult,
     review_signal: SignalResult,
 ) -> list:
-    """Every signal for one team: the counting signals (1, 2, 4, 5a, 5b and 6 are read, the rest
-    aren't built yet), then the question-only signals (8 and 10). Signals 4 and 5b are the
-    repository's readings, the same for every team.
+    """Every signal for one team: the counting signals (1, 2, 4, 5a, 5b, 5c and 6 are read, the
+    rest aren't built yet), then the question-only signals (8 and 10). Signals 4, 5b and 5c are
+    the repository's readings, the same for every team.
     """
     code = [pr for pr in pulls if changes_code(pr, patterns)]
     without = tuple(pr.number for pr in code if not arrives_with_tests(pr, patterns))
@@ -565,12 +582,38 @@ def _signals(
         "4": config_signal,
         "5a": _ci_signal(pulls),
         "5b": checks_signal,
+        "5c": changes_signal,
         "6": rate_signal("6", len(code) - len(without), len(code), CHANGES_WITH_TESTS, without),
         "8": _ownership_signal(pulls, areas),
         "10": depth_signal,
     }
     counting = [built.get(key) or not_built(key) for key, _, _ in COUNTING_SIGNALS]
     return counting + [built[key] for key, _, _ in QUESTION_SIGNALS]
+
+
+def _changes_signal(reading: BranchActivityReading) -> SignalResult:
+    """Signal 5c (decision 42): the share of updates to the default branch that arrived through a
+    merged PR, out of those and the ones pushed directly. Practicing has no condition. Anything the
+    scan couldn't read, or be sure of, is unknown, with no figures.
+    """
+    if reading.status == "read":
+        met = len(reading.through)
+        return rate_signal("5c", met, met + len(reading.pushed), CHANGES_THROUGH_PRS)
+    source = reading.source
+    if reading.cause == "unreadable":
+        reason = "it couldn't be read" + (f" ({source.error})" if source.error else "")
+    elif reading.cause == "starts late" and source.starts_at is not None:
+        day = source.starts_at
+        reason = f"it starts on {day:%B} {day.day}, {day.year}, after the window began"
+    elif reading.cause == "empty":
+        merged = _count(reading.merged_into_branch, "pull request")
+        were = "was" if reading.merged_into_branch == 1 else "were"
+        reason = f"it shows no change in the window, though {merged} {were} merged into the branch"
+    elif reading.cause == "nothing to count":
+        reason = "no changes that count reached the branch in the window"
+    else:
+        reason = "GitHub's record of changes to the branch wasn't read"
+    return unknown_signal("5c", reason)
 
 
 def _checks_signal(reading: RequiredChecksReading) -> SignalResult:

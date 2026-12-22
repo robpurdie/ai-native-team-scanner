@@ -273,9 +273,18 @@ def _serve_required_checks(repo: Mock, recorded: dict) -> None:
     never required by default.
     """
     settings = recorded.get("required_checks")
+    activity = recorded.get("activity")
     not_found = GithubException(404, {"message": "Not Found"}, None)
 
     def request(verb, url, parameters=None):
+        if url.endswith("/activity"):
+            # Signal 5c's record of changes to the branch: recorded "activity" entries, newest
+            # first, on one page; without them, 404, so 5c is unknown.
+            if activity is None:
+                raise not_found
+            if (parameters or {}).get("direction") == "asc":
+                return {}, list(activity[-1:])
+            return {}, list(activity)
         if settings is None:
             raise not_found
         return {}, list(settings.get("rules", []))

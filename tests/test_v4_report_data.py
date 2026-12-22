@@ -126,7 +126,9 @@ class TestNotYetCheckedGroups:
         ]
         counting = NOT_YET_CHECKED_GROUPS[0][1]
         assert counting[0] == "Controls that stop agents weakening checks (signal 3)"
-        assert "Changes arrive through pull requests (signal 5c)" in counting
+        # Signal 5c is built now (#111), so 7 is the last unbuilt Engineering Practices signal.
+        assert "Changes arrive through pull requests (signal 5c)" not in counting
+        assert "Tests weakened alongside code (signal 7)" in counting
 
     def test_every_unbuilt_signal_in_the_list_is_in_a_group(self):
         grouped = " ".join(item for _, items in NOT_YET_CHECKED_GROUPS for item in items)
@@ -138,7 +140,7 @@ class TestNotYetCheckedGroups:
     def test_counting_signals_not_built_are_known(self):
         keys = {key for key, _, _ in COUNTING_SIGNALS}
         assert set(NOT_BUILT_COUNTING) < keys
-        assert NOT_BUILT_COUNTING == ("3", "5c", "7")
+        assert NOT_BUILT_COUNTING == ("3", "7")
 
 
 class TestCantSee:

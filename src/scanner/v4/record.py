@@ -317,6 +317,8 @@ def _observed(result: SkeletonAssessment, group: TeamGroup, key: str) -> tuple:
     reading = result.agent_config
     if key == "4" and reading is not None:
         lines += [f"prs = {_numbers(reading.pr_numbers)}", f"people = {len(reading.people)}"]
+    elif key == "5c":  # what a rescan compares: the pushes themselves stay in the report
+        lines += [f"met = {signal.met}", f"total = {signal.total}"]
     elif key != "5b":  # signal 5b is a setting: its status and level say it all
         lines += [
             f"met = {signal.met}",
