@@ -1,7 +1,8 @@
 """The only v4 module that talks to GitHub: turns API objects into v4 model objects."""
 
+from datetime import datetime
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote, urlparse
 
 from github import GithubException, UnknownObjectException
 
@@ -10,7 +11,9 @@ from scanner.v4.detectors import DELETED_ACCOUNT
 from scanner.v4.models import (
     AgentConfigPatterns,
     AgentConfigSource,
+    BranchActivitySource,
     BranchRule,
+    BranchUpdate,
     CiResult,
     CodeownersSource,
     Comment,
@@ -36,6 +39,12 @@ CANT_READ = (401, 403, 404)
 
 # How many of a branch's rules one request asks for. A list this long may have been cut short.
 RULES_PAGE = 100
+
+# How many updates to a branch one request asks GitHub's record of changes for, its most.
+ACTIVITY_PAGE = 100
+
+# What GitHub returns for a commit it can't show: not allowed, not found, or no longer there.
+NO_COMMIT = CANT_READ + (422,)
 
 # Where GitHub looks for CODEOWNERS, in the order it looks.
 CODEOWNERS_PATHS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
@@ -83,6 +92,8 @@ def fetch_merged_prs(repo: Any, window: ObservationWindow) -> list:
                 comments_unread=comments_unread,
                 head_sha=pull.head.sha or "",
                 assignees=tuple((a.login, a.type == "Bot") for a in pull.assignees),
+                merge_sha=pull.merge_commit_sha or "",
+                base=pull.base.ref or "",
             )
         )
     return pulls
@@ -324,3 +335,81 @@ def _protection(repo: Any, branch: str) -> dict:
         "admins_exempt": enforced and level == "non_admins",
         "protected": bool(data.get("protected")),
     }
+
+
+def fetch_branch_activity(repo: Any, window: ObservationWindow) -> BranchActivitySource:
+    """GitHub's record of changes to the default branch, for signal 5c (decision 42): one call
+    for the record's oldest entry, then one per 100 updates, newest first, back to the window's
+    start. Updates after the window are left out. A record that can't be read is unreadable.
+    """
+    branch = repo.default_branch
+    url = f"{repo.url}/activity"
+    ref = f"refs/heads/{branch}"
+    updates: list = []
+    try:
+        _, oldest = repo.requester.requestJsonAndCheck(
+            "GET", url, parameters={"ref": ref, "direction": "asc", "per_page": 1}
+        )
+        parameters: dict = {"ref": ref, "per_page": ACTIVITY_PAGE}
+        while True:
+            headers, data = repo.requester.requestJsonAndCheck("GET", url, parameters=parameters)
+            page = [_branch_update(item) for item in data]
+            updates += [u for u in page if window.start_date <= u.at <= window.end_date]
+            cursor = _next_cursor(headers)
+            if cursor is None or any(u.at < window.start_date for u in page):
+                break
+            parameters = {**parameters, "after": cursor}
+    except GithubException as error:
+        if error.status not in CANT_READ:
+            raise
+        return BranchActivitySource(branch=branch, status="unreadable", error=str(error))
+    first: dict = oldest[0] if oldest else {}
+    return BranchActivitySource(
+        branch=branch,
+        status="read",
+        updates=tuple(updates),
+        starts_at=_activity_time(first) if first else None,
+        starts_with_creation=first.get("activity_type") == "branch_creation",
+    )
+
+
+def _activity_time(item: dict) -> datetime:
+    return datetime.fromisoformat(item["timestamp"])
+
+
+def _branch_update(item: dict) -> BranchUpdate:
+    """One entry of GitHub's record of changes to a branch. With no actor, GitHub didn't say."""
+    actor = item.get("actor") or {}
+    return BranchUpdate(
+        kind=item.get("activity_type", ""),
+        at=_activity_time(item),
+        actor=actor.get("login", ""),
+        actor_is_bot=actor.get("type") == "Bot",
+        before=item.get("before", ""),
+        after=item.get("after", ""),
+    )
+
+
+def _next_cursor(headers: dict) -> str | None:
+    """The cursor for the next page, from the Link header, or None on the last page."""
+    for part in (headers.get("link") or "").split(","):
+        if 'rel="next"' in part:
+            query = parse_qs(urlparse(part.split(";")[0].strip(" <>")).query)
+            return query.get("after", [None])[0]
+    return None
+
+
+def fetch_commit_subjects(repo: Any, shas: tuple) -> tuple:
+    """(commit, the first line of its message) for each commit, one call each; "" for a commit
+    GitHub can't show.
+    """
+    subjects = []
+    for sha in shas:
+        try:
+            message = repo.get_commit(sha).commit.message or ""
+        except GithubException as error:
+            if error.status not in NO_COMMIT:
+                raise
+            message = ""
+        subjects.append((sha, message.splitlines()[0] if message else ""))
+    return tuple(subjects)

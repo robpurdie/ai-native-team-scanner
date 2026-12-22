@@ -158,6 +158,8 @@ class PullRequest:
     comment data hasn't read them, so whether anyone commented is unknown, not "nobody".
     head_sha: the PR's final commit; "" if it isn't known.
     assignees: (login, is_bot) for each account assigned to the PR.
+    merge_sha: the commit GitHub recorded for the PR's merge, for signal 5c; "" if it isn't known.
+    base: the branch the PR was merged into; "" if it isn't known.
     """
 
     number: int
@@ -180,6 +182,8 @@ class PullRequest:
     comments_unread: bool = True
     head_sha: str = ""
     assignees: tuple = ()
+    merge_sha: str = ""
+    base: str = ""
 
 
 @dataclass(frozen=True)
@@ -454,6 +458,63 @@ class RequiredChecksReading:
     rulesets: int = 0
     by_protection: bool = False
     uncounted: tuple = ()
+
+
+@dataclass(frozen=True)
+class BranchUpdate:
+    """One update to the default branch, from GitHub's record of changes to it (signal 5c).
+
+    kind: GitHub's type for it: "pr_merge", "merge_queue_merge", "push", "force_push",
+    "branch_creation" or "branch_deletion". at: when the branch changed. actor, actor_is_bot: who
+    changed it; "" if GitHub didn't say. before, after: the branch's commit before and after.
+    """
+
+    kind: str
+    at: datetime
+    actor: str = ""
+    actor_is_bot: bool = False
+    before: str = ""
+    after: str = ""
+
+
+@dataclass(frozen=True)
+class BranchActivitySource:
+    """GitHub's record of changes to the default branch, for signal 5c.
+
+    status: "read", "unreadable" or "not read". updates: each BranchUpdate in the window, newest
+    first. starts_at: when the record's oldest entry was made, None if it has none;
+    starts_with_creation: that entry is the branch being created. subjects: (commit, the first line
+    of its message, "" if it couldn't be read) for the pushes the report lists.
+    """
+
+    branch: str = ""
+    status: str = "not read"
+    updates: tuple = ()
+    starts_at: datetime | None = None
+    starts_with_creation: bool = False
+    error: str = ""
+    subjects: tuple = ()
+
+
+@dataclass(frozen=True)
+class BranchActivityReading:
+    """Signal 5c, read once for the repository and shared by every team in it (decision 42).
+
+    status: "read" or "unknown". cause, when unknown: "not read", "unreadable", "starts late",
+    "empty" or "nothing to count". through: updates that arrived through a merged PR. pushed:
+    pushed directly, by a person or an agent account. automation: pushes by bots and other machine
+    accounts, not counted. rewrites: force pushes, counted neither way. Each newest first.
+    merged_into_branch: PRs merged into the default branch in the window.
+    """
+
+    source: BranchActivitySource
+    status: str
+    cause: str = ""
+    through: tuple = ()
+    pushed: tuple = ()
+    automation: tuple = ()
+    rewrites: tuple = ()
+    merged_into_branch: int = 0
 
 
 @dataclass(frozen=True)
