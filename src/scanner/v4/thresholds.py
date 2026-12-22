@@ -111,6 +111,35 @@ CHECKS_REQUIRED = LevelThreshold(
     ),
 )
 
+CHANGES_THROUGH_PRS = LevelThreshold(
+    practicing=0,  # no condition: below 95% is Practicing, never Exploring (decision 42)
+    sharing=0.95,  # of updates to the default branch, through a merged PR
+    name="Changes arrive through pull requests",
+    source="SIGNALS.md, 5. Discipline built into tooling (c)",
+    hypothesis=CI_RAN.hypothesis,
+    would_prove_wrong=CI_RAN.would_prove_wrong,
+    question=CI_RAN.question,
+    sharing_reading="Every change is open to review before it joins the main line of code.",
+    healthy_would_prove_wrong="Pull requests opened and merged at once, with nobody else looking.",
+)
+
+# Signal 5c's question when GitHub's record of changes to the branch couldn't be read whole, or
+# can't settle it: {branch} is the default branch, as the report names it.
+CHANGES_THROUGH_PRS_UNKNOWN_QUESTION = (
+    "How do changes reach {branch}: always through a pull request, or sometimes pushed directly?"
+)
+
+# Signal 5c's question about rewrites of the branch's history (decision 42): neutral, since a
+# rewrite can have good reasons. {dates} are the rewrites' dates.
+REWRITE_QUESTION = (
+    "The main line's history was rewritten on {dates}. What was the rewrite for, and did anyone "
+    "check what it changed?"
+)
+REWRITES_QUESTION = (
+    "The main line's history was rewritten on {dates}. What were the rewrites for, and did anyone "
+    "check what they changed?"
+)
+
 # Signal 5b's question when GitHub's settings couldn't be read whole: {branch} is the default
 # branch, as the report names it.
 CHECKS_REQUIRED_UNKNOWN_QUESTION = (

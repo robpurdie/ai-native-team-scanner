@@ -27,6 +27,8 @@ from scanner.v4.models import (
     DELEGATION,
     ENGINEERING,
     AgentReview,
+    BranchActivityReading,
+    BranchActivitySource,
     Level,
     LevelThreshold,
     PrReviewDepth,
@@ -52,6 +54,8 @@ from scanner.v4.thresholds import (
     AGENT_CONFIG_MAINTAINED,
     AGENT_CONFIG_ONE_PERSON,
     AGENT_CONFIG_OUTSIDE,
+    CHANGES_THROUGH_PRS,
+    CHANGES_THROUGH_PRS_UNKNOWN_QUESTION,
     CHANGES_WITH_TESTS,
     CHECKS_REQUIRED,
     CHECKS_REQUIRED_UNKNOWN_QUESTION,
@@ -64,6 +68,7 @@ from scanner.v4.thresholds import (
     HUMAN_REVIEW,
     HUMAN_REVIEW_UNKNOWN_QUESTION,
     MAX_LISTED_CHECKS,
+    MAX_LISTED_PUSHES,
     MIN_AGENT_ACCOUNT_PRS,
     MIN_AGENT_INVOLVED_PRS,
     MIN_MERGED_PRS,
@@ -71,6 +76,8 @@ from scanner.v4.thresholds import (
     PLAIN_NAMES,
     QUICK_APPROVAL_MIN_LINES,
     QUICK_APPROVAL_MINUTES,
+    REWRITE_QUESTION,
+    REWRITES_QUESTION,
     SPOTLIGHT_QUESTION,
     VERIFICATION,
 )
@@ -101,6 +108,7 @@ _THRESHOLDS = {
     "4": AGENT_CONFIG_MAINTAINED,
     "5a": CI_RAN,
     "5b": CHECKS_REQUIRED,
+    "5c": CHANGES_THROUGH_PRS,
     "6": CHANGES_WITH_TESTS,
 }
 
@@ -113,6 +121,27 @@ SHARED_SETTING = (
 SHARED_SETTING_START = "This is the repository's setting, shared by every team in it."
 CHECKS_TEAM = (
     "Practicing has no condition here; Sharing needs at least one check required before merging."
+)
+# Signal 5c is the repository's reading over the window (decision 42): how its finding says so,
+# and how its line in Where to start says so when the report has several teams.
+CHANGES_SHARED = (
+    "This is the repository's reading, so every team working in it shares it: it isn't each "
+    "team's own practice."
+)
+SHARED_READING_START = "This is the repository's reading, shared by every team in it."
+CHANGES_TEAM = "Practicing has no condition here; Sharing needs 95%."
+PUSHED_REVIEW_NOTE = (
+    "A change pushed directly may still have been reviewed, for example in a pull request closed "
+    "after its commits were pushed; Aints can't see that."
+)
+MACHINE_ACCOUNT_HINT = (
+    "If an account that pushed here is really automation, such as a release tool, list it as a "
+    "machine account (`machine_accounts`) in the configuration. Its pushes are then shown "
+    "separately and not counted."
+)
+AUTOMATION_HEADING = (
+    "**Pushed by automation, not counted{most}:** pushes by bots and by accounts the configuration "
+    "lists as machine accounts. They're shown so you can see what they changed."
 )
 
 # How each way of declaring AI involvement reads, for one PR and for several.
@@ -250,8 +279,10 @@ class _Block:
         team: str,
         summary: str,
         label: str | None = None,
+        extra: tuple = (),
     ) -> None:
         self.title = title
+        self.extra = extra  # paragraphs shown after What we saw, such as lists of commits
         self.saw = saw
         self.hypothesis, self.would_prove_wrong, self.question = texts
         self.team = team
@@ -276,6 +307,7 @@ class _Block:
             "",
             f"**What we saw:** {self.saw}",
             "",
+            *[line for paragraph in self.extra for line in (paragraph, "")],
             f"**This team:** {self.team}",
             "",
             f"**What it might mean:** {_lower_first(self.hypothesis)}",
@@ -318,6 +350,8 @@ def _signal_block(
         return _config_block(signal, report, title)
     if key == "5b":
         return _checks_block(report, title)
+    if key == "5c":
+        return _changes_block(report, title)
     if key == "1":
         reading = group.agent_review if group is not None else None
         return _review_block(signal, report, title, reading or AgentReview())
@@ -721,6 +755,176 @@ def _checks_block(report: _Report, title: str) -> _Block:
     return _Block(title, saw, texts, f"{team}. {CHECKS_TEAM}", summary, PLAIN_NAMES["5b"])
 
 
+def _commit_lines(updates: tuple, subjects: dict) -> list:
+    """Each push as a list item: its last commit's short id, the first line of its message as
+    plain text, and the day the branch changed.
+    """
+    lines = []
+    for found in updates[:MAX_LISTED_PUSHES]:
+        message = plain(subjects.get(found.after, "")) or "(its message couldn't be read)"
+        lines.append(f"- `{found.after[:7]}` {message} ({_day(found.at.date())})")
+    more = len(updates) - MAX_LISTED_PUSHES
+    return lines + ([f"And {with_commas(more)} more."] if more > 0 else [])
+
+
+def _commit_list(heading: str, updates: tuple, subjects: dict) -> str:
+    """A heading over a list of pushes by commit, as one paragraph."""
+    most = f" (the {MAX_LISTED_PUSHES} most recent)" if len(updates) > MAX_LISTED_PUSHES else ""
+    return "\n".join([heading.format(most=most), *_commit_lines(updates, subjects)])
+
+
+def _changes_counted(reading: BranchActivityReading, branch: str, days: int) -> tuple:
+    """(What we saw's opening, Where to start's summary) for a reading with changes to count."""
+    met, pushed = len(reading.through), len(reading.pushed)
+    total = met + pushed
+    where = f"to the main line of code ({branch}) in the {days} days"
+    short = f"to {branch} in the {days} days"
+    if total == 1:
+        how = (
+            "arrived through a merged pull request"
+            if met
+            else ("was pushed directly, without a pull request")
+        )
+        return f"the one change {where} {how}.", f"The one change {short} {how}."
+    if not pushed:
+        return (
+            f"all {with_commas(total)} changes {where} arrived through merged pull requests; none "
+            "was pushed directly.",
+            f"All {with_commas(total)} changes {short} arrived through merged pull requests.",
+        )
+    if not met:
+        tail = "arrived through merged pull requests; all were pushed directly."
+        return (
+            f"none of the {with_commas(total)} changes {where} {tail}",
+            f"None of the {with_commas(total)} changes {short} {tail}",
+        )
+    were = "was" if pushed == 1 else "were"
+    count = "One" if pushed == 1 else with_commas(pushed)
+    return (
+        f"{with_commas(met)} of the {with_commas(total)} changes {where} arrived through merged "
+        f"pull requests. {count} {were} pushed directly, without a pull request.",
+        f"{with_commas(met)} of the {with_commas(total)} changes {short} arrived through merged "
+        f"pull requests; {count.lower()} {were} pushed directly.",
+    )
+
+
+def _rewrites(reading: BranchActivityReading, branch: str, days: int) -> tuple:
+    """(What we saw's sentences about rewrites of the branch's history, the neutral question
+    about them); both empty when there were none. Oldest first.
+    """
+    found = sorted(reading.rewrites, key=lambda update: update.at)
+    if not found:
+        return "", ""
+    days_with_year = _and([_day(u.at.date()) for u in found])
+    plain_days = _and([f"{u.at:%B} {u.at.day}" for u in found])
+    if len(found) == 1:
+        said = (
+            f"The main line's history was rewritten once in the {days} days, on {days_with_year}: "
+            f"a force push replaced commits already on {branch}."
+        )
+        question = REWRITE_QUESTION.format(dates=plain_days)
+    else:
+        said = (
+            f"The main line's history was rewritten {with_commas(len(found))} times in the {days} "
+            f"days, on {days_with_year}: force pushes replaced commits already on {branch}."
+        )
+        question = REWRITES_QUESTION.format(dates=plain_days)
+    said += (
+        " Rewrites count neither way, and changes that arrived before one still count as they "
+        "arrived."
+    )
+    return said, f"💬 {question}"
+
+
+def _changes_unknown(reading: BranchActivityReading, branch: str, report: _Report) -> str:
+    """Why signal 5c is unknown, as What we saw says it. No figures: a record shorter than the
+    window can't be taken for the whole window.
+    """
+    source, days = reading.source, report.days
+    tail = "so whether changes arrive through pull requests is unknown, not low."
+    if reading.cause == "unreadable":
+        error = f" ({source.error})" if source.error else ""
+        return (
+            f"GitHub's record of changes to the main line of code ({branch}) couldn't be read "
+            f"with this scan's access{error}, {tail}"
+        )
+    if reading.cause == "starts late" and source.starts_at is not None:
+        return (
+            f"GitHub's record of changes to {branch} starts on {_day(source.starts_at.date())}, "
+            f"after the {days} days began on {_day(report.result.window_start.date())}, and it "
+            "doesn't show the branch being created then, so it doesn't cover the whole window. "
+            "Whether changes arrive through pull requests is unknown, not low."
+        )
+    if reading.cause == "empty":
+        merged = _plural(reading.merged_into_branch, "pull request", "pull requests")
+        were = "was" if reading.merged_into_branch == 1 else "were"
+        return (
+            f"GitHub's record of changes to {branch} shows none in the {days} days, though "
+            f"{merged} {were} merged into it, {tail}"
+        )
+    if reading.cause == "nothing to count":
+        return (
+            f"no changes that Aints counts reached the main line of code ({branch}) in the {days} "
+            "days, so there's nothing to read this from: unknown, not low."
+        )
+    return (
+        "whether changes reach the main line of code through pull requests is unknown, not low: "
+        "GitHub's record of changes to the branch wasn't read."
+    )
+
+
+def _changes_block(report: _Report, title: str) -> _Block:
+    """Signal 5c, the repository's reading over the window (decision 42), in each team's words.
+    Pushes are listed by commit, never by who pushed.
+    """
+    reading = report.result.branch_activity or BranchActivityReading(
+        BranchActivitySource(), "unknown", cause="not read"
+    )
+    name = reading.source.branch
+    branch = f"`{name}`" if name else "the default branch"
+    subjects = dict(reading.source.subjects)
+    texts = _texts(CHANGES_THROUGH_PRS)
+    extra: list = []
+    listed = reading.status == "read" or reading.cause == "nothing to count"
+    if reading.status == "read":
+        opening, summary = _changes_counted(reading, branch, report.days)
+        parts = [opening]
+        if reading.pushed:
+            parts.append(
+                "It's shown by its last commit."
+                if len(reading.pushed) == 1
+                else "Each is shown by its last commit."
+            )
+            parts.append(PUSHED_REVIEW_NOTE)
+        parts.append(
+            f"Aints counts each update to {branch} once, a merged pull request or a push, however "
+            "many commits it holds."
+        )
+        met, total = len(reading.through), len(reading.through) + len(reading.pushed)
+        count = f"none of {with_commas(total)}" if not met else _count_phrase(met, total, the=False)
+        team = f"{count}. {CHANGES_TEAM}"
+        if reading.pushed:
+            heading = "**Pushed directly, without a pull request{most}:**"
+            extra += [_commit_list(heading, reading.pushed, subjects), MACHINE_ACCOUNT_HINT]
+    else:
+        parts = [_changes_unknown(reading, branch, report)]
+        summary = f"Whether changes reach {branch} through pull requests is unknown."
+        team = f"unknown, so it counts neither for nor against the team. {CHANGES_TEAM}"
+        texts = texts[:2] + (CHANGES_THROUGH_PRS_UNKNOWN_QUESTION.format(branch=branch),)
+    if listed:
+        said, question = _rewrites(reading, branch, report.days)
+        if said:
+            parts.append(said)
+            extra.append(question)
+        if reading.automation:
+            extra.insert(
+                len(extra) - (1 if said else 0),
+                _commit_list(AUTOMATION_HEADING, reading.automation, subjects),
+            )
+    saw = " ".join(parts + [CHANGES_SHARED])
+    return _Block(title, saw, texts, team, summary, PLAIN_NAMES["5c"], tuple(extra))
+
+
 def _delegation_block(group: TeamGroup, report: _Report) -> _Block:
     involved = group.agent_involved_count
     saw = (
@@ -811,11 +1015,13 @@ def _anchor(group: TeamGroup, report: _Report) -> tuple:
 
 
 def _start_summary(block: _Block, key: str, report: _Report) -> str:
-    """A starting point's summary. Signal 5b's says it's the repository's setting when the report
-    has several teams (decision 41).
+    """A starting point's summary. Signal 5b's says it's the repository's setting, and 5c's that
+    it's the repository's reading, when the report has several teams (decisions 41 and 42).
     """
     if key == "5b" and report.several:
         return f"{block.summary} {SHARED_SETTING_START}"
+    if key == "5c" and report.several:
+        return f"{block.summary} {SHARED_READING_START}"
     return block.summary
 
 
@@ -1836,7 +2042,8 @@ def render(
         "",
         f"**What Aints looked at:** the last {report.days} days of work in this repository "
         f"({_window(report)}): merged pull requests, their reviews, comments and automated "
-        "checks, and the repository's ownership and agent instruction files.",
+        "checks; the repository's ownership and agent instruction files; and the settings for its "
+        "main line of code and GitHub's record of changes to it.",
         "",
         f"**Where the teams came from:** {TEAM_SOURCES[result.team_source]}.",
         "",

@@ -9,6 +9,7 @@ import argparse
 import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -24,9 +25,12 @@ from scanner.v4.config import (
     load_size_excluded_patterns,
     load_test_patterns,
 )
+from scanner.v4.detectors import changes_through_prs, pushes_to_list
 from scanner.v4.github_source import (
     fetch_agent_config,
+    fetch_branch_activity,
     fetch_codeowners,
+    fetch_commit_subjects,
     fetch_merged_prs,
     fetch_required_checks,
 )
@@ -115,6 +119,9 @@ def main(
         source = fetch_codeowners(repo)
         agent_config = fetch_agent_config(repo, config_patterns)
         required_checks = fetch_required_checks(repo)
+        branch_activity = fetch_branch_activity(repo, window)
+        listed = pushes_to_list(changes_through_prs(branch_activity, pulls, lists, window))
+        branch_activity = replace(branch_activity, subjects=fetch_commit_subjects(repo, listed))
     except Exception as error:  # report any GitHub failure plainly, then stop
         print(f"Error reading {args.repo} from GitHub: {error}", file=sys.stderr)
         return 1
@@ -131,6 +138,7 @@ def main(
         size_patterns=size_patterns,
         roster=roster,
         required_checks=required_checks,
+        branch_activity=branch_activity,
     )
     version = commit_reader()
     commit, local_changes = version if version else (None, False)

@@ -9,15 +9,16 @@ conversation, and record what the team says. It isn't a score, and it isn't for 
 teams.
 
 **What Aints looked at:** the last 90 days of work in this repository (September 13 to
-December 12, 2026): merged pull requests, their reviews, comments and automated checks, and
-the repository's ownership and agent instruction files.
+December 12, 2026): merged pull requests, their reviews, comments and automated checks; the
+repository's ownership and agent instruction files; and the settings for its main line of code
+and GitHub's record of changes to it.
 
 **Where the teams came from:** no team roster was provided and GitHub team membership wasn't
 read, so the whole repository is reported as one team.
 
 > ⏳ **Everything here is provisional.** Each level and finding is a hypothesis to test with
 > the team. The scan never confirms a level, and it never sets Comprehension: only the
-> conversation can. This version checks 6 of the 9 signals that count toward a level, so no
+> conversation can. This version checks 7 of the 9 signals that count toward a level, so no
 > level can be Sharing yet. As more are built, a level may go down, or rise from Practicing to
 > Sharing.
 
@@ -188,6 +189,39 @@ bypass.
 💬 **Question:** How does this practice help your team, and what advice would you give a team
 just starting out with it?
 
+### Changes arrive through pull requests (signal 5c)
+
+**What we saw:** all 31 changes to the main line of code (`main`) in the 90 days arrived
+through merged pull requests; none was pushed directly. Aints counts each update to `main` once,
+a merged pull request or a push, however many commits it holds. This is the repository's
+reading, so every team working in it shares it: it isn't each team's own practice.
+
+**This team:** all 31. Practicing has no condition here; Sharing needs 95%.
+
+**What it might mean:** every change is open to review before it joins the main line of code.
+
+**What would prove it wrong:** pull requests opened and merged at once, with nobody else
+looking.
+
+💬 **Question:** How does this practice help your team, and what advice would you give a team
+just starting out with it?
+
+When changes were pushed directly, What we saw says how many, and the finding lists each one by
+its last commit, never by who pushed:
+
+> **Pushed directly, without a pull request:**
+> - `1a2b3c4` Fix the release notes (December 3, 2026)
+>
+> If an account that pushed here is really automation, such as a release tool, list it as a
+> machine account (`machine_accounts`) in the configuration. Its pushes are then shown
+> separately and not counted.
+
+Pushes by bots and other machine accounts are listed under their own heading, "Pushed by
+automation, not counted". When the branch's history was rewritten, What we saw says when, and
+the finding asks a neutral question. For example, for `jqlang/jq`'s force push: "💬 The main
+line's history was rewritten on December 19. What was the rewrite for, and did anyone check
+what it changed?"
+
 ### Changes arrive with tests (signal 6)
 
 **What we saw:** all 13 merged pull requests that changed code also added or changed tests.
@@ -218,7 +252,6 @@ Part of the design, but not built yet. Not unknown, just not looked at.
 
 Signals that count toward a level:
 - Controls that stop agents weakening checks (signal 3)
-- Changes arrive through pull requests (signal 5c)
 - Tests weakened alongside code (signal 7)
 
 Signals that raise Comprehension questions:
