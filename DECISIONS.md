@@ -324,7 +324,8 @@ back part of the veto decision 36 removed).
 **Why:** Directing many agents can build a great deal; ownership with a bus factor of one is fragile. Measured through the number of distinct humans who have changed or reviewed each area of the code.
 
 ### 13. Discipline is becoming infrastructure
-*Signal 5b, checks required before merging, is settled in decision 41.*
+*Signal 5b, checks required before merging, is settled in decision 41, and signal 5c, changes
+arrive through pull requests, in decision 42.*
 
 *Claims marked in the other docs (#68): that well-intentioned teams drift from their own working
 agreements, and that agents often ignore them, is marked as the owner's experience. "Generated in
@@ -364,6 +365,37 @@ The rule types and their descriptions are from GitHub's REST API description ([g
 **What would prove it wrong:** conversations that keep finding required checks that test little, or that are routinely bypassed, would mean the setting says little about whether changes pass their checks.
 
 **Rejected:** Not required as Exploring, which contradicts METHODOLOGY.md's table and would lower teams for a setting they may not control. 5b as a question only, which would leave nothing on Engineering Practices that needs enforcement for Sharing. Leaving out checks by name, such as license checks, which guesses what a check does from its name. Counting only checks seen running on merged pull requests, which mixes a setting on one day with 90 days of work. Not counting branch protection that exempts administrators, which would judge the same practice differently depending on which GitHub feature set it. Keeping repository-wide settings out of where to start, since signal 4 is already eligible and the shared sentence says whose setting it is.
+
+### 42. Changes arrive through pull requests (signal 5c)
+*Applies decision 13 to signal 5c, settled with the owner on December 22, 2026 (#111).*
+
+**Decision:**
+- **One change is one update to the default branch:** a merged PR or a push, however many commits it holds, read from GitHub's record of changes to the branch (its repository activity). The share is the updates that arrived through a merged PR, out of those that arrived through a PR or were pushed directly.
+- **Through a PR:** a PR merge, a merge queue's merge, or a push whose last commit is the merge commit of a PR merged in the window, as when a merge bot or a person pushes the merge that GitHub records for the PR.
+- **When the branch changed puts a change in the window,** not its commits' dates.
+- **Pushed directly** includes pushes by agent accounts, even those GitHub marks as bots, such as Copilot: Aints recognizes agent accounts before bots. Pushes by bots and by other machine accounts are left out of the share and listed in the finding under their own heading, so a coach can see whether automation changed real code. Where direct pushes are listed, the report says that an account that's really automation can be listed as a machine account.
+- **Pushes are listed by commit,** each by its last commit's short id and the first line of its message, never by who pushed.
+- **Rewrites count neither way.** A force push that replaced commits already on the branch is listed by date, with a neutral question: what was the rewrite for, and did anyone check what it changed? Changes that arrived before a rewrite still count as they arrived.
+- **Below 95% is Practicing, never Exploring,** as METHODOLOGY.md's table gives 5c no Practicing condition.
+- **Unknown, never "pushed directly", when Aints can't be sure:** the record can't be read; it starts after the window began without showing the branch being created then; it shows no change in the window though PRs were merged into the branch; or nothing that counts reached the branch. When the record covers less than the window, the report shows no figures, so a shorter period can't be taken for the whole window.
+- **The repository's reading, shared by every team in it,** over the window, as with signals 4 and 5b. When a report has more than one team, its line under Where to start says so.
+- **The conversation record holds its status, level, met and total,** what a rescan compares, as for signal 1.
+
+**Why:** in our observation on December 22, 2026, on this repository and 18 public ones (GET requests only, with a token and without signing in):
+- `GET /repos/{owner}/{repo}/activity`, filtered to the branch, lists each update to it as a PR merge, a merge queue's merge, a push, a force push, or the branch being created or deleted, with when it happened, who did it, and the branch's commit before and after ([GitHub's REST API documentation](https://docs.github.com/en/rest/repos/repos#list-repository-activities), a vendor source). It answered without signing in on public repositories, at one call per 100 updates. Private repositories weren't tested.
+- The documentation doesn't say how far back the record reaches. For every repository checked that was created before 2023, its oldest entry was from March 7 to 11, 2023.
+- A rewrite breaks readings from commits. In `jqlang/jq`, a force push on December 19, 2026 replaced the merge commits of `jqlang/jq#3859` and `jqlang/jq#3860`. Neither PR's merge commit is on the branch now, and GitHub links the replacement commits to no PR, so reading PRs' merge commits or GitHub's link from commits to PRs would have reported both as pushed directly. The activity record still lists both as PR merges.
+- Merges look different by method. A merge commit and a squash each add one commit; a rebase merge added two or three commits in one update in `systemd/systemd`, and only the last is the PR's merge commit. Counting commits would also count every commit on a merged branch: `rust-lang/rust` had 9,527 commits in the 90 days, and 405 updates to its default branch.
+- Some merges arrive as pushes. Every update in `rust-lang/rust` was a push by its merge bot, each one the merge commit of a merged PR. A person's push in `neovim/neovim` was also recorded as a PR's merge.
+- Commit dates aren't when a change arrived: in `kubernetes/kubernetes`, a commit was made almost three hours before it was pushed, and in `systemd/systemd` a commit written in March was merged in November.
+- Pushes by automation are common. `vercel/next.js` had 134 pushes in the 90 days by its release bot, and two release or merge accounts in `kubernetes/kubernetes` and `nodejs/node` are marked by GitHub as people, not bots.
+- A push isn't proof that nobody reviewed a change. `curl/curl` had 1,017 pushes and 3 PR merges in the 90 days, and `nodejs/node` 176 pushes, many of them landing work from PRs that were closed instead of merged. Aints doesn't read commit messages for links to PRs: that would be guessing.
+
+**What it costs:** a team that reviews in PRs but lands changes by pushing reads as Practicing on 5c, however careful its review. Automation that pushes real code isn't counted, though the finding shows each of its pushes. A repository whose branch was renamed or recreated in the window reads as unknown until the record covers the whole window.
+
+**What would prove it wrong:** conversations that keep finding direct pushes reviewed as closely as merged PRs would mean the share says little about whether changes are open to review.
+
+**Rejected:** Counting commits on the branch's main line, which counts a rebase merge once per commit and breaks after a rewrite. Counting every commit, which counts merged branches' commits. Looking up each commit's PRs, which costs a call per commit and also breaks after a rewrite. Attributing pushes to the pusher's team through the roster: a pusher often lands others' work. Counting pushes by automation in the share, which would mark teams down for release tooling. Leaving agent accounts' pushes out with automation, which would hide agent work reaching the main line without review. Counting a rewrite as a direct push, or making the reading unknown because of one. Showing a figure for a shorter period than the window.
 
 ### 14. Agents can't weaken the checks on their own work
 **Decision:** Deleting or skipping tests, loosening assertions or lowering coverage thresholds needs explicit human approval, enforced by tooling: code owners on tests and CI configuration, a coverage ratchet, CI checks for removed or skipped tests, and agent permissions that stop edits to tests without asking. Tests sometimes need to change; agents never get to decide that alone. Aints looks for these controls as part of AI Delegation & Governance.
