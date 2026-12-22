@@ -38,6 +38,8 @@ def pr(
     comments_unread: bool | None = None,
     head_sha: str = "",
     assignees: tuple = (),
+    merge_sha: str = "",
+    base: str = "main",
 ) -> PullRequest:
     """Build one merged PR inside the test window. Without CI data, its CI wasn't read; without
     review data, its reviews weren't read. Given reviews (even none), they were read. The same
@@ -77,6 +79,8 @@ def pr(
         title=title,
         head_sha=head_sha,
         assignees=tuple(assignees),
+        merge_sha=merge_sha,
+        base=base,
         **ci,
     )
 
@@ -216,6 +220,8 @@ def mock_pull(data: dict) -> Mock:
     pull.merged_at = _when(data["merged_at"])
     pull.updated_at = _when(data["updated_at"])
     pull.head.sha = data.get("head", {}).get("sha", "")
+    pull.merge_commit_sha = data.get("merge_commit_sha", "")
+    pull.base.ref = data.get("base", {}).get("ref", "main")
     pull.assignees = []
     for entry in data.get("assignees", []):
         person = Mock()

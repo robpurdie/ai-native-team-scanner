@@ -1,20 +1,25 @@
 """v4 detection only: who an account is, declared AI involvement, test files, agent
 configuration, whose approval stood at the merge, how closely a large change was reviewed, and
-which checks GitHub's settings require before merging. No scoring.
+which checks GitHub's settings require before merging, and how changes reached the default
+branch. No scoring.
 
 Only declarations count. Aints never infers AI use from writing style (DECISIONS.md, decision 8).
 """
 
 import re
 from collections.abc import Iterable
+from dataclasses import replace
 from datetime import datetime
 
 from scanner.detectors import CoAuthorDetector, CommitPatternDetector
+from scanner.models import ObservationWindow
 from scanner.v4.config import CONFIG_PATTERNS, DOCS_PATTERNS
 from scanner.v4.models import (
     AccountKind,
     AccountLists,
     AgentConfigPatterns,
+    BranchActivityReading,
+    BranchActivitySource,
     FileKind,
     Involvement,
     PrReviewDepth,
@@ -27,6 +32,7 @@ from scanner.v4.models import (
     TestFilePatterns,
 )
 from scanner.v4.paths import path_matches
+from scanner.v4.thresholds import MAX_LISTED_PUSHES
 
 
 def classify_account(login: str, is_bot: bool, lists: AccountLists) -> AccountKind:
@@ -469,3 +475,55 @@ def required_checks(source: RequiredChecksSource) -> RequiredChecksReading:
         by_protection=bool(source.protection_checks),
         uncounted=uncounted,
     )
+
+
+# Updates that merge a pull request into the branch (decision 42).
+PR_MERGES = frozenset({"pr_merge", "merge_queue_merge"})
+
+
+def changes_through_prs(
+    source: BranchActivitySource, pulls: list, lists: AccountLists, window: ObservationWindow
+) -> BranchActivityReading:
+    """Signal 5c from GitHub's record of changes to the default branch (decision 42). A PR merge,
+    a merge queue's merge, or a push of the merge commit of a PR merged into the branch arrived
+    through a PR. Any other push is automation if a bot or machine account made it, and otherwise,
+    agent accounts included, pushed directly. Force pushes are rewrites, counted neither way.
+    Unknown when the record wasn't read or couldn't be, starts after the window began without the
+    branch being created then, is empty though PRs were merged into the branch, or holds nothing
+    that counts: never "pushed directly".
+    """
+    into = [pr for pr in pulls if pr.base == source.branch]
+    unknown = BranchActivityReading(source, "unknown", merged_into_branch=len(into))
+    if source.status != "read":
+        return replace(unknown, cause=source.status)
+    late = source.starts_at is not None and source.starts_at > window.start_date
+    if late and not source.starts_with_creation:
+        return replace(unknown, cause="starts late")
+    if not source.updates and into:
+        return replace(unknown, cause="empty")
+    merges = {pr.merge_sha for pr in into if pr.merge_sha}
+    sorted_updates: dict = {"through": [], "pushed": [], "automation": [], "rewrites": []}
+    for update in source.updates:
+        if update.kind in PR_MERGES or (update.kind == "push" and update.after in merges):
+            sorted_updates["through"].append(update)
+        elif update.kind == "push":
+            kind = classify_account(update.actor, update.actor_is_bot, lists)
+            sorted_updates["automation" if kind is AccountKind.BOT else "pushed"].append(update)
+        elif update.kind == "force_push":
+            sorted_updates["rewrites"].append(update)
+    counted = sorted_updates["through"] or sorted_updates["pushed"]
+    return replace(
+        unknown,
+        status="read" if counted else "unknown",
+        cause="" if counted else "nothing to count",
+        through=tuple(sorted_updates["through"]),
+        pushed=tuple(sorted_updates["pushed"]),
+        automation=tuple(sorted_updates["automation"]),
+        rewrites=tuple(sorted_updates["rewrites"]),
+    )
+
+
+def pushes_to_list(reading: BranchActivityReading) -> tuple:
+    """The commits whose messages a signal-5c finding shows: the newest pushes of each kind."""
+    listed = reading.pushed[:MAX_LISTED_PUSHES] + reading.automation[:MAX_LISTED_PUSHES]
+    return tuple(update.after for update in listed)

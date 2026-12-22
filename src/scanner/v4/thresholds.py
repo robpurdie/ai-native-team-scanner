@@ -120,6 +120,10 @@ CHECKS_REQUIRED_UNKNOWN_QUESTION = (
 # How many required checks a finding names before saying how many more there are.
 MAX_LISTED_CHECKS = 10
 
+# How many pushes of each kind a signal-5c finding lists by commit before saying how many more there
+# are: those pushed directly, and those by automation.
+MAX_LISTED_PUSHES = 10
+
 HUMAN_REVIEW = LevelThreshold(
     practicing=0.50,
     sharing=0.90,
