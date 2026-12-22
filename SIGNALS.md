@@ -344,7 +344,11 @@ questions only.
     (decision 41). This is the repository's setting, shared by every team in it, as it stands on
     the day of the scan
   - **c.** whether changes reach the default branch through PRs, rather than being pushed
-    directly
+    directly. Each update to the branch in the window counts once, a merged PR or a push,
+    however many commits it holds, from GitHub's record of changes to the branch. Pushes by
+    bots and other machine accounts are listed but not counted, and rewrites of the branch's
+    history count neither way (decision 42). Like 5b, it's the repository's reading, shared by
+    every team in it
 - **Hypothesis:** a team whose rules are enforced by tooling keeps them; a team whose rules live
   only in documents drifts from them, however good its intentions.
 - **Why we think it's worth testing:** *In our experience,* well-intentioned teams drift from their
@@ -374,7 +378,12 @@ questions only.
   may merge without a ruleset's checks, or checks enforced by tools outside GitHub's settings.
   Private repositories weren't tested. Anything the scan can't read is unknown, and so is a
   ruleset rule that could block a merge on an automated result but isn't counted yet, such as code
-  scanning (decision 41). c: *Yes*. Committed hook configuration (checks that run on a
+  scanning (decision 41). c: *Partly*. In our observation on December 22, 2026, on public
+  repositories, read access shows GitHub's record of each update to the branch, with when it
+  happened and whether it was a PR merge or a push. Its oldest entries were from March 2023, so
+  a window reaching further back, or a branch renamed in the window, reads as unknown. Whether a
+  change pushed directly was reviewed somewhere else is unknown. Private repositories weren't
+  tested. Committed hook configuration (checks that run on a
   developer's machine before a change is saved or shared) is visible; whether those hooks are
   installed on people's machines is unknown.
 
@@ -690,6 +699,8 @@ Anything here is reported as **unknown**, never as absent (decision 10).
 | Branch protection settings other than its required checks, such as required approvals | Need admin access. Rulesets, and the checks branch protection requires, are visible with read access (observed December 21, 2026, on public repositories) | Signal 3; S3 |
 | Who may merge without the checks a ruleset requires | A ruleset's bypass list isn't shown with read access | Signal 5b |
 | Checks enforced outside GitHub's settings, such as by a separate merge bot | Aints reads only GitHub's rulesets and branch protection | Signal 5b |
+| Whether a change pushed directly was reviewed somewhere else, such as in a PR closed after its commits were pushed | GitHub records the push, not the review | Signal 5c |
+| Changes to the default branch before GitHub's record of them starts (March 2023, in our observation), or before the branch was renamed | The record doesn't reach them | Signal 5c |
 | Check results, without permission to read checks | Separate permission | Signals 2, 5a |
 | Hooks installed only on people's machines | Not in the repository | Signal 5 |
 | Agent settings that aren't committed | Not in the repository | Signals 3, 4 |
