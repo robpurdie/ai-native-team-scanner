@@ -298,7 +298,10 @@ def load_roster(path: str | Path | None, lists: AccountLists) -> Roster | None:
             "anyone on two or more teams needs a primary team, so their work counts toward one. "
             f"Add these to [primary_teams]: {', '.join(undecided)}."
         )
-    return Roster(teams=tuple(teams), team_of=team_of) if teams else None
+    if not teams:
+        return None
+    members = {name: tuple(logins) for name, logins in teams.items()}
+    return Roster(teams=tuple(teams), team_of=team_of, members=members)
 
 
 def _patterns(path: str | Path | None, key: str) -> tuple:

@@ -215,6 +215,7 @@ def _review(review: Any) -> Review:
         state=review.state,
         submitted_at=review.submitted_at,
         commit_id=review.commit_id or None,
+        author_association=review.author_association or "",
     )
 
 

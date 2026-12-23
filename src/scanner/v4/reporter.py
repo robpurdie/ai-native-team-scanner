@@ -18,6 +18,7 @@ from scanner.v4.assessment import (
     SHARED_READING,
     area_label,
     area_people,
+    from_agent_accounts,
     path_list,
     unchecked_prs,
 )
@@ -467,30 +468,98 @@ def _second_person(reading: AgentReview) -> str:
     counts = {1: "It doesn't count", 2: "Neither of the 2 counts"}.get(
         count, f"None of the {with_commas(count)} count"
     )
-    ways = "a co-author credit or a tool name"
-    if reading.opened_by_agent_app:
-        ways = "a co-author credit, a tool name or an agent app that opened " + (
-            "it for its author" if one else "them for their author"
-        )
     return (
-        f"{opened}, through {ways}. {approvals} {counts} for or against "
+        f"{opened}, through a co-author credit or a tool name. {approvals} {counts} for or against "
         "the team here: the author may have checked the agent's work themselves, and GitHub "
         "can't show that."
+    )
+
+
+def _agent_kinds(reading: AgentReview, total: int) -> str:
+    """Which kinds of agent PR signal 1 counted, once an agent app opened any (decision 43)."""
+    apps = len(reading.app_prs)
+    them = "it" if apps == 1 else "them"
+    opened = f"{'was' if apps == 1 else 'were'} opened by an agent app for the person who asked for"
+    after = f" the work, who can't approve {them}, so any approval came from someone else."
+    if not reading.agent_prs:
+        return f"All {with_commas(total)} {opened}{after}"
+    return (
+        f"Of the {with_commas(total)}, {_came(len(reading.agent_prs))} and {with_commas(apps)} "
+        f"{opened}{after}"
+    )
+
+
+def _came(count: int) -> str:
+    """ "1 came from an agent account", "4 came from agent accounts"."""
+    accounts = "an agent account" if count == 1 else "agent accounts"
+    return f"{with_commas(count)} came from {accounts}"
+
+
+def _basis(reading: AgentReview, days: int) -> str:
+    """Why someone else could approve the agent app's PRs that count (decision 43)."""
+    them = "it" if len(reading.app_prs) == 1 else "them"
+    if reading.basis == "roster":
+        return f"Someone else could approve {them}: the roster lists others on this team."
+    return (
+        f"Someone else could approve {them}: a person other than their author, whom GitHub shows "
+        f"as having access to the repository, approved a pull request here in the {days} days."
+    )
+
+
+def _alone(reading: AgentReview, days: int, also: bool) -> str:
+    """The agent app's PRs that can't count, as no one else could approve them (decision 43)."""
+    count = len(reading.alone_prs)
+    one = count == 1
+    prs = "1 pull request" if one else f"{with_commas(count)} pull requests"
+    who = (
+        "the roster lists no one else on this team who could."
+        if reading.basis == "roster"
+        else "no one else with access to the repository approved a pull request here in the "
+        f"{days} days."
+    )
+    return (
+        f"An agent app {'also ' if also else ''}opened {prs} for the person who asked for the "
+        f"work, but {'it' if one else 'they'} can't count here: that person can't approve "
+        f"{'it' if one else 'them'}, and {who}"
+    )
+
+
+# A person working alone with agents isn't marked down (decision 18).
+SOLO_NOTE = (
+    "Working alone with agents is a legitimate way to work, and this counts neither for nor "
+    "against the team."
+)
+
+
+def _unchecked(reading: AgentReview) -> str:
+    """How many PRs people authored couldn't be checked for an agent app (decision 43)."""
+    if not reading.apps_unchecked:
+        return ""
+    one = reading.apps_unchecked == 1
+    return (
+        "Aints couldn't check whether an agent app opened "
+        f"{unchecked_prs(reading.apps_unchecked, reading.person_authored)}, so "
+        + ("if it did, it isn't counted here." if one else "any it did open aren't counted here.")
     )
 
 
 def _review_block(
     signal: SignalResult, report: _Report, title: str, reading: AgentReview
 ) -> _Block:
-    """Signal 1: PRs from agent accounts that a person approved before the merge."""
+    """Signal 1: PRs from agents that a person approved before the merge. Agents' PRs are those
+    from agent accounts and those an agent app opened for a person, where someone else could
+    approve them (decision 43).
+    """
     texts = _texts(HUMAN_REVIEW)
+    apps = bool(reading.app_prs)
+    agents = "agents" if apps else "agent accounts"
     if signal.status is SignalStatus.ASSESSED:
         share = _count_phrase(signal.met, signal.total)
         if signal.met == 0:
             share = f"none of the {with_commas(signal.total)}"
         clause, after = _changed_after(reading)
         headline = (
-            f"a person approved {share} pull requests from agent accounts before they were "
+            f"a person approved {share} pull requests from {agents} before they were "
             f"merged{clause}."
         )
         saw = headline + (f" {after}" if after else "")
@@ -516,31 +585,62 @@ def _review_block(
             saw += f" They are {report.pr_list(signal.without)}."
         else:
             saw += report.exceptions(signal.without)
+        if apps:
+            saw += f" {_agent_kinds(reading, signal.total)} {_basis(reading, report.days)}"
+        if reading.alone_prs:
+            saw += f" {_alone(reading, report.days, also=True)} {SOLO_NOTE}"
         summary = _upper_first(headline)
     else:
         texts = texts[:2] + (HUMAN_REVIEW_UNKNOWN_QUESTION,)
-        unknown = "whether a person approves agent work before it's merged is unknown, not low: "
-        count = len(reading.agent_prs)
-        if count < MIN_AGENT_ACCOUNT_PRS:
+        unknown = "whether a person approves agent work before it's merged is unknown, not low"
+        accounts = len(reading.agent_prs)
+        count = accounts + len(reading.app_prs)
+        if count < MIN_AGENT_ACCOUNT_PRS and reading.alone_prs and not apps:
             came = (
-                "1 pull request came from an agent account"
-                if count == 1
-                else f"{with_commas(count)} pull requests came from agent accounts"
+                "No pull requests came from agent accounts."
+                if not accounts
+                else f"{_plural(accounts, 'pull request', 'pull requests')} came from agent "
+                f"accounts in the {report.days} days, fewer than the {MIN_AGENT_ACCOUNT_PRS} "
+                "needed."
             )
-            saw = (
-                f"{unknown}{came} in the {report.days} days, fewer than the "
-                f"{MIN_AGENT_ACCOUNT_PRS} needed."
-            )
+            saw = f"{unknown}. {_alone(reading, report.days, also=False)} {came} {SOLO_NOTE}"
         else:
-            saw = (
-                f"{unknown}reviews couldn't be read on {with_commas(len(reading.unread))} of the "
-                f"{with_commas(count)} pull requests from agent accounts. Reading them needs "
-                "permission to read pull requests."
-            )
+            if count < MIN_AGENT_ACCOUNT_PRS:
+                if apps:
+                    came = (
+                        f"{_plural(count, 'pull request', 'pull requests')} came from agents "
+                        f"in the {report.days} days, fewer than the {MIN_AGENT_ACCOUNT_PRS} "
+                        f"needed ({from_agent_accounts(accounts)} and "
+                        f"{with_commas(len(reading.app_prs))} opened by an agent app for a "
+                        "person)."
+                    )
+                else:
+                    came = (
+                        "1 pull request came from an agent account"
+                        if count == 1
+                        else f"{with_commas(count)} pull requests came from agent accounts"
+                    ) + (
+                        f" in the {report.days} days, fewer than the "
+                        f"{MIN_AGENT_ACCOUNT_PRS} needed."
+                    )
+                saw = f"{unknown}: {came}"
+            else:
+                saw = (
+                    f"{unknown}: reviews couldn't be read on {with_commas(len(reading.unread))} "
+                    f"of the {with_commas(count)} pull requests from {agents}. Reading them "
+                    "needs permission to read pull requests."
+                )
+            if apps:
+                saw += f" {_basis(reading, report.days)}"
+            if reading.alone_prs:
+                saw += f" {_alone(reading, report.days, also=True)} {SOLO_NOTE}"
         summary = "Whether a person approves agent work before it's merged is unknown."
     observation = _second_person(reading)
     if observation:
         saw += f" {observation}"
+    unchecked = _unchecked(reading)
+    if unchecked:
+        saw += f" {unchecked}"
     return _Block(title, saw, texts, _rate_team(signal, HUMAN_REVIEW), summary, PLAIN_NAMES["1"])
 
 

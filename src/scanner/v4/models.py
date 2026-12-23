@@ -87,10 +87,13 @@ class Roster:
     teams: every team's name, in the order listed.
     team_of: each person's login, in lower case, and the one team their work counts toward: their
         primary team when they're on several.
+    members: each team's name and the logins listed on it, in lower case, so whether anyone else
+        on a person's team could approve their agent app's PRs (decision 43).
     """
 
     teams: tuple
     team_of: dict
+    members: dict = field(default_factory=dict)
 
 
 # The two places CI reports to GitHub, for signals 2 and 5a.
@@ -118,7 +121,9 @@ class CiResult:
 class Review:
     """One review on a PR, for signals 8, 4 and 10. state is GitHub's own value: APPROVED,
     CHANGES_REQUESTED, COMMENTED, DISMISSED or PENDING (started, not submitted). commit_id is the
-    commit the review was made on, as GitHub records it; None if it isn't known.
+    commit the review was made on, as GitHub records it; None if it isn't known. author_association
+    is GitHub's word for the reviewer's access to the repository, such as OWNER, MEMBER,
+    COLLABORATOR, CONTRIBUTOR or NONE; "" if it isn't known.
     """
 
     reviewer: str
@@ -126,6 +131,7 @@ class Review:
     state: str
     submitted_at: datetime | None
     commit_id: str | None = None
+    author_association: str = ""
 
 
 @dataclass(frozen=True)
@@ -352,14 +358,17 @@ class ReviewDepth:
 class AgentReview:
     """Signal 1's readings for one team, kept for the report.
 
-    agent_prs: the team's merged PRs from agent accounts. approved and not_approved: those with
-    and without a standing approval by a person before the merge. changed_after: approved PRs that
+    agent_prs: the team's merged PRs from agent accounts. app_prs: the PRs a listed agent app
+    opened for a person that count, as someone else could approve them; alone_prs: those that
+    don't, as no one else could; basis: how that was decided, "roster" or "approvals" (decision
+    43). approved and not_approved: of agent_prs and app_prs together, those with and without a
+    standing approval by a person before the merge. changed_after: approved PRs that
     changed after the last approval; cant_tell: approved PRs where that can't be told. unread:
-    agent-account PRs whose reviews couldn't be read.
-    person_prs: agent-involved PRs that people opened, which never count. second_person: how many
-    of them someone other than the author approved; person_unread: on how many the reviews
-    couldn't be read. opened_by_agent_app: how many of person_prs an agent app opened for their
-    author.
+    counted PRs whose reviews couldn't be read.
+    person_prs: other agent-involved PRs that people opened, which never count. second_person:
+    how many of them someone other than the author approved; person_unread: on how many the reviews
+    couldn't be read. apps_unchecked: how many of the person_authored PRs (all the team's PRs a
+    person authored) couldn't be checked for an agent app.
     """
 
     agent_prs: tuple = ()
@@ -371,7 +380,11 @@ class AgentReview:
     person_prs: tuple = ()
     second_person: int = 0
     person_unread: int = 0
-    opened_by_agent_app: int = 0
+    app_prs: tuple = ()
+    alone_prs: tuple = ()
+    basis: str = ""
+    apps_unchecked: int = 0
+    person_authored: int = 0
 
 
 @dataclass(frozen=True)

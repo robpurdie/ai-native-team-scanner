@@ -199,8 +199,9 @@ When this dimension is unknown, Aints still reports the controls and configurati
 ### 1. Human review of agent work
 
 - **Plain name:** Human review of agent work
-- **What Aints observes:** for PRs authored by an agent account, whether a person approved the
-  PR before it was merged. In detail:
+- **What Aints observes:** for agents' PRs, whether a person approved the PR before it was
+  merged. Agents' PRs are those authored by an agent account, and those a listed agent app opened
+  for a person, where someone else could approve them (decision 43). In detail:
   - **Whose approval counts:** a person's, never an agent's, a bot's or a deleted account's. It
     counts only if it still stood at the merge: a person who later asked for changes before the
     merge has withdrawn their approval, unless they approved again. A comment doesn't withdraw
@@ -213,6 +214,12 @@ When this dimension is unknown, Aints still reports the controls and configurati
     It's decided as signal 10 decides it: by the commit GitHub records the approval was made on,
     and only when GitHub doesn't record it, by the approval's time and the last change. When
     neither is known, the report says Aints can't tell.
+  - **PRs an agent app opened for a person:** the person who asked can't approve them, so they
+    count only where someone else could. With a roster, someone else is listed on the author's
+    team. Without one, someone other than the author approved a merged PR in the window, and
+    GitHub marks them as the repository's owner, a member of its organization or a collaborator:
+    anyone can leave an approving review on a public repository. The report says which basis it
+    used, and gives agent-account PRs and app PRs as separate counts.
 - **Hypothesis:** agent output that a person approves before it's merged is being governed;
   agent output merged without a person's approval is not.
 - **Why we think it's worth testing:** *Reasoning.* Agents can't be accountable for what they ship;
@@ -225,20 +232,26 @@ When this dimension is unknown, Aints still reports the controls and configurati
 - **When it meets Sharing:** Agent work is read and approved by a person before it's merged.
 - **What would prove it wrong, when it looks healthy:** Approvals recorded without anyone
   reading the change, given to unblock a merge.
-- **Starting threshold:** Practicing **50%** / Sharing **90%** of agent-account PRs approved by a
+- **Starting threshold:** Practicing **50%** / Sharing **90%** of agents' PRs approved by a
   person.
   - When agents work under a person's account (their involvement declared only by trailers or
     tool names), GitHub can't tell the agent's work from the person's approval. Those PRs are
     reported as **unknown, not low**. A person working with agents is a legitimate team
     (decision 18), and isn't marked down for it.
-  - With fewer than 5 agent-account PRs in the window, or reviews that can't be read on any of
-    them, this signal is unknown. It counts PRs from agent accounts, not every agent-involved PR,
-    so it can be unknown while signal 2 is assessed. The dimension rests on its other signals, is
+  - PRs an agent app opened for a person, where no one else could approve them, don't count
+    either. The report says so, and a person working alone with agents stays **unknown, not
+    low**.
+  - With fewer than 5 agents' PRs in the window, agent-account and app PRs together, or reviews
+    that can't be read on any of them, this signal is unknown. It counts agents' PRs, not every
+    agent-involved PR, so it can be unknown while signal 2 is assessed. When Aints can't check
+    which app opened some PRs, it counts the ones it could identify and says how many it couldn't
+    check; that never makes the signal unknown by itself. The dimension rests on its other signals, is
     marked provisional, and the gap is raised in conversation.
   - Approvals by a second person on PRs opened under a person's account are reported as an
     observation, but don't count toward the threshold: the author may have checked the agent's
     work themselves, and GitHub can't show that.
-- **Can read access see it?** *Yes* for PRs from agent accounts. *No* for agent work under a
+- **Can read access see it?** *Yes* for PRs from agent accounts, and for PRs an agent app opened
+  when GitHub's list of issues and pull requests can be read. *No* for other agent work under a
   person's account: reported as unknown.
 
 ### 2. Verification of agent work

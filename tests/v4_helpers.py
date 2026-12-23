@@ -94,9 +94,11 @@ def review(
     is_bot: bool = False,
     submitted_at=MERGED_AT,
     commit_id: str | None = None,
+    author_association: str = "",
 ) -> Review:
     """One review on a PR, submitted before the merge unless it's pending. Without commit_id,
-    which commit it was made on isn't known.
+    which commit it was made on isn't known. author_association is GitHub's word for the
+    reviewer's access, such as COLLABORATOR or NONE; "" when it isn't known.
     """
     return Review(
         reviewer=login,
@@ -104,6 +106,7 @@ def review(
         state=state,
         submitted_at=submitted_at,
         commit_id=commit_id,
+        author_association=author_association,
     )
 
 
@@ -181,6 +184,7 @@ def _review_list(value) -> Mock:
         item.state = entry["state"]
         item.submitted_at = _when(entry.get("submitted_at"))
         item.commit_id = entry.get("commit_id")
+        item.author_association = entry.get("author_association")
         items.append(item)
     return Mock(return_value=items)
 

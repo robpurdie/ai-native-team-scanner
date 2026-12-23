@@ -432,12 +432,15 @@ class TestReport:
         assert "couldn't check whether an agent app" not in render(run(prs(10)))
 
     def test_signal_1s_observation_names_the_app_as_a_way_of_declaring(self):
+        """Now checks that app-opened PRs have left signal 1's "People also opened" sentence."""
         pulls = (
             prs(5, author="Copilot", is_bot=True, reviews=())
             + prs(3, start=10, opened_by_app="copilot-swe-agent", reviews=())
             + prs(2, start=20)
         )
+        text = render(run(pulls))
+        assert "People also opened" not in text
         assert (
-            "People also opened 3 pull requests that declare an agent's help, through a co-author "
-            "credit, a tool name or an agent app that opened them for their author."
-        ) in render(run(pulls))
+            "An agent app also opened 3 pull requests for the person who asked for the work, but "
+            "they can't count here"
+        ) in text
