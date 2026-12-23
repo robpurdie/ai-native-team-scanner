@@ -175,8 +175,9 @@ HUMAN_REVIEW = LevelThreshold(
     ),
 )
 
-# Signal 1 needs this many merged PRs from agent accounts in the window; fewer, and it's unknown.
-# It counts PRs from agent accounts, not every agent-involved PR (SIGNALS.md, signal 1).
+# Signal 1 needs this many agents' merged PRs in the window; fewer, and it's unknown. Agents' PRs
+# are those from agent accounts, and those a listed agent app opened for a person where someone
+# else could approve them (decision 43), not every agent-involved PR (SIGNALS.md, signal 1).
 MIN_AGENT_ACCOUNT_PRS = 5
 
 # Signal 1's question when it's unknown: there are no PRs to show (SIGNALS.md, signal 1).

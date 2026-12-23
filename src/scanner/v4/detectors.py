@@ -411,6 +411,34 @@ def changed_after_approval(pr: PullRequest, lists: AccountLists) -> bool | None:
     return bool(approval.submitted_at < changed)
 
 
+def opened_by_agent_app(pr: PullRequest, lists: AccountLists) -> bool:
+    """Whether a listed agent app opened this PR for a person (decision 43)."""
+    app = pr.opened_by_app
+    return bool(app) and app is not None and app.lower() in lists.agent_apps
+
+
+# The access GitHub marks a reviewer with that shows they could approve: the repository's owner, a
+# member of its organization, or a collaborator. Anyone can leave an approving review on a public
+# repository, so CONTRIBUTOR, NONE and the like don't show it (decision 43).
+APPROVING_ACCESS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
+
+
+def approvers_with_access(pulls: Iterable, lists: AccountLists) -> frozenset:
+    """The people, in lower case, who approved any of these merged PRs before its merge and whom
+    GitHub marks with APPROVING_ACCESS. Bots' PRs count too: an approval anywhere shows the person
+    can review.
+    """
+    return frozenset(
+        r.reviewer.lower()
+        for pr in pulls
+        for r in pr.reviews
+        if r.state == APPROVED_REVIEW
+        and r.author_association in APPROVING_ACCESS
+        and _before_merge(pr, r.submitted_at)
+        and _is_person(r.reviewer, r.reviewer_is_bot, lists)
+    )
+
+
 def approved_by_other_person(pr: PullRequest, lists: AccountLists) -> bool | None:
     """Whether a person other than the PR's author had a standing approval at the merge. None
     (unknown) when the reviews couldn't be read.

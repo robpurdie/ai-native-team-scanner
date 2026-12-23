@@ -4,7 +4,8 @@ Comprehension is never given a level here: it's set only in conversation (decisi
 Thresholds come from thresholds.py only.
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from functools import partial
 
 from scanner.models import ObservationWindow
 from scanner.v4.areas import ROOT_AREA, area_of
@@ -18,6 +19,7 @@ from scanner.v4.config import (
 from scanner.v4.detectors import (
     agent_involvement,
     approved_by_other_person,
+    approvers_with_access,
     arrives_with_tests,
     changed_after_approval,
     changes_agent_config,
@@ -28,6 +30,7 @@ from scanner.v4.detectors import (
     ci_ran,
     classify_account,
     is_deleted_account,
+    opened_by_agent_app,
     pr_people,
 )
 from scanner.v4.detectors import required_checks as read_required_checks
@@ -55,7 +58,6 @@ from scanner.v4.models import (
     BranchActivitySource,
     CodeownersSource,
     Finding,
-    Involvement,
     Level,
     LevelThreshold,
     PullRequest,
@@ -217,6 +219,21 @@ def _teams(counted: list, attribution: Attribution | None) -> tuple:
     if attribution is not None:
         return TeamSource.ROSTER, attribution.teams
     return TeamSource.WHOLE_REPOSITORY, {WHOLE_REPOSITORY: counted}
+
+
+def _could_approve(roster: Roster | None, approvers: frozenset) -> Callable:
+    """could_approve(team, author): whether someone other than the author could approve the PRs
+    an agent app opened for them (decision 43). With a roster, someone else is listed on the team.
+    Without one, someone else approved a merged PR in the window with access to the repository.
+    """
+
+    def could_approve(team: str, author: str) -> bool:
+        login = author.lower()
+        if roster is not None:
+            return any(member != login for member in roster.members.get(team, ()))
+        return bool(approvers - {login})
+
+    return could_approve
 
 
 def _owners_and_area(path: str, rules: list) -> tuple:
@@ -434,6 +451,7 @@ def assess(
     changes = changes_through_prs(branch_activity or BranchActivitySource(), pulls, lists, window)
     changes_signal = _changes_signal(changes)
 
+    could_approve = _could_approve(roster, approvers_with_access(pulls, lists))
     for group in groups:
         group.enough_data = group.pr_count >= MIN_MERGED_PRS.value
         group.delegation_unknown = group.agent_involved_count < MIN_AGENT_INVOLVED_PRS.value
@@ -443,7 +461,13 @@ def assess(
             for pr in group_prs[group.name]
         ]
         group.review_depth = _review_depth(readings)
-        group.agent_review = _agent_review(group_prs[group.name], kinds, lists)
+        group.agent_review = _agent_review(
+            group_prs[group.name],
+            kinds,
+            lists,
+            partial(could_approve, group.name),
+            "roster" if roster is not None else "approvals",
+        )
         group.signals = _signals(
             group_prs[group.name],
             group_agent_prs.get(group.name, []),
@@ -734,56 +758,82 @@ def _review_depth_signal(readings: list) -> SignalResult:
     return question_signal("10", len(depth.quick), depth.reviewed, REVIEW_DEPTH, raises_above=True)
 
 
-def _agent_review(pulls: list, kinds: dict, lists: AccountLists) -> AgentReview:
-    """Signal 1's readings for one team: its PRs from agent accounts, whose approval by a person
-    stood at the merge, and which changed after it. Agent work under a person's own account is
-    read only for the observation: a second person's approval on it never counts.
+def _agent_review(
+    pulls: list, kinds: dict, lists: AccountLists, could_approve: Callable, basis: str
+) -> AgentReview:
+    """Signal 1's readings for one team: its PRs from agent accounts, and those a listed agent app
+    opened for a person where could_approve(author) says someone else could approve them; whose
+    approval by a person stood at the merge, and which changed after it. basis says how
+    could_approve decides: "roster" or "approvals" (decision 43). Other agent work under a person's
+    own account is read only for the observation: a second person's approval on it never counts.
     """
     agent = [pr for pr in pulls if kinds[pr.author] is AccountKind.AGENT]
-    readable = [pr for pr in agent if not pr.reviews_unread]
+    authored = [pr for pr in pulls if kinds[pr.author] is AccountKind.PERSON]
+    by_app = [pr for pr in authored if opened_by_agent_app(pr, lists)]
+    app_numbers = {pr.number for pr in by_app if could_approve(pr.author)}
+    counted_numbers = app_numbers | {pr.number for pr in agent}
+    counted = [pr for pr in pulls if pr.number in counted_numbers]
+    readable = [pr for pr in counted if not pr.reviews_unread]
     approved = [pr for pr in readable if standing_human_approvals(pr, lists)]
+    approved_numbers = {pr.number for pr in approved}
     changed = {pr.number: changed_after_approval(pr, lists) for pr in approved}
+    app_opened = {pr.number for pr in by_app}
     person = [
         pr
-        for pr in pulls
-        if kinds[pr.author] is AccountKind.PERSON
-        and agent_involvement(pr, kinds[pr.author], lists.agent_apps)
+        for pr in authored
+        if pr.number not in app_opened and agent_involvement(pr, kinds[pr.author], lists.agent_apps)
     ]
     others = [approved_by_other_person(pr, lists) for pr in person]
     return AgentReview(
         agent_prs=tuple(pr.number for pr in agent),
         approved=tuple(pr.number for pr in approved),
-        not_approved=tuple(pr.number for pr in readable if pr not in approved),
+        not_approved=tuple(pr.number for pr in readable if pr.number not in approved_numbers),
         changed_after=tuple(n for n, was in changed.items() if was is True),
         cant_tell=tuple(n for n, was in changed.items() if was is None),
-        unread=tuple(pr.number for pr in agent if pr.reviews_unread),
+        unread=tuple(pr.number for pr in counted if pr.reviews_unread),
         person_prs=tuple(pr.number for pr in person),
         second_person=sum(1 for found in others if found is True),
         person_unread=sum(1 for found in others if found is None),
-        opened_by_agent_app=sum(
-            1
-            for pr in person
-            if Involvement.AGENT_APP in agent_involvement(pr, kinds[pr.author], lists.agent_apps)
-        ),
+        app_prs=tuple(pr.number for pr in by_app if pr.number in app_numbers),
+        alone_prs=tuple(pr.number for pr in by_app if pr.number not in app_numbers),
+        basis=basis,
+        apps_unchecked=sum(1 for pr in authored if pr.opened_by_app is None),
+        person_authored=len(authored),
     )
 
 
+def from_agent_accounts(count: int) -> str:
+    """ "1 from an agent account", "2 from agent accounts"."""
+    return f"{with_commas(count)} from {'an agent account' if count == 1 else 'agent accounts'}"
+
+
 def _human_review_signal(reading: AgentReview) -> SignalResult:
-    """Signal 1, on PRs from agent accounts only. Below the minimum of such PRs, or if reviews
-    couldn't be read on any of them, the signal is unknown: never 0%.
+    """Signal 1, on PRs from agent accounts and those a listed agent app opened for a person that
+    someone else could approve. Below the minimum of such PRs, or if reviews couldn't be read on
+    any of them, the signal is unknown: never 0%. A PR whose app couldn't be checked never makes
+    it unknown by itself (decision 43).
     """
-    count = len(reading.agent_prs)
+    apps = len(reading.app_prs)
+    count = len(reading.agent_prs) + apps
     if count < MIN_AGENT_ACCOUNT_PRS:
+        if not apps:
+            return unknown_signal(
+                "1",
+                f"{with_commas(count)} PRs from agent accounts, fewer than the "
+                f"{MIN_AGENT_ACCOUNT_PRS} needed",
+            )
         return unknown_signal(
             "1",
-            f"{with_commas(count)} PRs from agent accounts, fewer than the "
-            f"{MIN_AGENT_ACCOUNT_PRS} needed",
+            f"{with_commas(count)} PRs from agents, fewer than the {MIN_AGENT_ACCOUNT_PRS} "
+            f"needed: {from_agent_accounts(len(reading.agent_prs))} and {with_commas(apps)} "
+            "opened by an agent app for a person",
         )
     if reading.unread:
+        kind = "PRs from agents" if apps else "PRs from agent accounts"
         return unknown_signal(
             "1",
             f"couldn't read reviews on {with_commas(len(reading.unread))} of "
-            f"{with_commas(count)} PRs from agent accounts",
+            f"{with_commas(count)} {kind}",
         )
     return rate_signal("1", len(reading.approved), count, HUMAN_REVIEW, reading.not_approved)
 
@@ -1128,10 +1178,20 @@ def _human_review_findings(group: TeamGroup) -> list:
     signal = next(s for s in group.signals if s.key == "1")
     reading = group.agent_review or AgentReview()
     if signal.status is SignalStatus.ASSESSED:
-        observation = (
-            f"A person approved {with_commas(signal.met)} of {with_commas(signal.total)} PRs from "
-            f"agent accounts before the merge ({signal.met / signal.total:.0%}). The starting "
-            f"values are {HUMAN_REVIEW.practicing:.0%} for Practicing and "
+        share = f"{with_commas(signal.met)} of {with_commas(signal.total)}"
+        percent = f"{signal.met / signal.total:.0%}"
+        if reading.app_prs:
+            observation = (
+                f"A person approved {share} PRs from agents before the merge ({percent}): "
+                f"{from_agent_accounts(len(reading.agent_prs))} and "
+                f"{with_commas(len(reading.app_prs))} opened by an agent app for a person."
+            )
+        else:
+            observation = (
+                f"A person approved {share} PRs from agent accounts before the merge ({percent})."
+            )
+        observation += (
+            f" The starting values are {HUMAN_REVIEW.practicing:.0%} for Practicing and "
             f"{HUMAN_REVIEW.sharing:.0%} for Sharing."
         )
         if signal.without:
@@ -1165,7 +1225,40 @@ def _human_review_findings(group: TeamGroup) -> list:
             )
             + "."
         )
+    observation += _agent_app_notes(reading)
     return [_finding(title, observation, HUMAN_REVIEW, question)]
+
+
+def _agent_app_notes(reading: AgentReview) -> str:
+    """Signal 1's finding: on what basis the agent app's PRs count or don't, and how many PRs
+    couldn't be checked for an app (decision 43).
+    """
+    roster = reading.basis == "roster"
+    notes = ""
+    if reading.app_prs:
+        notes += " Someone else could approve the app's PRs: " + (
+            "the roster lists others on this team."
+            if roster
+            else "someone other than their author, with access to the repository, approved a PR "
+            "in the window."
+        )
+    if reading.alone_prs:
+        notes += (
+            " PRs an agent app opened for a person, not counted because no one else could "
+            "approve them ("
+            + (
+                "the roster lists no one else on this team"
+                if roster
+                else "no one else with access to the repository approved a PR in the window"
+            )
+            + f"): {with_commas(len(reading.alone_prs))}."
+        )
+    if reading.apps_unchecked:
+        notes += (
+            " PRs people authored that couldn't be checked for an agent app: "
+            f"{with_commas(reading.apps_unchecked)} of {with_commas(reading.person_authored)}."
+        )
+    return notes
 
 
 def _verification_findings(group: TeamGroup) -> list:

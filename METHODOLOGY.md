@@ -166,7 +166,7 @@ what would prove it wrong.
 
 | Dimension | Signal | Practicing needs | Sharing needs |
 |---|---|---|---|
-| AI Delegation & Governance | 1. Human review of agent work | At least 50% of PRs from agent accounts approved by a person | At least 90% |
+| AI Delegation & Governance | 1. Human review of agent work | At least 50% of agents' PRs (from agent accounts, or opened by an agent app where someone else could approve them) approved by a person | At least 90% |
 | | 2. Verification of agent work | At least 70% of agent-involved PRs merged with checks run and passing | At least 95% |
 | | 3. Controls that stop agents weakening checks | At least one control in place | Changing tests or CI configuration needs a person's approval, enforced by tooling; and no PR in the window weakened tests without a person approving it |
 | | 4. Agent configuration maintained | Changed at least once in the window | Changed in the window, with at least two people writing or approving the changes |
