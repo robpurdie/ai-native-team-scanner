@@ -77,11 +77,17 @@ def pr_people(pr: PullRequest, lists: AccountLists, states: Iterable[str] | None
     return frozenset(people), not pr.reviews_unread
 
 
-def agent_involvement(pr: PullRequest, author_kind: AccountKind) -> frozenset:
-    """The declared reasons this PR is agent-involved; empty if none."""
+def agent_involvement(
+    pr: PullRequest, author_kind: AccountKind, agent_apps: frozenset = frozenset()
+) -> frozenset:
+    """The declared reasons this PR is agent-involved; empty if none. agent_apps are the slugs of
+    the apps that are agents: only those count, never any app (decision 43).
+    """
     reasons = set()
     if author_kind is AccountKind.AGENT:
         reasons.add(Involvement.AGENT_AUTHOR)
+    if pr.opened_by_app and pr.opened_by_app.lower() in agent_apps:
+        reasons.add(Involvement.AGENT_APP)
     for message in pr.commit_messages:
         if CoAuthorDetector.detect_ai_coauthor(message)[0]:
             reasons.add(Involvement.CO_AUTHOR_TRAILER)

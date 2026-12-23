@@ -19,6 +19,7 @@ from scanner.v4.assessment import (
     area_label,
     area_people,
     path_list,
+    unchecked_prs,
 )
 from scanner.v4.config import CONFIG_PATTERNS, DOCS_PATTERNS
 from scanner.v4.conversation import delegation_unknown, sort_signals, where_to_start
@@ -146,6 +147,10 @@ AUTOMATION_HEADING = (
 
 # How each way of declaring AI involvement reads, for one PR and for several.
 _REASONS = {
+    "agent_app": (
+        "pull request was opened by an agent app for a person",
+        "pull requests were opened by an agent app for a person",
+    ),
     "agent_author": (
         "pull request came from an agent account",
         "pull requests came from an agent account",
@@ -462,8 +467,13 @@ def _second_person(reading: AgentReview) -> str:
     counts = {1: "It doesn't count", 2: "Neither of the 2 counts"}.get(
         count, f"None of the {with_commas(count)} count"
     )
+    ways = "a co-author credit or a tool name"
+    if reading.opened_by_agent_app:
+        ways = "a co-author credit, a tool name or an agent app that opened " + (
+            "it for its author" if one else "them for their author"
+        )
     return (
-        f"{opened}, through a co-author credit or a tool name. {approvals} {counts} for or against "
+        f"{opened}, through {ways}. {approvals} {counts} for or against "
         "the team here: the author may have checked the agent's work themselves, and GitHub "
         "can't show that."
     )
@@ -1445,9 +1455,28 @@ def _who_was_counted(report: _Report) -> list:
     built_in = lists.agent_accounts - lists.configured_agent_accounts
     if built_in:
         agents.append(f"{_and_names(built_in)} (built in)")
+    apps = []
+    if lists.configured_agent_apps:
+        apps.append(f"{_and_names(lists.configured_agent_apps)} (from the configuration)")
+    built_in_apps = lists.agent_apps - lists.configured_agent_apps
+    if built_in_apps:
+        apps.append(f"{_and_names(built_in_apps)} (built in)")
+    apps_line = f"- Agent apps: {'; '.join(apps) or 'none'}"
+    if result.apps_unchecked:
+        single = result.apps_unchecked == 1
+        apps_line += (
+            ". Aints couldn't check whether an agent app opened "
+            f"{unchecked_prs(result.apps_unchecked, result.person_pr_count)}, so "
+            + (
+                "if it did, it isn't counted here."
+                if single
+                else "any it did open aren't counted here."
+            )
+        )
     body = [
         f"- People: {_names(result.people)} (authors and reviewers of merged pull requests)",
         f"- Agent accounts: {'; '.join(agents) or 'none'}",
+        apps_line,
         f"- Other bots: {_names(result.bots)}",
         f"- Other machine accounts from the configuration: {_names(lists.machine_accounts)}",
     ]

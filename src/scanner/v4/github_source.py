@@ -1,5 +1,6 @@
 """The only v4 module that talks to GitHub: turns API objects into v4 model objects."""
 
+from dataclasses import replace
 from datetime import datetime
 from typing import Any
 from urllib.parse import parse_qs, quote, urlparse
@@ -45,6 +46,9 @@ ACTIVITY_PAGE = 100
 
 # What GitHub returns for a commit it can't show: not allowed, not found, or no longer there.
 NO_COMMIT = CANT_READ + (422,)
+
+# What GitHub returns when its issues list can't be read: not allowed, not found, or gone.
+NO_ISSUES = CANT_READ + (410,)
 
 # Where GitHub looks for CODEOWNERS, in the order it looks.
 CODEOWNERS_PATHS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
@@ -97,6 +101,36 @@ def fetch_merged_prs(repo: Any, window: ObservationWindow) -> list:
             )
         )
     return pulls
+
+
+def fetch_opening_apps(repo: Any, window: ObservationWindow) -> dict | None:
+    """The app that opened each closed issue and PR updated since the window began, by number: its
+    slug, or "" when no app did. None when GitHub's issues list can't be read. Only the issues list
+    carries performed_via_github_app, at one call per page, not the pull request list (decision 43).
+    It lists PRs even where issues are switched off.
+    """
+    apps = {}
+    try:
+        for issue in repo.get_issues(
+            state="closed", sort="updated", direction="desc", since=window.start_date
+        ):
+            if issue.updated_at < window.start_date:
+                break  # sorted by last update: nothing older can have merged in the window
+            app = issue.performed_via_github_app
+            apps[issue.number] = (app.slug or "") if app is not None else ""
+    except GithubException as error:
+        if error.status not in NO_ISSUES:
+            raise
+        return None
+    return apps
+
+
+def with_opening_apps(pulls: list, apps: dict | None) -> list:
+    """Each PR with the app that opened it: its slug, "" for none, or None when it couldn't be
+    checked, because the list couldn't be read or didn't hold the PR. Never left as it was built.
+    """
+    found = apps or {}
+    return [replace(pull, opened_by_app=found.get(pull.number)) for pull in pulls]
 
 
 def _head(repo: Any, pull: Any, commits: list) -> Any:

@@ -128,9 +128,82 @@ without naming its confounds.
 **Rejected:** Agent-authored PRs and issues assigned to agents as the main signal. AI commit rate as the main signal (v3; saturates as adoption rises).
 
 ### 8. What counts as declared AI involvement
+*Extended by decision 43: a pull request a listed agent app opened for a person is also declared
+involvement.*
+
 **Decision:** Declared AI involvement is agent-authored PRs, issues assigned to agents, co-author trailers, and AI tool names in commit subjects. It shows Aints where to look; it doesn't score the delegation dimension by itself.
 **Why:** Each is a declaration by the team or its tooling. A tool name in a commit subject is a person's deliberate attribution, weaker than a trailer the tool writes itself, but still declared rather than guessed.
 **Rejected:** Inferring AI use from writing style, such as verbose commit messages, bullet points or large diffs.
+
+### 43. Pull requests an agent app opened for a person
+*Extends decisions 8 and 39, and signal 1. Settled with the owner on December 21 and 23, 2026 (#36,
+#107).*
+
+**Decision:**
+- **Declared involvement:** a pull request that a listed agent app opened for a person is
+  agent-involved, wherever it appears, read from GitHub's `performed_via_github_app`. It's GitHub
+  declaring that the agent opened it.
+- **Only listed agent apps count, never any GitHub App.** Aints recognizes five by the slug GitHub
+  gives them: `copilot-swe-agent`, `chatgpt-codex-connector`, `cursor`, `claude` and
+  `devin-ai-integration`. An organization adds others as `agent_apps`. The report names apps by
+  slug, not by product, because one app can serve several products.
+- **The person stays a person:** the PR's author is the person the app opened it for, who counts as
+  a person, and the PR counts toward the author's team, like any PR a person wrote (decision 39).
+- **Signal 1 counts them as agent PRs,** together with PRs from agent accounts, toward its minimum
+  of 5 and its share. The report gives the two kinds as counts.
+- **Only where someone else could approve them.** The person who asked can't approve these PRs:
+  GitHub says so for Copilot, and we assume it for the other apps (see Why). So they count for signal 1 only when someone other than the author could: with a
+  roster, someone else is listed on the author's team; without one, someone other than the author
+  approved a merged pull request in the window (any, bot PRs included), and GitHub marks them as
+  the repository's owner, a member of its organization or a collaborator. Otherwise they don't
+  count, and the finding says why: a person working alone with agents stays unknown on signal 1,
+  never low (decision 18). The finding says which basis it used.
+- **When which app opened a PR can't be checked,** because GitHub's list can't be read or doesn't
+  hold the PR, Aints counts what it could identify and says how many PRs it couldn't check. That
+  never makes signal 1 unknown by itself, so no team loses a reading it would otherwise have.
+
+**Why:** in our observation, GET requests on public repositories:
+- Since late October 2026, most Copilot coding agent PRs are authored by the person who asked, so
+  only PRs from agent accounts reached signal 1, and it read unknown for most teams using Copilot
+  ([#36](https://github.com/robpurdie/ai-native-team-scanner/issues/36#issuecomment-7913528564)).
+- GitHub marks these PRs with `performed_via_github_app` on its issues list, not on its pull
+  request list (December 21 and 23, 2026). `Azure/awesome-azd#1160` is one: its only commit is the
+  person's, with no trailer or tool name, so before this decision Aints didn't count it at all.
+- Other agents' apps mark PRs the same way (December 23, 2026, merged PRs created December 15 to
+  20, 100 sampled for each branch prefix): `copilot/` 72, `codex/` 46, `cursor/` 95, `claude/` 83
+  and `devin/` 31. None of 8 hand-checked Codex PRs had a trailer or a commit by a bot account, so
+  Codex's work was invisible to Aints.
+- Other apps set the field too. Of 1,200 merged PRs created December 19, 459 had an app, including
+  `graphite-app` (stacked pull requests), `github-codespaces` and `claude-github-mcp-connector` (a
+  chat connector). Counting any app would count tools as agents.
+- GitHub says the developer who asked Copilot for the work can't approve its PR
+  ([GitHub's documentation](https://docs.github.com/en/copilot/concepts/agents/coding-agent/risks-and-mitigations),
+  a vendor source). For the other apps we assume the same, since the person is the PR's author: we
+  found no GitHub documentation saying an author can't approve their own PR, but in the 100 merged
+  PRs with an approval below, none was approved by its own author.
+- On a public repository anyone can leave an approving review. Of 71 approvals by people on 100
+  merged PRs created December 19, 42 came from accounts GitHub marks as `CONTRIBUTOR` or `NONE`. So
+  an approval shows that someone else could approve only when GitHub marks its author as an owner,
+  member or collaborator.
+- The issues list costs one call per page of closed issues and PRs updated in the window: on
+  `dotnet/runtime`, 6,348 items against about 2,400 merged PRs, each of which the scan already
+  reads with several calls.
+
+**What it costs:** a team with someone else to approve can read lower on signal 1, now that PRs it
+couldn't see before count. An organization whose members keep their membership private can show as
+`CONTRIBUTOR`, so without a roster a real teammate's approval may not count, and the team stays
+unknown. A PR one of these apps opened for a person who did the work themselves would count as
+agent work.
+
+**What would prove it wrong:** conversations that keep finding PRs these apps opened that no agent
+wrote, or teams of one whose app PRs another person did review.
+
+**Rejected:** Counting any GitHub App. Reading the field from each PR's own issue, one call per PR.
+Counting these PRs for a team of one, which would mark a person working with agents down for
+working alone. Taking anyone who wrote a PR as someone who could approve. Taking any approval,
+including one from someone GitHub doesn't mark as having access, as showing that someone could.
+Making signal 1 unknown when the list can't be read, which would take away readings teams have now.
+A separate minimum of 5 for each kind of agent PR.
 
 ### 9. Missing AI signals mean unknown, not low
 **Decision:** Where Aints sees no declared AI involvement, delegation is reported as unknown. The level then rests on engineering practices, is marked provisional, and the gap is raised in conversation.
@@ -432,7 +505,8 @@ code, not who is on a team.*
 **Rejected:** Owner combinations in CODEOWNERS as teams (the v4 preview behavior); grouping people by who works with whom.
 
 ### 39. How a roster attributes pull requests to teams
-*Refines decision 38.*
+*Refines decision 38. Extended by decision 43: a PR an agent app opened for a person counts toward
+the author's team, like any PR a person wrote.*
 
 **Decision:** With a roster, each merged PR counts toward the team of one person: its author, if a person wrote it. For a PR from an agent account, Aints looks for the person in this order, and the first way that names anyone decides, even if they aren't on the roster:
 1. a person credited as co-author in its commits

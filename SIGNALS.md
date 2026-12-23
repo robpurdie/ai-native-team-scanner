@@ -129,12 +129,16 @@ Exploring on it.
   and not agent work. Aints also recognizes a short built-in list of known agent accounts, such as
   GitHub's Copilot coding agent. An agent account missing from both lists is counted as a person,
   so every report lists who it counted as people, by name.
+- **Agent apps:** some agents open a PR for the person who asked, who becomes its author, and GitHub
+  records which app opened it. A PR a listed agent app opened is agent-involved, and its author
+  still counts as a person (decision 43). Aints recognizes five agent apps by their GitHub slug,
+  and the organization can list more. Any other app, such as a release or stacked-PR tool, isn't
+  agent work. When Aints can't check which app opened a PR, the report says how many it couldn't
+  check.
 - **Copilot's PRs, observed December 21, 2026:** in public repositories, most Copilot coding agent
   PRs created since late October 2026 are authored by the person who asked, not by Copilot. On
-  these PRs, the co-author trailer is the only sign of Copilot that Aints currently counts: it
-  makes them agent-involved, and their author counts as a person. A PR Copilot opened whose
-  commits carry no trailer is missed for now
-  ([#107](https://github.com/robpurdie/ai-native-team-scanner/issues/107)). Older PRs keep
+  these PRs, the co-author trailer and the app that opened them (`copilot-swe-agent`) make them
+  agent-involved, and their author counts as a person. Older PRs keep
   Copilot as their author, an agent account. The evidence is in
   [#36](https://github.com/robpurdie/ai-native-team-scanner/issues/36#issuecomment-7913528564).
 
@@ -159,8 +163,9 @@ Exploring on it.
 
 ### Declared AI involvement
 
-- **What Aints observes:** PRs authored by agent accounts, issues assigned to agents, AI co-author
-  trailers, and AI tool names in commit subjects (decision 8). Nothing else counts: Aints never
+- **What Aints observes:** PRs authored by agent accounts, PRs a listed agent app opened for a
+  person, issues assigned to agents, AI co-author trailers, and AI tool names in commit subjects
+  (decisions 8 and 43). Nothing else counts: Aints never
   guesses at AI use from writing style, such as long commit messages, bullet points or large
   changes.
 - **Hypothesis:** where a team declares AI involvement, Aints knows which work to look at when
@@ -695,6 +700,7 @@ Anything here is reported as **unknown**, never as absent (decision 10).
 | What | Why Aints can't see it | Affects |
 |------|------------------------|---------|
 | Agent work done under a person's own account, with no trailer | Nothing in the repository declares it | Declared AI involvement; signal 1 |
+| Which app opened a PR, when GitHub's list of issues and pull requests can't be read or doesn't hold it | The pull request list doesn't say; the report counts how many PRs it couldn't check | Declared AI involvement |
 | Whether a person reviewed agent work done under their own account | GitHub can't tell the agent's work from the person's approval | Signal 1 |
 | Branch protection settings other than its required checks, such as required approvals | Need admin access. Rulesets, and the checks branch protection requires, are visible with read access (observed December 21, 2026, on public repositories) | Signal 3; S3 |
 | Who may merge without the checks a ruleset requires | A ruleset's bypass list isn't shown with read access | Signal 5b |

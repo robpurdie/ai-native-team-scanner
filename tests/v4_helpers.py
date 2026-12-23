@@ -40,11 +40,13 @@ def pr(
     assignees: tuple = (),
     merge_sha: str = "",
     base: str = "main",
+    opened_by_app: str | None = "",
 ) -> PullRequest:
     """Build one merged PR inside the test window. Without CI data, its CI wasn't read; without
     review data, its reviews weren't read. Given reviews (even none), they were read. The same
     goes for line counts (file_lines, as (path, additions, deletions)) and comments. assignees are
-    (login, is_bot) pairs.
+    (login, is_bot) pairs. opened_by_app is the app that opened it for a person: "" for none, None
+    if it couldn't be checked.
     """
     ci = {}
     if file_lines is not None:
@@ -81,6 +83,7 @@ def pr(
         assignees=tuple(assignees),
         merge_sha=merge_sha,
         base=base,
+        opened_by_app=opened_by_app,
         **ci,
     )
 
@@ -296,13 +299,35 @@ def _serve_required_checks(repo: Mock, recorded: dict) -> None:
         repo.get_branch.return_value.raw_data = settings.get("branch", {})
 
 
+def mock_issue(number: int, updated_at, app: str | None = None) -> Mock:
+    """A Mock shaped like PyGithub's Issue in GitHub's issues list: a PR, or an issue, with the
+    slug of the app that opened it, if one did (performed_via_github_app).
+    """
+    issue = Mock()
+    issue.number = number
+    issue.updated_at = updated_at
+    issue.performed_via_github_app = None if app is None else Mock(slug=app)
+    return issue
+
+
 def mock_repo(
     recorded: dict,
     codeowners_error: Exception | None = None,
     tree_error: Exception | None = None,
+    issues_error: Exception | None = None,
 ) -> Mock:
-    """A Mock shaped like PyGithub's Repository, serving recorded-shape data."""
+    """A Mock shaped like PyGithub's Repository, serving recorded-shape data. Its issues list
+    serves each recorded PR, with the app in its "performed_via_github_app", if any; or
+    `issues_error`, if given.
+    """
     repo = Mock()
+    if issues_error is not None:
+        repo.get_issues.side_effect = issues_error
+    else:
+        repo.get_issues.return_value = [
+            mock_issue(p["number"], _when(p["updated_at"]), p.get("performed_via_github_app"))
+            for p in recorded["pulls"]
+        ]
     repo.full_name = recorded["repository"]
     repo.id = 1
     repo.url = f"https://api.github.com/repos/{recorded['repository']}"

@@ -65,7 +65,7 @@ The full assessment, practice by practice, is in [SELF_ASSESSMENT.md](SELF_ASSES
 | From (v3) | To (v4) | Status |
 |-----------|---------|--------|
 | "AI Adoption": how much a team uses AI | "AI Delegation & Governance": how a team delegates to agents and governs their output | Designed |
-| AI commit rate as the main AI signal | Governance of agent work (review, verification, maintained configuration) as the main signal; declared AI involvement (agent-authored PRs, issues assigned to agents, co-author trailers) shows where to look | Designed |
+| AI commit rate as the main AI signal | Governance of agent work (review, verification, maintained configuration) as the main signal; declared AI involvement (agent-authored PRs, PRs an agent app opened for a person, issues assigned to agents, co-author trailers) shows where to look | Designed |
 | *(new)* | Missing AI signals reported as unknown, not low | Built |
 | Conventional commits as evidence of human review | Dropped as evidence of review; replaced by review depth relative to PR size (signal 10, a Comprehension question) | Built |
 | Test file ratio | New or changed behavior arrives with tests that cover it, and CI test gates; weakened tests are warning signs | Designed |
@@ -132,7 +132,7 @@ python3 -m scanner.v4 owner/repo --config aints.toml --report results/v4-next.md
 
 With `--report`, the scan also writes a pre-filled conversation record for each team, and `--record` shows the next scan what each conversation recorded ([how records work](METHODOLOGY.md#closing-the-loop-the-conversation-record)).
 
-`aints.toml` lists the accounts that aren't people: `agent_accounts` (agents work under them, so their PRs count as agent-involved) and `machine_accounts` (other automation). It can also add `test_patterns`: gitignore-style patterns for test files the built-in ones miss, which signal 6 uses; and `agent_config_patterns`: paths of agent instructions and settings the built-in ones miss, which signal 4 uses. The report lists every pattern it looked for. The configuration can also hold [a team roster](METHODOLOGY.md#the-team-roster), which the preview checks but doesn't use yet. This repository's own [aints.toml](aints.toml) lists its agent account.
+`aints.toml` lists the accounts that aren't people: `agent_accounts` (agents work under them, so their PRs count as agent-involved) and `machine_accounts` (other automation). `agent_apps` adds GitHub Apps that are agents to the five Aints recognizes, such as `copilot-swe-agent`: a pull request one of them opened for a person counts as agent-involved ([decision 43](DECISIONS.md#43-pull-requests-an-agent-app-opened-for-a-person)). It can also add `test_patterns`: gitignore-style patterns for test files the built-in ones miss, which signal 6 uses; and `agent_config_patterns`: paths of agent instructions and settings the built-in ones miss, which signal 4 uses. The report lists every pattern it looked for. The configuration can also hold [a team roster](METHODOLOGY.md#the-team-roster), which the preview checks but doesn't use yet. This repository's own [aints.toml](aints.toml) lists its agent account.
 
 ## Contributing
 

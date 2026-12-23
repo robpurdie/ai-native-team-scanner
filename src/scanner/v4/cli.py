@@ -32,7 +32,9 @@ from scanner.v4.github_source import (
     fetch_codeowners,
     fetch_commit_subjects,
     fetch_merged_prs,
+    fetch_opening_apps,
     fetch_required_checks,
+    with_opening_apps,
 )
 from scanner.v4.record import build_records, can_overwrite, records_folder
 from scanner.v4.record_read import RecordError, read_records
@@ -115,7 +117,7 @@ def main(
     window = ObservationWindow(start_date=end - timedelta(days=WINDOW_DAYS), end_date=end)
     try:
         repo = client_factory(token).get_repo(args.repo)
-        pulls = fetch_merged_prs(repo, window)
+        pulls = with_opening_apps(fetch_merged_prs(repo, window), fetch_opening_apps(repo, window))
         source = fetch_codeowners(repo)
         agent_config = fetch_agent_config(repo, config_patterns)
         required_checks = fetch_required_checks(repo)
