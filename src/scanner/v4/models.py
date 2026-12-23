@@ -25,6 +25,7 @@ class Involvement(Enum):
     """The declared ways a PR shows AI involvement (DECISIONS.md, decision 8)."""
 
     AGENT_AUTHOR = "agent_author"
+    AGENT_APP = "agent_app"  # a listed agent app opened it for a person (decision 43)
     CO_AUTHOR_TRAILER = "co_author_trailer"
     TOOL_IN_SUBJECT = "tool_in_subject"
 
@@ -66,11 +67,15 @@ class AccountLists:
     agent_accounts: accounts AI agents work under; their PRs are agent-involved.
     machine_accounts: other automation; not people, and not agent work.
     configured_agent_accounts: the agent accounts that came from config, not built in.
+    agent_apps: the slugs of GitHub Apps that are agents: a PR one of them opened for a person is
+        agent-involved (decision 43). configured_agent_apps: those that came from config.
     """
 
     agent_accounts: frozenset
     machine_accounts: frozenset
     configured_agent_accounts: frozenset = frozenset()
+    agent_apps: frozenset = frozenset()
+    configured_agent_apps: frozenset = frozenset()
 
 
 @dataclass(frozen=True)
@@ -160,6 +165,9 @@ class PullRequest:
     assignees: (login, is_bot) for each account assigned to the PR.
     merge_sha: the commit GitHub recorded for the PR's merge, for signal 5c; "" if it isn't known.
     base: the branch the PR was merged into; "" if it isn't known.
+    opened_by_app: the slug of the GitHub App that opened the PR for a person; "" when none did;
+    None when it couldn't be checked. A PR built without it had no app: only the command reads it,
+    and it always sets one of the three (decision 43).
     """
 
     number: int
@@ -184,6 +192,7 @@ class PullRequest:
     assignees: tuple = ()
     merge_sha: str = ""
     base: str = ""
+    opened_by_app: str | None = ""
 
 
 @dataclass(frozen=True)
@@ -349,7 +358,8 @@ class AgentReview:
     agent-account PRs whose reviews couldn't be read.
     person_prs: agent-involved PRs that people opened, which never count. second_person: how many
     of them someone other than the author approved; person_unread: on how many the reviews
-    couldn't be read.
+    couldn't be read. opened_by_agent_app: how many of person_prs an agent app opened for their
+    author.
     """
 
     agent_prs: tuple = ()
@@ -361,6 +371,7 @@ class AgentReview:
     person_prs: tuple = ()
     second_person: int = 0
     person_unread: int = 0
+    opened_by_agent_app: int = 0
 
 
 @dataclass(frozen=True)
@@ -703,6 +714,8 @@ class SkeletonAssessment:
     quiet_teams: tuple = ()  # the roster's teams with no merged PRs here, in its order
     required_checks: RequiredChecksReading | None = None  # signal 5b, for the whole repository
     branch_activity: BranchActivityReading | None = None  # signal 5c, for the whole repository
+    person_pr_count: int = 0  # counted PRs a person authored, which an agent app could have opened
+    apps_unchecked: int = 0  # of those, the ones whose opening app couldn't be checked
 
 
 # ---------------------------------------------------------------------------- conversation records

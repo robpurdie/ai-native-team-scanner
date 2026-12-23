@@ -333,8 +333,8 @@ team.
 These teams are made up, to show the rules at work.
 
 **A team with no declared AI involvement.** A team merged 40 PRs in the window. None was authored
-by an agent account, linked to an issue assigned to an agent, or carried an AI co-author trailer
-or tool name, so AI Delegation & Governance is **unknown**. On Engineering Practices, CI ran on
+by an agent account, opened by an agent app, linked to an issue assigned to an agent, or carried
+an AI co-author trailer or tool name, so AI Delegation & Governance is **unknown**. On Engineering Practices, CI ran on
 92% of merged PRs and 60% of code-changing PRs arrived with tests: every Practicing condition is
 met, but not every Sharing condition. The team's profile shows AI Delegation & Governance as
 **unknown**, Engineering Practices as **Practicing, provisional**, and Comprehension as to be
@@ -495,8 +495,8 @@ These terms are part of the engagement agreement (see
   prove it wrong, and why levels are provisional until the conversation.
 - **Signals can be gamed.** A team could, for example, add tests that don't test anything. The
   conversation and the record are the check: a level is confirmed by people, not by the scanner.
-- **Tool coverage.** Aints recognizes the agent accounts, co-author trailers and tool names it
-  knows about. New tools are added as their conventions settle; until then, their work is unknown,
+- **Tool coverage.** Aints recognizes the agent accounts, agent apps, co-author trailers and tool
+  names it knows about. New tools are added as their conventions settle; until then, their work is unknown,
   not absent.
 
 This repository is assessed against its own model in

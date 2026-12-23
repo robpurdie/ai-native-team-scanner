@@ -277,6 +277,8 @@ Also not yet built:
 - People: `robpurdie` (authors and reviewers of merged pull requests)
 - Agent accounts: `agent-robpurdie` (from the configuration); `copilot` and
   `copilot-swe-agent[bot]` (built in)
+- Agent apps: `chatgpt-codex-connector`, `claude`, `copilot-swe-agent`, `cursor` and
+  `devin-ai-integration` (built in)
 - Other bots: none
 
 How AI involvement was declared: 11 pull requests came from an agent account, 30 had a

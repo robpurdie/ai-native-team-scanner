@@ -33,6 +33,29 @@ BUILTIN_AGENT_ACCOUNTS = frozenset(
     }
 )
 
+# Known agent apps, by the slug GitHub gives in performed_via_github_app: a PR one of them opened
+# for a person is agent-involved (decision 43). Only these and configured ones count, never any
+# GitHub App: release, stacked-PR and editor tools open PRs for people too, such as graphite-app
+# and github-codespaces, and so does the chat connector claude-github-mcp-connector, left out.
+# Each was observed on December 23, 2026 (#107), opening merged PRs authored by a person, on
+# GitHub's issues list (the pull request list doesn't carry the field), with an example:
+BUILTIN_AGENT_APPS = frozenset(
+    {
+        # GitHub's Copilot coding agent. Azure/awesome-azd#1160: no trailer or tool name.
+        "copilot-swe-agent",
+        # OpenAI's app, for Codex and ChatGPT's GitHub connector alike, so the report names the
+        # slug, not a product. openai/openai-python#4527: no trailer, as in 8 of 8 checked.
+        "chatgpt-codex-connector",
+        # Cursor's background agents. huggingface/hub-docs#3180: its trailer credits a person.
+        "cursor",
+        # Anthropic's Claude app, for Claude Code. getsentry/sentry#135635: Claude's trailer.
+        "claude",
+        # Cognition's Devin. calcom/companion#246: a trailer naming its bot account, which the
+        # trailer detector doesn't recognize.
+        "devin-ai-integration",
+    }
+)
+
 # Gitignore-style patterns that find test files (signal 6). A language whose test files these
 # miss reads low, so the report shows them, and test_patterns in the configuration adds more.
 BUILTIN_TEST_PATTERNS = (
@@ -145,10 +168,10 @@ CONFIG_PATTERNS = (
 )
 
 
-def _names(config: dict, key: str) -> frozenset:
+def _names(config: dict, key: str, what: str = "account names") -> frozenset:
     value = config.get(key, [])
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-        raise ValueError(f"{key} must be a list of account names")
+        raise ValueError(f"{key} must be a list of {what}")
     return frozenset(item.lower() for item in value)
 
 
@@ -158,15 +181,20 @@ def _read(path: str | Path) -> dict:
 
 
 def load_account_lists(path: str | Path | None) -> AccountLists:
-    """Load agent and machine accounts from a TOML file, added to the built-in agents."""
+    """Load agent and machine accounts, and agent apps, from a TOML file, added to the built-in
+    agents and agent apps.
+    """
     if path is None:
-        return AccountLists(BUILTIN_AGENT_ACCOUNTS, frozenset())
+        return AccountLists(BUILTIN_AGENT_ACCOUNTS, frozenset(), agent_apps=BUILTIN_AGENT_APPS)
     config = _read(path)
     configured = _names(config, "agent_accounts")
+    apps = _names(config, "agent_apps", "app slugs")
     return AccountLists(
         agent_accounts=BUILTIN_AGENT_ACCOUNTS | configured,
         machine_accounts=_names(config, "machine_accounts"),
         configured_agent_accounts=configured,
+        agent_apps=BUILTIN_AGENT_APPS | apps,
+        configured_agent_apps=apps,
     )
 
 

@@ -55,6 +55,7 @@ from scanner.v4.models import (
     BranchActivitySource,
     CodeownersSource,
     Finding,
+    Involvement,
     Level,
     LevelThreshold,
     PullRequest,
@@ -294,6 +295,16 @@ def _agent_config_reading(
     )
 
 
+def unchecked_prs(unchecked: int, total: int) -> str:
+    """The pull requests people authored that weren't checked for an agent app, out of all of
+    them: "12 of the 40 pull requests people authored", "any of the 40…", "the 1 pull request…".
+    """
+    if total == 1:
+        return "the 1 pull request people authored"
+    share = "any" if unchecked == total else with_commas(unchecked)
+    return f"{share} of the {with_commas(total)} pull requests people authored"
+
+
 def _count(number: int, one: str, many: str | None = None) -> str:
     return f"{number} {one if number == 1 else many or one + 's'}"
 
@@ -388,7 +399,7 @@ def assess(
         groups.append(group)
         for pr in group_prs[name]:
             group.pr_numbers.append(pr.number)
-            reasons = agent_involvement(pr, kinds[pr.author])
+            reasons = agent_involvement(pr, kinds[pr.author], lists.agent_apps)
             if reasons:
                 group.agent_involved_count += 1
                 group_agent_prs.setdefault(name, []).append(pr)
@@ -458,6 +469,14 @@ def assess(
         )
 
     cant_see = list(CANT_SEE)
+    person_prs = [pr for pr in counted if kinds[pr.author] is AccountKind.PERSON]
+    unchecked = [pr for pr in person_prs if pr.opened_by_app is None]
+    if unchecked:
+        cant_see.append(
+            f"Whether an agent app opened {unchecked_prs(len(unchecked), len(person_prs))}: "
+            "GitHub's list of issues and pull requests couldn't be read, or didn't include them. "
+            "Any an agent app opened aren't counted as agent-involved."
+        )
     ci_unread = [pr for pr in counted if pr.ci_unread]
     if ci_unread:
         sources = sorted({name for pr in ci_unread for name in pr.ci_unread})
@@ -551,7 +570,11 @@ def assess(
         size_patterns=excluded,
         pr_titles={pr.number: pr.title for pr in counted},
         merged_pr_count=len(counted),
-        agent_involved_pr_count=sum(1 for pr in counted if agent_involvement(pr, kinds[pr.author])),
+        agent_involved_pr_count=sum(
+            1 for pr in counted if agent_involvement(pr, kinds[pr.author], lists.agent_apps)
+        ),
+        person_pr_count=len(person_prs),
+        apps_unchecked=len(unchecked),
         not_on_roster=attribution.not_on_roster if attribution else None,
         quiet_teams=attribution.quiet_teams if attribution else (),
         required_checks=checks,
@@ -723,7 +746,8 @@ def _agent_review(pulls: list, kinds: dict, lists: AccountLists) -> AgentReview:
     person = [
         pr
         for pr in pulls
-        if kinds[pr.author] is AccountKind.PERSON and agent_involvement(pr, kinds[pr.author])
+        if kinds[pr.author] is AccountKind.PERSON
+        and agent_involvement(pr, kinds[pr.author], lists.agent_apps)
     ]
     others = [approved_by_other_person(pr, lists) for pr in person]
     return AgentReview(
@@ -736,6 +760,11 @@ def _agent_review(pulls: list, kinds: dict, lists: AccountLists) -> AgentReview:
         person_prs=tuple(pr.number for pr in person),
         second_person=sum(1 for found in others if found is True),
         person_unread=sum(1 for found in others if found is None),
+        opened_by_agent_app=sum(
+            1
+            for pr in person
+            if Involvement.AGENT_APP in agent_involvement(pr, kinds[pr.author], lists.agent_apps)
+        ),
     )
 
 
